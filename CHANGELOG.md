@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1035: a server's sweeper no longer dies if its SQLite workflow store file
+  is deleted.** Each store operation opens a new connection, and SQLite creates
+  an empty file when the old one is gone, so the next sweep raised `no such
+  table: workflow_runs`. That ended `RuntimeService`'s sweeper thread, and wait
+  deadlines and retries stopped being enforced, with one traceback and nothing
+  after. SQLite is the default store since 6.0.0, so a default deployment could
+  hit this.
+  - **The store recreates its schema** when its file is missing, and warns once
+    (`RuntimeWarning`) that it was recreated empty, since the runs it held are
+    gone.
+  - **The server sweep records a SQLite error** in `GET /runtime`'s
+    `workflow_sweep.error` and keeps running, as it already did for `OSError`.
+    Any other error still raises.
+
 ## [6.0.0] - 2026-11-28
 
 The major the 5.x staged warnings were for. It adds no features: seven

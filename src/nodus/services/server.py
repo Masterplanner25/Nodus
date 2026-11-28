@@ -9,6 +9,7 @@ FastAPI/Uvicorn path selected at runtime.
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 import warnings
 import threading
@@ -526,7 +527,13 @@ class RuntimeService:
             self._last_workflow_sweep = self.workflow_runner.sweep(
                 self._workflow_vm_factory, min_idle_ms=idle_ms
             )
-        except OSError as err:
+        except (OSError, sqlite3.Error) as err:
+            # #1035: a store failure is recorded, where `GET /runtime` reports
+            # it as `workflow_sweep.error`, and the next sweep tries again. `sqlite3.Error` is not
+            # an `OSError`, so on the SQLite default store a failure used to end
+            # `_worker_sweeper_loop` and with it every deadline and retry, with
+            # one traceback and nothing after. Narrow on purpose: a bug in the
+            # sweep itself should still surface, not be retried forever.
             self._last_workflow_sweep = {
                 "expired_waits": [],
                 "resumed_retries": [],
