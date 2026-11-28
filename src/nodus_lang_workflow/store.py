@@ -1377,9 +1377,10 @@ class SQLiteWorkflowStore(WorkflowStore):
     def _has_schema(conn: sqlite3.Connection) -> bool:
         """Whether the runs table exists. A read of `sqlite_master`, which
         SQLite keeps in its schema cache, so it costs no write lock."""
-        row = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workflow_runs'"
-        ).fetchone()
+        row = _fetchone(
+            conn,
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workflow_runs'",
+        )
         return row is not None
 
     def _warn_recreated(self) -> None:
