@@ -170,11 +170,17 @@
   same way, that `shape_manifest.json` records for a third copy of an
   already-listed function.
 
-  It also reports how many flips have no full CLI signal, because a flip whose
-  warning nobody sees is not a deprecation under `COMPATIBILITY_MODEL.md` §5.1.
-  **Two of the five are in that state today** — #797's notice is a
-  `DeprecationWarning` raised outside `__main__`, which Python's default filter
-  discards, so no CLI user has ever seen it
+  It also reports how many staged flips have no full CLI signal, because a flip
+  whose warning nobody sees is not a deprecation under `COMPATIBILITY_MODEL.md`
+  §5.1. (#797's notice was the case that taught this: a `DeprecationWarning`
+  raised outside `__main__`, which Python's default filter discards.)
+
+  **A flip that lands moves to `landed`, and after the cut the target moves on**
+  (6.0.0 shipped with all seven landed; the target is now 7.0.0). A mention of
+  the target is a promise. A mention of a landed flip's `landed_in` version is
+  history: it needs no marker, and the lines that flip's markers cover still
+  count towards its `sites`. `version.py` is skipped, since at the cut it names
+  the target itself.
 
 - `--open-claims`: reports **a document calling a closed issue open** (#931).
   "The gap is #395", "still open in #380", "SCHED-002 (#95) open" are true the day

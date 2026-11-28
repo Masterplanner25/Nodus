@@ -190,6 +190,27 @@ def _python_sources(root: Path):
         yield path
 
 
+def _version_token(version: str):
+    """A version matched as a whole token, so "16.0.0" is not "6.0.0"."""
+    return re.compile(r"(?<![\d.])" + re.escape(version) + r"(?![\d])")
+
+
+def _count_landed_history(i, line, markers, landed, landed_tokens, rel, seen) -> None:
+    """Attribute a past-version mention to the landed flip whose marker covers it."""
+    for version, pattern in landed_tokens.items():
+        if not pattern.search(line):
+            continue
+        covering = [
+            m for m in markers
+            if m[0] <= i <= m[0] + _WINDOW
+            and str((landed.get(m[1]) or {}).get("landed_in", "")) == version
+        ]
+        if covering:
+            nearest = max(covering, key=lambda m: m[0])[1]
+            seen.setdefault(nearest, []).append(f"{rel}:{i + 1}")
+        return
+
+
 def run_flips_phase(root: Path) -> FlipsResult:
     """Check that every staged-flip promise in `src/` is registered."""
     result = FlipsResult()
@@ -239,7 +260,17 @@ def run_flips_phase(root: Path) -> FlipsResult:
 
     # The target is matched as a whole version token, so a future "16.0.0" or a
     # path fragment does not count as a promise.
-    token = re.compile(r"(?<![\d.])" + re.escape(result.target) + r"(?![\d])")
+    token = _version_token(result.target)
+    # A landed flip's lines name the version it landed in, which stops being the
+    # target once the register moves on to the next major. Past the cut those
+    # mentions are history, not promises: they need no marker, and the ones a
+    # landed flip's markers do cover still count towards its `sites`. While the
+    # target is still the landing version, this adds nothing.
+    landed_tokens = {
+        version: _version_token(version)
+        for version in {str((entry or {}).get("landed_in", "")) for entry in landed.values()}
+        if version and version != result.target
+    }
 
     seen: dict[str, list] = {}
     for path in _python_sources(root):
@@ -258,7 +289,10 @@ def run_flips_phase(root: Path) -> FlipsResult:
             if marker_flip not in flips and marker_flip not in landed:
                 result.unknown.append(UnknownFlag(rel, i + 1, marker_flip))
         for i, line in enumerate(lines):
-            if not token.search(line) or _MARKER.search(line):
+            if _MARKER.search(line):
+                continue
+            if not token.search(line):
+                _count_landed_history(i, line, markers, landed, landed_tokens, rel, seen)
                 continue
             result.mentions += 1
             covering = [

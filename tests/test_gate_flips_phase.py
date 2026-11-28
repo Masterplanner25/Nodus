@@ -38,11 +38,11 @@ class _Tree:
     """A throwaway repo root with a manifest and one source file."""
 
     def __init__(self, flips: dict, source: str, *, filename: str = "mod.py",
-                 landed: dict | None = None):
+                 landed: dict | None = None, target: str = "6.0.0"):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         (self.root / "src" / "nodus" / "support").mkdir(parents=True)
-        manifest = {"target": "6.0.0", "flips": flips}
+        manifest = {"target": target, "flips": flips}
         if landed is not None:
             manifest["landed"] = landed
         (self.root / "src" / "nodus" / "support" / "staged_flips.json").write_text(
@@ -178,6 +178,36 @@ class LandedTests(unittest.TestCase):
             result = t.run()
         self.assertEqual([(c.flip, c.declared, c.found) for c in result.counts], [("done", 1, 2)])
 
+    def test_past_the_cut_an_unmarked_landing_version_is_history(self):
+        """Once the target moves to the next major, `since 6.0.0` is a record of
+        what happened, not a promise, and needs no marker."""
+        with _Tree({}, "X = 1  # refused since 6.0.0\n", landed={"done": dict(LANDED, sites=0)},
+                   target="7.0.0") as t:
+            result = t.run()
+        self.assertFalse(result.has_failure, result)
+        self.assertEqual(result.mentions, 0)
+
+    def test_past_the_cut_a_landed_flips_sites_still_count(self):
+        """Its markers still cover its lines, so `sites` still catches a line
+        gained or lost inside their windows."""
+        source = "# v6-flip: done\nX = 1  # since 6.0.0\n"
+        with _Tree({}, source, landed={"done": LANDED}, target="7.0.0") as t:
+            result = t.run()
+        self.assertFalse(result.has_failure, result)
+        self.assertEqual(result.marked, {"done": ["src/pkg/mod.py:2"]})
+        with _Tree({}, source + "Y = 2  # 6.0.0 too\n", landed={"done": LANDED},
+                   target="7.0.0") as t:
+            result = t.run()
+        self.assertEqual([(c.flip, c.declared, c.found) for c in result.counts], [("done", 1, 2)])
+
+    def test_past_the_cut_the_new_target_is_a_promise(self):
+        """A landed marker's window cannot absorb a promise about the next major."""
+        source = "# v6-flip: done\nX = 1  # since 6.0.0\nY = 2  # error in 7.0.0\n"
+        with _Tree({}, source, landed={"done": LANDED}, target="7.0.0") as t:
+            result = t.run()
+        self.assertTrue(result.has_failure)
+        self.assertEqual(result.mentions, 1)
+
     def test_a_landed_flip_with_no_line_left_is_not_stale(self):
         with _Tree({}, "X = 1\n", landed={"done": dict(LANDED, sites=0)}) as t:
             result = t.run()
@@ -230,7 +260,10 @@ class RealTreeTests(unittest.TestCase):
             f"malformed={[(m.flip, m.problem) for m in result.malformed]} "
             f"error={result.error}",
         )
-        self.assertGreater(result.mentions, 0, "no promises found at all — is the scan working?")
+        # Nothing is staged between majors, so zero promises can be right. The
+        # landed flips' counted sites cannot be zero while their markers stand.
+        counted = result.mentions + sum(len(v) for v in result.marked.values())
+        self.assertGreater(counted, 0, "the scan attributed nothing at all — is it working?")
 
 
 if __name__ == "__main__":

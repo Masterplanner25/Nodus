@@ -18,6 +18,20 @@
     `workflow_sweep.error` and keeps running, as it already did for `OSError`.
     Any other error still raises.
 
+### Tooling
+
+- **The staged-flip register targets 7.0.0.** On 6.0.0 itself,
+  `nodus check --staged` said "Staged for 6.0.0", naming the running version as
+  the next major. It now says "Staged for 7.0.0". The seven 6.0.0 flips keep
+  their `landed_in: 6.0.0` record.
+  - **`nodus_gate --flips` past the cut:** a mention of the target (now 7.0.0)
+    is still a promise and needs a registered flip. A mention of a landed flip's
+    own `landed_in` version is history, so it needs no marker, and the lines its
+    markers cover still count towards its `sites`. While the target is the
+    landing version, nothing changes. The summary reports promise sites and
+    landed sites separately, since "0 site(s) attributed" read as a scan that
+    found nothing.
+
 ## [6.0.0] - 2026-11-28
 
 The major the 5.x staged warnings were for. It adds no features: seven
