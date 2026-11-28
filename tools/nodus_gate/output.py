@@ -626,9 +626,11 @@ def format_flips(result, *, use_color: bool, verbose: bool, quiet: bool) -> str:
             if str((entry or {}).get("signal", "")).lower().startswith(("none", "partial"))
         ]
         lines.append("")
+        landed_sites = sum(len(result.marked.get(name, [])) for name in result.landed)
         lines.append(
             f"{status} — {len(result.flips)} flip(s) staged for {result.target}, "
-            f"{len(result.landed)} landed, {result.mentions} site(s) attributed"
+            f"{len(result.landed)} landed, {result.mentions} promise site(s) attributed, "
+            f"{landed_sites} landed site(s) counted"
         )
         if weak and not result.has_failure:
             lines.append(

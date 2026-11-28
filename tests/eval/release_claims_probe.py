@@ -4220,8 +4220,12 @@ def probe_seven_flips_registered():
     data = json.loads(register.read_text(encoding="utf-8"))
     # Staged or landed: the cohort is seven, and on 6.0.0's way they move from
     # `flips` to `landed` one PR at a time.
-    flips = {**data["flips"], **(data.get("landed") or {})}
-    assert data["target"] == "6.0.0", data["target"]
+    # Once the cut has passed, the register's `target` moves on to the next major
+    # and the cohort is the landed entries whose `landed_in` is 6.0.0.
+    flips = {**data["flips"], **{
+        name: entry for name, entry in (data.get("landed") or {}).items()
+        if entry.get("landed_in") == "6.0.0"
+    }}
     assert len(flips) == 7, sorted(flips)
     assert flips["library-run-loop"]["issue"] == 1021, flips["library-run-loop"]
     return f"{len(flips)} flips in the packaged register ({len(data.get('landed') or {})} landed)"
