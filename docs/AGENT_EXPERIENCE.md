@@ -283,6 +283,8 @@ record(s) in the file-backed JSON store at ...workflow_framework are not in it, 
   artifacts in this repo, move `.nodus/workflow_framework/runs` aside. They are test
   output, and CLAUDE.md records deleting them as safe here.
 - **Evidence:** the #797 flip PR, 2026-11-28: `test_cli_serve_command_starts_and_stops`
-  failed in the full suite and passed alone.
+  failed in the full suite and passed alone. At the 6.0.0 cut, Gate 10a failed
+  nodus-mcp-server on its checkout's 215 JSON runs; the gate now runs every suite
+  against empty run state of its own, so that case no longer arises there.
 - **Status:** Verified.
 - **Applies when:** working in a checkout, or a project, that ran workflows under 5.x.

@@ -31,6 +31,13 @@
     landing version, nothing changes. The summary reports promise sites and
     landed sites separately, since "0 site(s) attributed" read as a scan that
     found nothing.
+- **The dependent-suite gate runs each suite against empty run state of its
+  own.** `tools.check_dependent_suites` sets `NODUS_RUN_STATE_ROOT` to a fresh
+  directory per pytest invocation and drops `NODUS_WORKFLOW_STORE_ROOT`, `_PATH`
+  and `_BACKEND`, so a suite sees the default configuration. At the 6.0.0 cut,
+  nodus-mcp-server failed six tests because its checkout held 215 JSON run
+  records, which the new default store refuses. That was leftover state, not a
+  code break, and it now passes in place (78/78) with those records untouched.
 
 ## [6.0.0] - 2026-11-28
 

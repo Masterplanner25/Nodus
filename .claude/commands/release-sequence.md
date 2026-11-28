@@ -58,6 +58,11 @@ Release order — the whole sequence, not just the publish half:
       serially before deciding. A recorded flake changes the advice, never the verdict;
       letting one through would rebuild "re-run until green" one level up.
 
+      **Each suite runs against empty run state of its own** (`NODUS_RUN_STATE_ROOT`
+      set to a fresh directory, store overrides dropped). At the 6.0.0 cut it did
+      not, and nodus-mcp-server's checkout, holding 215 JSON runs, failed on the new
+      default store's refusal: state, not code. A red suite here is code now.
+
       **5.0.3 shipped without this and broke `nodus-sdk` at construction.** #185 assigned
       `self.memory_store` on `NodusRuntime`, and `NodusSDKRuntime` subclasses it with
       `memory_store` as a read-only property. Gate 10 passed with **32 green adversarial
