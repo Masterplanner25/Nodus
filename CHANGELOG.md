@@ -18,6 +18,14 @@
   - **The server sweep records a SQLite error** in `GET /runtime`'s
     `workflow_sweep.error` and keeps running, as it already did for `OSError`.
     Any other error still raises.
+- **The default runner's background sweep reports a failure.** Every 30 s, in
+  a process holding the default runner, it settles waits past their deadline.
+  It swallowed every exception in silence, real bugs included. It now warns once
+  on the first failure, as `AutoSweepWarning` (which the CLI shows as
+  `warning: ...`), naming the error, and keeps sweeping. A failure costs
+  timeliness only: every resume, delivery and rehydration checks a wait's
+  deadline itself, so an expired run is never resumed; it shows as `waiting`
+  until a sweep succeeds.
 
 ### Tooling
 

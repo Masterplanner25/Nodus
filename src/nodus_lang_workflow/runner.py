@@ -56,22 +56,51 @@ _DEFAULT_SWEEP_STOP: threading.Event | None = None
 _DEFAULT_SWEEP_INTERVAL_S = 30.0
 
 
+class AutoSweepWarning(RuntimeWarning):
+    """The default runner's background sweep failed. The CLI renders it as
+    `warning: ...`."""
+
+
+def _auto_sweep_once(runner_ref: "WorkflowFrameworkRunner", state: dict) -> None:
+    """One pass of the background sweep. Never raises.
+
+    It used to swallow every exception in silence, real bugs included. It still
+    must not raise, since a dead thread leaves deadlines unsettled in this
+    process until restart, the failure #1035 fixed for the server's sweeper. So
+    the first failure in a thread's life warns, naming the error, and later ones
+    stay quiet. The cost of a failure is timeliness only: every resume, delivery
+    and rehydration checks a wait's deadline itself, so an expired run is never
+    resumed; it just shows as `waiting` until a sweep succeeds.
+    """
+    try:
+        # #733: no `release_schedules=True` here, and it is not an omission.
+        # This loop discards what it settles -- it dead-letters waits that ran
+        # out of patience and has no way to resume anything. Releasing a
+        # schedule from here cleared the wait, marked the run `running`, and
+        # left nothing able to find it again, so a scheduled task in any process
+        # holding the default runner was silently dropped every 30 seconds.
+        # Schedules belong to `sweep()`, which resumes them.
+        runner_ref.expire_wait_timeouts()
+    except Exception as exc:  # noqa: BLE001 - reported once, never raised
+        if state.get("warned"):
+            return
+        state["warned"] = True
+        warnings.warn(
+            f"the workflow auto-sweep failed ({type(exc).__name__}: {exc}); wait "
+            f"deadlines will be settled late until it succeeds. It keeps retrying "
+            f"every {_DEFAULT_SWEEP_INTERVAL_S:g}s; later failures are not reported.",
+            AutoSweepWarning,
+            stacklevel=2,
+        )
+
+
 def _auto_sweep_loop(runner_ref: "WorkflowFrameworkRunner", stop_event: threading.Event) -> None:
     # The stop event is per-thread (not the module global): a sweep thread is
     # always bound to the runner it was started for, so replacing the default
     # runner can stop exactly its own thread without racing a successor.
+    state: dict = {}
     while not stop_event.wait(timeout=_DEFAULT_SWEEP_INTERVAL_S):
-        try:
-            # #733: no `release_schedules=True` here, and it is not an omission.
-            # This loop discards what it settles -- it dead-letters waits that
-            # ran out of patience and has no way to resume anything. Releasing a
-            # schedule from here cleared the wait, marked the run `running`, and
-            # left nothing able to find it again, so a scheduled task in any
-            # process holding the default runner was silently dropped every 30
-            # seconds. Schedules belong to `sweep()`, which resumes them.
-            runner_ref.expire_wait_timeouts()
-        except Exception:
-            pass
+        _auto_sweep_once(runner_ref, state)
 
 
 def _autosweep_enabled() -> bool:

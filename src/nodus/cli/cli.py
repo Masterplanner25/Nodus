@@ -80,7 +80,7 @@ from nodus.cli.commands import (
 )
 from nodus.cli.flags import CliUsageError, parse_flags
 from nodus.support.staging import StagedFlipWarning
-from nodus_lang_workflow.runner import get_default_workflow_runner
+from nodus_lang_workflow.runner import AutoSweepWarning, get_default_workflow_runner
 from nodus_lang_workflow.store import StrandedRunsError, StrandedRunsWarning
 from nodus_lang_workflow.store import TERMINAL_RUN_STATUSES
 from nodus.support.console import stdout_print, write_stdout
@@ -125,8 +125,9 @@ def _show_staged_flip_warnings() -> None:
     previous = warnings.showwarning
 
     def show(message, category, filename, lineno, file=None, line=None):
-        # #797: the explicit-SQLite stranded-runs notice reads the same way.
-        if issubclass(category, (StagedFlipWarning, StrandedRunsWarning)):
+        # #797: the explicit-SQLite stranded-runs notice reads the same way, and
+        # so does a failing background sweep.
+        if issubclass(category, (StagedFlipWarning, StrandedRunsWarning, AutoSweepWarning)):
             print(f"warning: {message}", file=sys.stderr)
             return
         previous(message, category, filename, lineno, file, line)
