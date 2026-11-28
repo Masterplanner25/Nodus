@@ -237,5 +237,76 @@ class ManifestTests(unittest.TestCase):
             mod.FLAKES_MANIFEST = original
 
 
+class IsolatedRunStateTests(unittest.TestCase):
+    """A suite runs against empty run state of its own, not its checkout's.
+
+    At the 6.0.0 cut, nodus-mcp-server failed six tests because its checkout
+    held 215 JSON run records, which the new default store refuses (#797). The
+    gate read leftover state as a code break; it passed 78/78 with run state
+    redirected.
+    """
+
+    def test_suite_env_points_run_state_at_the_given_root(self):
+        import os
+
+        from tools import check_dependent_suites as mod
+
+        saved = {k: os.environ.get(k) for k in mod.STORE_OVERRIDE_ENVS}
+        try:
+            for name in mod.STORE_OVERRIDE_ENVS:
+                os.environ[name] = "set-by-the-shell"
+            env = mod.suite_env("ROOT")
+        finally:
+            for name, value in saved.items():
+                if value is None:
+                    os.environ.pop(name, None)
+                else:
+                    os.environ[name] = value
+        self.assertEqual(env[mod.RUN_STATE_ROOT_ENV], "ROOT")
+        self.assertEqual(env["PYTHONPATH"], mod.SRC)
+        for name in mod.STORE_OVERRIDE_ENVS:
+            self.assertNotIn(name, env, f"{name} would override the isolated root")
+
+    def test_the_names_are_the_packages_own(self):
+        """Literals in the tool, so a rename in the package must fail here."""
+        sys.path.insert(0, str(ROOT / "src"))
+        from nodus.runtime.state_paths import RUN_STATE_ROOT_ENV, WORKFLOW_STORE_ROOT_ENV
+        from nodus_lang_workflow.store import (
+            WORKFLOW_STORE_BACKEND_ENV,
+            WORKFLOW_STORE_PATH_ENV,
+        )
+
+        from tools import check_dependent_suites as mod
+
+        self.assertEqual(mod.RUN_STATE_ROOT_ENV, RUN_STATE_ROOT_ENV)
+        self.assertEqual(
+            set(mod.STORE_OVERRIDE_ENVS),
+            {WORKFLOW_STORE_ROOT_ENV, WORKFLOW_STORE_PATH_ENV, WORKFLOW_STORE_BACKEND_ENV},
+        )
+
+    def test_a_suite_sees_an_empty_root_of_its_own(self):
+        """End to end through `run_suite`, against a throwaway companion whose
+        checkout already holds run state, as nodus-mcp-server's did."""
+        import tempfile
+
+        from tools import check_dependent_suites as mod
+
+        probe = (
+            "import os\n"
+            "def test_isolated():\n"
+            "    root = os.environ['NODUS_RUN_STATE_ROOT']\n"
+            "    assert os.path.isdir(root) and os.listdir(root) == [], root\n"
+            "    assert os.path.abspath(root) != os.path.abspath('.nodus')\n"
+            "    assert 'NODUS_WORKFLOW_STORE_ROOT' not in os.environ\n"
+        )
+        with tempfile.TemporaryDirectory() as checkout:
+            runs = Path(checkout) / ".nodus" / "workflow_framework" / "runs"
+            runs.mkdir(parents=True)
+            (runs / "g_left_behind.json").write_text("{}", encoding="utf-8")
+            (Path(checkout) / "test_probe.py").write_text(probe, encoding="utf-8")
+            result = mod.run_suite("probe-companion", checkout, [])
+        self.assertEqual(result.verdict, "PASS", result.summary)
+
+
 if __name__ == "__main__":
     unittest.main()

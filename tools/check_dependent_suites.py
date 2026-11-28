@@ -56,6 +56,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -169,15 +170,49 @@ def _write_log(name: str, proc: subprocess.CompletedProcess) -> str | None:
         return None
 
 
-def _pytest(path: str, extra: list[str]) -> subprocess.CompletedProcess:
+#: Where run state goes, and the three variables that would override or reshape
+#: it. Literals because this tool does not import `nodus`; the test suite checks
+#: they match `nodus.runtime.state_paths` and `nodus_lang_workflow.store`.
+RUN_STATE_ROOT_ENV = "NODUS_RUN_STATE_ROOT"
+STORE_OVERRIDE_ENVS = (
+    "NODUS_WORKFLOW_STORE_ROOT",
+    "NODUS_WORKFLOW_STORE_PATH",
+    "NODUS_WORKFLOW_STORE_BACKEND",
+)
+
+
+def suite_env(state_root: str) -> dict[str, str]:
+    """The environment a dependent suite runs in: this checkout's `src/`, and
+    run state in `state_root`, an empty directory of its own.
+
+    The gate asks "does this nodus-lang break the companion's code". Run state
+    a checkout accumulated is a different question, and it used to answer this
+    one: at the 6.0.0 cut, nodus-mcp-server failed six tests because its
+    checkout held 215 JSON run records, which the new default store refuses
+    rather than hides (#797). It passed 78/78 with run state redirected. So
+    every suite gets an empty root, and the store overrides a developer's shell
+    may carry are dropped, so the suite sees the default configuration.
+    """
     env = dict(os.environ, PYTHONPATH=SRC)
-    return subprocess.run(
-        # `--tb=short` rather than `--tb=no`: the console output is parsed and
-        # summarised either way, and the log is worthless for triage without a
-        # traceback in it.
-        [sys.executable, "-m", "pytest", "-q", "--tb=short", "-rfE", *extra],
-        cwd=path, env=env, capture_output=True, text=True, timeout=1800,
-    )
+    for name in STORE_OVERRIDE_ENVS:
+        env.pop(name, None)
+    env[RUN_STATE_ROOT_ENV] = state_root
+    return env
+
+
+def _pytest(path: str, extra: list[str]) -> subprocess.CompletedProcess:
+    # A fresh root per invocation, so a `--retry-failed` run does not inherit
+    # the first run's state either.
+    with tempfile.TemporaryDirectory(prefix="nodus-gate-state-",
+                                     ignore_cleanup_errors=True) as state_root:
+        return subprocess.run(
+            # `--tb=short` rather than `--tb=no`: the console output is parsed
+            # and summarised either way, and the log is worthless for triage
+            # without a traceback in it.
+            [sys.executable, "-m", "pytest", "-q", "--tb=short", "-rfE", *extra],
+            cwd=path, env=suite_env(state_root), capture_output=True, text=True,
+            timeout=1800,
+        )
 
 
 def run_suite(name: str, path: str, known_patterns: list[dict], *,

@@ -11,9 +11,10 @@
   deadlines and retries stopped being enforced, with one traceback and nothing
   after. SQLite is the default store since 6.0.0, so a default deployment could
   hit this.
-  - **The store recreates its schema** when its file is missing, and warns once
+  - **The store recreates its schema** when it finds none, and warns once
     (`RuntimeWarning`) that it was recreated empty, since the runs it held are
-    gone.
+    gone. It checks for the table, not the file: in WAL mode, deleting the
+    database and then its `-wal` can leave a file that exists with no table.
   - **The server sweep records a SQLite error** in `GET /runtime`'s
     `workflow_sweep.error` and keeps running, as it already did for `OSError`.
     Any other error still raises.
@@ -31,6 +32,13 @@
     landing version, nothing changes. The summary reports promise sites and
     landed sites separately, since "0 site(s) attributed" read as a scan that
     found nothing.
+- **The dependent-suite gate runs each suite against empty run state of its
+  own.** `tools.check_dependent_suites` sets `NODUS_RUN_STATE_ROOT` to a fresh
+  directory per pytest invocation and drops `NODUS_WORKFLOW_STORE_ROOT`, `_PATH`
+  and `_BACKEND`, so a suite sees the default configuration. At the 6.0.0 cut,
+  nodus-mcp-server failed six tests because its checkout held 215 JSON run
+  records, which the new default store refuses. That was leftover state, not a
+  code break, and it now passes in place (78/78) with those records untouched.
 
 ## [6.0.0] - 2026-11-28
 

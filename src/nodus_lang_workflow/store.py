@@ -1355,18 +1355,33 @@ class SQLiteWorkflowStore(WorkflowStore):
         # creates a new, empty file when the old one is gone. Without the
         # schema, the next query raised `no such table: workflow_runs`, which
         # killed `RuntimeService`'s sweeper thread and so silently stopped wait
-        # deadlines and retries. A missing file now gets its schema back, and
-        # says once that it was missing, since the runs it held are gone.
-        missing = not os.path.exists(self.path)
+        # deadlines and retries. A store whose schema is gone now gets it back,
+        # and says once that it was recreated, since the runs it held are gone.
+        #
+        # Asked of the schema, not of the file. Checking `os.path.exists` first
+        # left a race in WAL mode: a delete of the database, then its `-wal`,
+        # could land a reconnect in between, which recreated the schema into a
+        # new `-wal` that the second delete then removed. The file existed and
+        # held no table, so the check never fired again (seen on Linux CI).
         conn = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
         conn.row_factory = sqlite3.Row
         _exec(conn, "PRAGMA journal_mode=WAL")
         _exec(conn, "PRAGMA synchronous=NORMAL")
-        if missing:
+        if not self._has_schema(conn):
             self._create_schema(conn)
             if self._initialized:
                 self._warn_recreated()
         return conn
+
+    @staticmethod
+    def _has_schema(conn: sqlite3.Connection) -> bool:
+        """Whether the runs table exists. A read of `sqlite_master`, which
+        SQLite keeps in its schema cache, so it costs no write lock."""
+        row = _fetchone(
+            conn,
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workflow_runs'",
+        )
+        return row is not None
 
     def _warn_recreated(self) -> None:
         if self._warned_recreated:

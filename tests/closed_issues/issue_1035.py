@@ -72,6 +72,20 @@ class StoreSurvivesItsFileBeingDeleted(unittest.TestCase):
                          execution_kind="workflow")
         self.assertEqual([r.run_id for r in store.list_runs()], ["g2"])
 
+    def test_a_file_that_exists_without_the_schema_gets_it_back(self):
+        """The state a WAL-mode race leaves: delete the database, a reconnect
+        recreates the schema into a new `-wal`, then the `-wal` is deleted too.
+        The file exists and holds no table. Checking for the file, not the
+        schema, missed it (seen on Linux CI)."""
+        store = SQLiteWorkflowStore(path=self.path)
+        _remove_store_files(self.path)
+        sqlite3.connect(self.path).close()  # an existing, empty database
+        self.assertTrue(os.path.exists(self.path))
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            self.assertEqual(store.list_runs(), [])
+        self.assertTrue([w for w in caught if "recreated empty" in str(w.message)])
+
     def test_a_new_store_does_not_warn(self):
         """Creating the file is the ordinary first use, not a loss."""
         with warnings.catch_warnings(record=True) as caught:
