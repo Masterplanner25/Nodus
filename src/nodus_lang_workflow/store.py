@@ -1340,6 +1340,8 @@ class SQLiteWorkflowStore(WorkflowStore):
         self.path = os.path.abspath(resolved)
         self.claim_ttl_ms = claim_ttl_ms
         self._lock = threading.Lock()
+        self._warned_recreated = False
+        self._initialized = False
         self._ensure_db()
 
     def _ensure_parent(self) -> None:
@@ -1349,11 +1351,36 @@ class SQLiteWorkflowStore(WorkflowStore):
 
     def _connect(self) -> sqlite3.Connection:
         self._ensure_parent()
+        # #1035: every operation opens a new connection, and `sqlite3.connect`
+        # creates a new, empty file when the old one is gone. Without the
+        # schema, the next query raised `no such table: workflow_runs`, which
+        # killed `RuntimeService`'s sweeper thread and so silently stopped wait
+        # deadlines and retries. A missing file now gets its schema back, and
+        # says once that it was missing, since the runs it held are gone.
+        missing = not os.path.exists(self.path)
         conn = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
         conn.row_factory = sqlite3.Row
         _exec(conn, "PRAGMA journal_mode=WAL")
         _exec(conn, "PRAGMA synchronous=NORMAL")
+        if missing:
+            self._create_schema(conn)
+            if self._initialized:
+                self._warn_recreated()
         return conn
+
+    def _warn_recreated(self) -> None:
+        if self._warned_recreated:
+            return
+        self._warned_recreated = True
+        import warnings
+
+        warnings.warn(
+            f"the workflow store file {self.path} was missing, so it was "
+            f"recreated empty: any runs it held are gone. Something removed it "
+            f"while this store was in use (#1035).",
+            RuntimeWarning,
+            stacklevel=4,
+        )
 
     @contextmanager
     def _managed_conn(self):
@@ -1365,30 +1392,37 @@ class SQLiteWorkflowStore(WorkflowStore):
 
     def _ensure_db(self) -> None:
         with self._managed_conn() as conn:
-            _exec(
-                conn,
-                """
-                CREATE TABLE IF NOT EXISTS workflow_runs (
-                    run_id TEXT PRIMARY KEY,
-                    graph_id TEXT NOT NULL,
-                    workflow_name TEXT,
-                    execution_kind TEXT,
-                    status TEXT NOT NULL,
-                    created_at REAL,
-                    updated_at REAL,
-                    current_checkpoint TEXT,
-                    resume_count INTEGER NOT NULL DEFAULT 0,
-                    last_error TEXT,
-                    metadata_json TEXT NOT NULL,
-                    claim_json TEXT,
-                    wait_json TEXT
-                )
-                """
+            self._create_schema(conn)
+        # Set after the first schema is in place: a file missing from here on
+        # was removed while the store was in use, which is worth saying.
+        self._initialized = True
+
+    def _create_schema(self, conn: sqlite3.Connection) -> None:
+        """The tables and index. Idempotent (`IF NOT EXISTS`)."""
+        _exec(
+            conn,
+            """
+            CREATE TABLE IF NOT EXISTS workflow_runs (
+                run_id TEXT PRIMARY KEY,
+                graph_id TEXT NOT NULL,
+                workflow_name TEXT,
+                execution_kind TEXT,
+                status TEXT NOT NULL,
+                created_at REAL,
+                updated_at REAL,
+                current_checkpoint TEXT,
+                resume_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                metadata_json TEXT NOT NULL,
+                claim_json TEXT,
+                wait_json TEXT
             )
-            _exec(
-                conn,
-                "CREATE INDEX IF NOT EXISTS idx_workflow_runs_status ON workflow_runs(status)",
-            )
+            """
+        )
+        _exec(
+            conn,
+            "CREATE INDEX IF NOT EXISTS idx_workflow_runs_status ON workflow_runs(status)",
+        )
 
     def _get_run_with_conn(self, conn: sqlite3.Connection, run_id: str) -> WorkflowRunRecord | None:
         row = _fetchone(
