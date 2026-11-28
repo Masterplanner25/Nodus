@@ -106,9 +106,14 @@ not. The cause is two things together:
 - **The SQLite store does not survive its file being deleted.** Each operation
   reconnects, and `sqlite3.connect` creates a new, empty file, so the next sweep
   hits a database with no schema. The sweeper thread then dies, and wait
-  deadlines stop being enforced, silently. The 5.x JSON store recreated its
-  directory and listed nothing. Reachable only by deleting the store under a
-  running server. Not a release blocker; filed as #1035.
+  deadlines stop being enforced, silently. Reachable only by deleting the store
+  under a running server. Not a release blocker; filed as #1035.
+
+  *(Corrected 2026-11-28: this said the 5.x JSON store "recreated its directory
+  and listed nothing". It does not: with its directory deleted, `list_runs()`
+  raises `FileNotFoundError`, checked by running it. The difference was the
+  catch, not the store: that is an `OSError`, which the server's sweep already
+  caught, and SQLite's error is not one. #1035's fix covers both halves.)*
 
 ## Verdict
 

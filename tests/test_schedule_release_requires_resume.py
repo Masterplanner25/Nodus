@@ -338,7 +338,10 @@ class ThePermissionIsNarrowTests(unittest.TestCase):
         an over-patience wait, a different bug in the same place.
         """
         calls = self._expiry_calls()
-        for caller in ("_auto_sweep_loop", "_rehydrate_run_claimed"):
+        # `_auto_sweep_once` is the background sweep's one pass; the expiry
+        # call moved there from `_auto_sweep_loop` when it learned to report a
+        # failure.
+        for caller in ("_auto_sweep_once", "_rehydrate_run_claimed"):
             with self.subTest(caller=caller):
                 self.assertIn(caller, calls, "this path must still settle waits")
                 self.assertFalse(
