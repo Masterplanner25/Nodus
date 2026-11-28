@@ -11,9 +11,10 @@
   deadlines and retries stopped being enforced, with one traceback and nothing
   after. SQLite is the default store since 6.0.0, so a default deployment could
   hit this.
-  - **The store recreates its schema** when its file is missing, and warns once
+  - **The store recreates its schema** when it finds none, and warns once
     (`RuntimeWarning`) that it was recreated empty, since the runs it held are
-    gone.
+    gone. It checks for the table, not the file: in WAL mode, deleting the
+    database and then its `-wal` can leave a file that exists with no table.
   - **The server sweep records a SQLite error** in `GET /runtime`'s
     `workflow_sweep.error` and keeps running, as it already did for `OSError`.
     Any other error still raises.
