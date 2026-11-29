@@ -41,7 +41,12 @@ import threading
 import time
 from typing import Any, Callable, cast
 
-from nodus.runtime.coroutine import Coroutine, DEFERRED_NONE
+from nodus.runtime.coroutine import (
+    DEFERRED_NONE,
+    TEMPORARY_SUSPENSION_MESSAGE,
+    Coroutine,
+    SuspendedInTemporaryCoroutine,
+)
 from nodus.runtime.channel import Channel, ChannelRecvRequest
 from nodus.orchestration.task_graph import TaskNode, TaskGraph, WorkflowRebuildError, run_task_graph, plan_graph, resume_graph, load_graph_state, step_name_metadata
 from nodus.builtins.nodus_builtins import BUILTIN_CALL_PREFIX, BuiltinInfo
@@ -3791,6 +3796,7 @@ class VM:
             self._deferred_error = _DEFERRED_NONE
             self._deferred_error_depth = 0
             temp_coroutine = Coroutine(closure)
+            temp_coroutine.temporary = True
             temp_coroutine.state = "running"
             temp_coroutine.workflow_context = workflow_context
             self.current_coroutine = temp_coroutine
@@ -3810,21 +3816,27 @@ class VM:
             if fn.local_slots:
                 run_frame.locals_name_to_slot = fn.local_slots
             self.frames.append(run_frame)
-            pycompile_state = self._pycompile
-            if pycompile_state is not None:
-                # #173: the function a module call or a callback enters.
-                from nodus.vm.pycompile import _NOT_COMPILED
-                self.stack.clear()  # it holds exactly the arguments here
-                compiled_result = pycompile_state.run_entry(self, closure, run_frame, list(args))
-                if compiled_result is not _NOT_COMPILED:
-                    return compiled_result
-                self.stack.extend(args)
-            if self.profiler is not None and self.profiler.enabled:
-                self.profiler.enter_function(self.display_name(fn.name))
-            self.ip = fn.addr
-            status, result = self.execute()
+            try:
+                pycompile_state = self._pycompile
+                if pycompile_state is not None:
+                    # #173: the function a module call or a callback enters.
+                    from nodus.vm.pycompile import _NOT_COMPILED
+                    self.stack.clear()  # it holds exactly the arguments here
+                    compiled_result = pycompile_state.run_entry(self, closure, run_frame, list(args))
+                    if compiled_result is not _NOT_COMPILED:
+                        return compiled_result
+                    self.stack.extend(args)
+                if self.profiler is not None and self.profiler.enabled:
+                    self.profiler.enter_function(self.display_name(fn.name))
+                self.ip = fn.addr
+                status, result = self.execute()
+            except SuspendedInTemporaryCoroutine as suspended:
+                # #1050: compiled code met the suspension below and built the
+                # error there, where the interpreter would have stopped.
+                self.emit_runtime_error(suspended.error)
+                raise suspended.error from None
             if status == "yield":
-                self.runtime_error("runtime", "Task yielded during graph execution")
+                self.runtime_error("runtime", TEMPORARY_SUSPENSION_MESSAGE)
             return result
         finally:
             self.restore_execution_context(ctx)

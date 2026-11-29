@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 
 from nodus.runtime.capability import BUILTIN_CAPABILITIES, MAY_SUSPEND_BUILTINS, NO_AUTHORITY_BUILTINS
 from nodus.runtime.channel import ChannelRecvRequest
+from nodus.runtime.coroutine import TEMPORARY_SUSPENSION_MESSAGE, SuspendedInTemporaryCoroutine
 from nodus.runtime.scheduler import CheckpointRequest, SleepRequest
 from nodus.vm.types import Record
 
@@ -479,7 +480,7 @@ def _emit_value_call(out: list, ind: str, d: int, argc: int) -> None:
     out.append(f"{ind}else: f = None")
     out.append(f"{ind}if (f is not None and vm.functions.get(fn.name) is fn and ST.depth < ST.depth_cap"
                f" and vm.task_step_budget is None and not vm._instrumented()"
-               f" and (fn.name not in DYN or vm.current_coroutine is None)):")
+               f" and (fn.name not in DYN or DYNAMIC_MAY_RUN(vm))):")
     out.append(f"{i2}if vm.event_bus.wants('vm_call'): vm.record_vm_call(fn.display_name, 'call_value')")
     out.append(f"{i2}else: vm.function_calls += 1")
     out.append(f"{i2}fr = vm.build_closure_frame(cv, {argc}, args_on_stack=False)")
@@ -876,8 +877,8 @@ class CompileState:
 
     def allowed(self, vm, chunk: _Chunk, name: str) -> bool:
         """Whether `name`, compiled, may run now. A dynamic function (one that can
-        reach a CALL_VALUE) only outside a coroutine, where nothing suspends."""
-        return self.may_run(vm) and (name not in chunk.dynamic or vm.current_coroutine is None)
+        reach a CALL_VALUE) only where nothing suspends: `dynamic_may_run`."""
+        return self.may_run(vm) and (name not in chunk.dynamic or dynamic_may_run(vm))
 
     def target(self, vm, name: str, fn):
         """The compiled function to run for this call, or None for the interpreter."""
@@ -975,6 +976,7 @@ class CompileState:
             "INSTRS": {i: chunk.code[i] for i in range(start, end)},
             "CALLS": calls,
             "COMPILED": chunk.compiled, "ST": self, "DYN": chunk.dynamic,
+            "DYNAMIC_MAY_RUN": dynamic_may_run,
         }
         for i in range(start, end):
             instr = chunk.code[i]
@@ -1097,7 +1099,9 @@ def call_interpreted(vm, name: str, fn, args: list):
     vm.ip = fn.addr
     try:
         status, _ = vm.execute()
-        if status != "halt" or len(stack) != base + 1:  # pragma: no cover - defensive
+        if status != "halt":
+            refuse_suspension(vm, status, f"internal: {name} did not return normally (#173)")
+        if len(stack) != base + 1:  # pragma: no cover - defensive
             vm.runtime_error("runtime", f"internal: {name} did not return normally (#173)")
         return stack.pop()
     finally:
@@ -1109,6 +1113,36 @@ def call_interpreted(vm, name: str, fn, args: list):
 
 #: `CompileState.run_entry`'s answer when the interpreter should run the call.
 _NOT_COMPILED = object()
+
+
+def dynamic_may_run(vm) -> bool:
+    """Whether a dynamic function, compiled, may run now: where nothing can
+    suspend, so a call it makes through a value cannot pause it.
+
+    Outside any coroutine `sleep`, `recv` and `yield` refuse with their own
+    errors. Inside `run_closure`'s temporary coroutine, which a module call, a
+    builtin's callback and a graph task run in, a suspension is the error
+    `TEMPORARY_SUSPENSION_MESSAGE`; `refuse_suspension` makes compiled code
+    raise the same one (#1050). Only a coroutine the scheduler runs can pause.
+    """
+    coroutine = vm.current_coroutine
+    return coroutine is None or coroutine.temporary
+
+
+def refuse_suspension(vm, status, internal: str):
+    """A call from compiled code ended in `status` rather than returning.
+
+    Inside a temporary coroutine a `yield` is the interpreter's error, built
+    here, where the interpreter would have stopped, and carried out past any
+    guest `try` to `run_closure`, as a `yield` status is (#1050). Anything else
+    is an internal error, as before.
+    """
+    coroutine = vm.current_coroutine
+    # A handler answers with a (status, value) pair; `execute` was unpacked.
+    kind = status[0] if isinstance(status, tuple) else status
+    if kind == "yield" and coroutine is not None and coroutine.temporary:
+        raise SuspendedInTemporaryCoroutine(vm.build_runtime_error("runtime", TEMPORARY_SUSPENSION_MESSAGE))
+    vm.runtime_error("runtime", internal)
 
 
 def call_value_interpreted(vm, callee, args: list):
@@ -1137,8 +1171,10 @@ def call_handler_interpreted(vm, instr: tuple, operands: list):
     context the handler switched is restored. If it answers directly, the result
     is already on the stack.
 
-    The calling function is dynamic, so it only runs compiled outside a
-    coroutine, where nothing the callee does can suspend. `handler_stack` is
+    The calling function is dynamic, so it only runs compiled where nothing
+    the callee does can suspend (`dynamic_may_run`): outside a coroutine, or
+    inside a temporary one, where a suspension is an error
+    (`refuse_suspension`). `handler_stack` is
     hidden for the duration, so an error inside cannot jump to a `catch`
     outside this call; a `try` inside works on its own entries.
     """
@@ -1152,13 +1188,13 @@ def call_handler_interpreted(vm, instr: tuple, operands: list):
     stack.extend(operands)
     try:
         status = vm._dispatch[instr[0]](instr)
-        if status is not None:  # pragma: no cover - cannot suspend outside a coroutine
-            vm.runtime_error("runtime", "internal: a call suspended inside compiled code (#173)")
+        if status is not None:
+            refuse_suspension(vm, status, "internal: a call suspended inside compiled code (#173)")
         if len(vm.frames) > frames_before:
             vm.frames[frames_before].return_ip = code_len
             status, _ = vm.execute()
-            if status != "halt":  # pragma: no cover - defensive
-                vm.runtime_error("runtime", "internal: a call did not return normally (#173)")
+            if status != "halt":
+                refuse_suspension(vm, status, "internal: a call did not return normally (#173)")
         if len(stack) != base + 1:  # pragma: no cover - defensive
             vm.runtime_error("runtime", "internal: a call left the stack unbalanced (#173)")
         return stack.pop()

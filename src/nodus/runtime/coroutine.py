@@ -36,6 +36,27 @@ BLOCKED_REASONS: tuple[str, ...] = (
 
 BLOCKED_REASON_SET = frozenset(BLOCKED_REASONS)
 
+# What a suspension inside `VM.run_closure`'s temporary coroutine is: an error.
+# Named once because the interpreter and compiled code both raise it (#1050).
+TEMPORARY_SUSPENSION_MESSAGE = "Task yielded during graph execution"
+
+
+class SuspendedInTemporaryCoroutine(BaseException):
+    """Compiled code reached a suspension inside a temporary coroutine (#1050).
+
+    The interpreter cannot suspend there either: `run_closure` turns the
+    `yield` status into an error once `execute` returns, so a guest `try`
+    between the two never sees it. Compiled code cannot return a status, so it
+    raises this instead, carrying the error built where the suspension
+    happened, and `run_closure` raises that error. A `BaseException`, so that
+    nothing on the way (`execute`'s handlers, which route an `Exception` to a
+    guest `catch`) can intercept it.
+    """
+
+    def __init__(self, error):
+        super().__init__(error)
+        self.error = error
+
 
 @dataclass
 class Coroutine:
@@ -97,6 +118,11 @@ class Coroutine:
     # that task's outcome (`wait`) or only woken when it settles (`__settle`).
     wait_takes_outcome: bool = True
     workflow_context: dict | None = None
+    # #1050: the one `VM.run_closure` makes for a module call, a builtin's
+    # callback or a graph task, and by nothing else. Nothing suspends inside
+    # it: a `yield` there is the error `TEMPORARY_SUSPENSION_MESSAGE`. So a
+    # dynamic function may run compiled inside it, as outside any coroutine.
+    temporary: bool = False
     # #394: set by the graph runner on the coroutine it creates for a step, and
     # by nothing else. A guest's own `coroutine(step_fn)` carries False, so the
     # coroutine door into a step body is closed while the runner's stays open.

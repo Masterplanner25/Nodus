@@ -318,7 +318,8 @@ has no step budget. Outside a coroutine nothing suspends:
 - `send` buffers.
 
 So a synchronous call from compiled code there behaves exactly as the
-interpreter would.
+interpreter would. (Since #1050 the temporary coroutine counts too; see
+"Dynamic functions in a temporary coroutine".)
 
 **A function body is what it can reach.** It is not an address range. A closure's
 body is compiled inline in its parent, behind a `JUMP` over it, which caused two
@@ -379,8 +380,8 @@ The fix has three parts:
   modules, and two can each have a `peek`.
 - **`run_closure` tries `CompileState.run_entry` first.** Its arguments must
   match the parameters exactly; on a mismatch the interpreter decides what the
-  mismatch means. The temporary coroutine `run_closure` sets up keeps dynamic
-  functions interpreted there, as everywhere inside a coroutine.
+  mismatch means. The temporary coroutine `run_closure` sets up kept dynamic
+  functions interpreted there, as everywhere inside a coroutine, until #1050.
 
 The tests run a program that imports a module, through the runtime flag with the
 variable unset. Three of them fail on the unfixed tree.
@@ -550,6 +551,39 @@ call to a module function builds a whole new VM (`invoke_function` →
 rebuilds the dispatch table: about 1.4 ms per call, interpreted or compiled.
 That is an interpreter cost, outside this work, and it dwarfs everything
 compilation saves around such a call.
+
+## Dynamic functions in a temporary coroutine (#1050)
+
+**The rule kept library code interpreted.** A module call, a builtin's callback
+and a graph task all run in the temporary coroutine `run_closure` makes. So a
+dynamic function never ran compiled when another module called it: any library
+function taking a callback or calling another module, and everything calling
+one. The self-hosted compiler (#173) found it, 23% slower with its lowering in
+a module of its own. A loop with one callback at the end ran 10× slower than it
+needed to: 2.02 s against 0.21 s, alternating, 300,000 iterations.
+
+**Nothing suspends in that coroutine either.** `run_closure` turns a `yield`
+status into the error "Task yielded during graph execution" once `execute`
+returns, so a `sleep`, `recv` or `yield` there is that error, interpreted. A
+`try` inside the same call never sees it, because a `yield` is a status, not an
+exception. A `try` one module call up does, because the error crosses the
+module call as an exception.
+
+**So the temporary coroutine counts as "nowhere to suspend".** It is marked
+(`Coroutine.temporary`), and one predicate, `dynamic_may_run`, answers for
+both `allowed` and the generated code's inline check, which used to state the
+condition twice. Compiled code meets a suspension at three places, where it
+calls back into the interpreter (`call_handler_interpreted`, twice, and
+`call_interpreted`). There `refuse_suspension` builds the interpreter's error,
+with the location and stack the interpreter would report, and raises it inside
+`SuspendedInTemporaryCoroutine`. That is a `BaseException`, so `execute`'s
+handlers, which route an `Exception` to a guest `catch`, let it pass, as a
+`yield` status passes. `run_closure` then emits and raises the error it
+carries. The differential tests compare message, line and stack both ways, and
+a `try` in the same call still does not catch it.
+
+A coroutine the scheduler runs still keeps dynamic functions interpreted: it
+can really pause, and compiled code cannot.
 
 ## Decisions (2026-11-21)
 
