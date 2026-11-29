@@ -13,6 +13,11 @@
   start or on resume, records the run `failed` with the error, and the error
   still propagates as before. A run cancelled meanwhile stays `cancelled`.
   Runs already left `running` by 6.0.0 or 6.0.1 are not changed by this.
+  - **`NodusRuntime.sweep(rebuild_effects=...)` rejects an unknown mode even
+    when there is nothing to resume.** Before, the mode was checked only when a
+    run was resumed, so an empty sweep accepted any string. Its test passed only
+    because the store held a run #1043 had left `running`, and it failed once
+    that stopped.
 
 ## [6.0.1] - 2026-11-28
 

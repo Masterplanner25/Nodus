@@ -271,8 +271,19 @@ class AHostFunctionEffectTests(unittest.TestCase):
         self.assertEqual(RUN_STATUS_COMPLETED, record.status)
 
     def test_an_unknown_mode_is_refused_up_front(self):
-        with self.assertRaises(ValueError):
-            NodusRuntime().sweep(rebuild_effects="sometimes")
+        """On an empty store, so there is no run to resume.
+
+        This used `NodusRuntime().sweep` on the default store. The mode was then
+        checked only when a VM was built for a resumed run, so the test passed
+        only while an earlier test left an orphaned `running` run there. #1043
+        stopped that, and the test went red, exposing that an empty sweep
+        accepted any mode."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as raw:
+            store = SQLiteWorkflowStore(str(Path(raw) / "empty.sqlite3"))
+            runtime = NodusRuntime(workflow_runner=WorkflowFrameworkRunner(store))
+            with self.assertRaises(ValueError):
+                runtime.sweep(rebuild_effects="sometimes")
+            runtime.sweep(rebuild_effects="refuse")  # a valid mode on the same store
 
 
 class TheCliOverrideTests(unittest.TestCase):

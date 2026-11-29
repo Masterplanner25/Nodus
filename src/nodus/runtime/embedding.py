@@ -1214,6 +1214,13 @@ class NodusRuntime:
         ``"warn"``, or ``"allow"``. "allow" is the override for a run stored before its program
         was fixed: a rebuild uses the stored source, so the fix does not reach it.
         """
+        # Checked here, before the sweep, not only in `new_vm`: that runs once
+        # per resumed run, so with nothing to resume a nonsense mode was
+        # accepted silently. The test for this passed only while another test
+        # left an orphaned `running` run in the store for the sweep to adopt
+        # (#1043 stopped that).
+        if rebuild_effects is not None:
+            _check_rebuild_effects(rebuild_effects)
         runner = self.workflow_runner
         if runner is None:
             from nodus_lang_workflow.runner import get_default_workflow_runner  # CIRC-001: lazy
