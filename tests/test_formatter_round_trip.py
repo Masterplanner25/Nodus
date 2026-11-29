@@ -41,6 +41,29 @@ from nodus.tooling.formatter import format_source  # noqa: E402
 #: Each entry exercises a *field*, not just a node type. Add to this whenever a
 #: node gains one — that is cheaper than rediscovering #656.
 CORPUS = {
+    # #481 added `params` to WorkflowDef and GoalDef in 5.6.0 and added no case
+    # here. Both headers were printed without them, so `fmt` turned a working
+    # parameterised workflow into one that refused its own arguments -- and
+    # `fmt --check` pushed that rewrite on anyone who ran it. Found writing a
+    # fixture for the self-hosted lowering (#173).
+    "workflow with parameters": """
+workflow build(mode, label) {
+    step a { return mode + label }
+}
+""",
+    "workflow with a typed parameter": """
+workflow build(mode: string, count: int) {
+    state n = 0i
+    step a { n = count
+        return mode }
+}
+""",
+    "goal with parameters": """
+goal reach(target) {
+    step a { checkpoint "done"
+        return target }
+}
+""",
     # #578 added `barrier` as a field on a state-cell declaration and did not
     # add a case here -- found by Stage 5 of the 5.11.0 release, by formatting a
     # program that used it. `fmt` happened to render it correctly, so nothing
