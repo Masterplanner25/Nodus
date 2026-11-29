@@ -1,0 +1,1019 @@
+// compiler.nd -- the Nodus bytecode compiler, written in Nodus (#173).
+//
+// A port of `Compiler.compile_program` (src/nodus/compiler/compiler.py) and the
+// symbol table it uses (src/nodus/compiler/symbol_table.py). It takes the tree
+// parser.nd builds and returns what the Python compiler returns before the
+// optimizer runs:
+//
+//   [code, functions, uncaptured_resets]
+//
+// - `code` is a list of instructions, each a list: ["PUSH_CONST", 1i].
+// - `functions` maps an internal name to
+//   [name, params, addr, upvalues, display_name, local_slots, step_owner,
+//    param_types, return_type], FunctionInfo's fields in order. An upvalue is
+//   [name, is_local, index].
+// - `uncaptured_resets` lists the RESET_LOCAL_IDX instructions no closure
+//   needs, which the loader hands to the optimizer.
+//
+// tools/selfhost_check.py holds all three to the Python compiler's, value for
+// value and type for type, over every tracked .nd file.
+//
+// Not ported yet, so a program using them is reported as unsupported rather
+// than compiled differently:
+// - the lowerings: `workflow`, `goal` and the `@retry`/`@exactly_once`
+//   annotations;
+// - source positions (`code_locs`), which need positions in parser.nd's tree;
+// - the compile errors (undefined names, reserved names, a misplaced
+//   `break`/`continue`/`import`/`yield`, a duplicate function).
+//
+// Names are not qualified: the module loader gives the compiler identity maps
+// for `imports` and `qualified`, so a name always compiles to itself.
+fn unsupported(what) {
+    throw "unsupported: \(what)"
+}
+
+// --- the symbol table --------------------------------------------------------
+// A scope is a record. Its `symbols` map a name to a symbol record; a function
+// scope also numbers its locals (`counter`) and keeps every slot it handed out
+// at any depth (`all_slots`), as `Scope` does.
+fn new_scope(parent, kind) {
+    return record {parent: parent, kind: kind, symbols: {}, upvalues: [], counter: 0i, all_slots: {}}
+}
+
+fn new_symbol(name, where, index, is_function) {
+    return record {name: name, scope: where, index: index, is_function: is_function}
+}
+
+fn new_symtab() {
+    return record {current: new_scope(nil, "module"), all: {}}
+}
+
+fn enter_scope(st, kind) {
+    st.current = new_scope(st.current, kind)
+}
+
+fn exit_scope(st) {
+    if (st.current.parent != nil) {
+        st.current = st.current.parent
+    }
+}
+
+fn current_fn_scope(st) {
+    let scope = st.current
+    while (scope != nil) {
+        if (scope.kind == "function") {
+            return scope
+        }
+        scope = scope.parent
+    }
+    return nil
+}
+
+fn enclosing_fn_scope(fn_scope) {
+    let scope = fn_scope.parent
+    while (scope != nil) {
+        if (scope.kind == "function") {
+            return scope
+        }
+        scope = scope.parent
+    }
+    return nil
+}
+
+fn define(st, name, is_function) {
+    let where = "local"
+    if (st.current.kind == "module") {
+        where = "global"
+    }
+    let symbol = new_symbol(name, where, nil, is_function)
+    st.current.symbols[name] = symbol
+    st.all[name] = true
+    if (where == "local") {
+        let fs = current_fn_scope(st)
+        if (fs != nil) {
+            symbol.index = fs.counter
+            fs.all_slots[name] = fs.counter
+            fs.counter = fs.counter + 1i
+        }
+    }
+    return symbol
+}
+
+fn resolve_local(st, name) {
+    let scope = st.current
+    while (scope != nil) {
+        if (has_key(scope.symbols, name)) {
+            return scope.symbols[name]
+        }
+        if (scope.kind == "function" || scope.kind == "module") {
+            return nil
+        }
+        scope = scope.parent
+    }
+    return nil
+}
+
+fn add_upvalue(st, fs, symbol, is_local) {
+    if (has_key(fs.symbols, symbol.name) && fs.symbols[symbol.name].scope == "upvalue") {
+        return fs.symbols[symbol.name]
+    }
+    push(fs.upvalues, [symbol.name, is_local, symbol.index])
+    let up = new_symbol(symbol.name, "upvalue", len(fs.upvalues) - 1i, false)
+    fs.symbols[symbol.name] = up
+    st.all[symbol.name] = true
+    return up
+}
+
+fn resolve_upvalue_in(st, fs, name) {
+    let enclosing = enclosing_fn_scope(fs)
+    if (enclosing == nil) {
+        // A top-level function still sees the module's globals (#671).
+        let scope = fs.parent
+        while (scope != nil) {
+            if (has_key(scope.symbols, name)) {
+                let found = scope.symbols[name]
+                if (found.scope == "global") {
+                    return found
+                }
+            }
+            scope = scope.parent
+        }
+        return nil
+    }
+    let scope = fs.parent
+    while (scope != nil) {
+        if (has_key(scope.symbols, name)) {
+            let symbol = scope.symbols[name]
+            if (symbol.scope == "global") {
+                return symbol
+            }
+            if (scope.kind == "function" && symbol.scope == "upvalue") {
+                return add_upvalue(st, fs, symbol, false)
+            }
+            return add_upvalue(st, fs, symbol, true)
+        }
+        if (scope == enclosing) {
+            break
+        }
+        scope = scope.parent
+    }
+    let outer = resolve_upvalue_in(st, enclosing, name)
+    if (outer == nil) {
+        return nil
+    }
+    if (outer.scope == "global") {
+        return outer
+    }
+    return add_upvalue(st, fs, outer, false)
+}
+
+fn resolve(st, name) {
+    let symbol = resolve_local(st, name)
+    if (symbol != nil) {
+        return symbol
+    }
+    let fs = current_fn_scope(st)
+    if (fs == nil) {
+        return nil
+    }
+    return resolve_upvalue_in(st, fs, name)
+}
+
+// --- the compiler state -------------------------------------------------------
+fn new_compiler() {
+    return record {code: [], functions: {}, symbols: new_symtab(), fn_counter: 0i, temp_counter: 0i, loops: [], try_depth: 0i, reset_frames: [], uncaptured: []}
+}
+
+fn emit(c, instr) {
+    push(c.code, instr)
+    return len(c.code) - 1i
+}
+
+fn patch(c, index, instr) {
+    c.code[index] = instr
+}
+
+fn here(c) {
+    return len(c.code)
+}
+
+fn in_function(c) {
+    return current_fn_scope(c.symbols) != nil
+}
+
+fn in_nested_scope(c) {
+    let scope = c.symbols.current
+    while (scope != nil) {
+        if (scope.kind == "function" || scope.kind == "block") {
+            return true
+        }
+        scope = scope.parent
+    }
+    return false
+}
+
+fn is_frame_slot(c, symbol) {
+    return symbol != nil && symbol.scope == "local" && in_function(c) && symbol.index != nil
+}
+
+fn new_temp(c) {
+    c.temp_counter = c.temp_counter + 1i
+    return "__destruct" + str(c.temp_counter)
+}
+
+fn store_name(c, name) {
+    let symbol = resolve(c.symbols, name)
+    if (is_frame_slot(c, symbol)) {
+        emit(c, ["STORE_LOCAL_IDX", symbol.index])
+    } else {
+        emit(c, ["STORE", name])
+    }
+}
+
+fn load_name(c, name) {
+    let symbol = resolve(c.symbols, name)
+    if (is_frame_slot(c, symbol)) {
+        emit(c, ["LOAD_LOCAL_IDX", symbol.index])
+    } else {
+        emit(c, ["LOAD", name])
+    }
+}
+
+fn store_temp(c, name) {
+    define(c.symbols, name, false)
+    store_name(c, name)
+}
+
+fn emit_reset(c, slot) {
+    let index = emit(c, ["RESET_LOCAL_IDX", slot])
+    if (len(c.reset_frames) > 0i) {
+        push(c.reset_frames[len(c.reset_frames) - 1i][0i], [index, slot])
+    }
+}
+
+// The capture check for the function just compiled: a reset of a slot no
+// closure captures can go. Then this function's own captures are slots of the
+// function around it.
+fn close_reset_frame(c, upvalues) {
+    let frame = list_pop(c.reset_frames)
+    let captured = frame[1i]
+    if (captured != nil) {
+        for entry in frame[0i] {
+            if (!has_key(captured, entry[1i])) {
+                push(c.uncaptured, entry[0i])
+            }
+        }
+    }
+    if (len(c.reset_frames) == 0i) {
+        return nil
+    }
+    let outer = c.reset_frames[len(c.reset_frames) - 1i]
+    if (outer[1i] == nil) {
+        return nil
+    }
+    for up in upvalues {
+        if (up[1i]) {
+            if (up[2i] == nil) {
+                outer[1i] = nil
+                return nil
+            }
+            outer[1i][up[2i]] = true
+        }
+    }
+    return nil
+}
+
+fn push_loop(c, break_pops) {
+    let frame = record {breaks: [], continues: [], break_pops: break_pops, try_depth: c.try_depth}
+    push(c.loops, frame)
+    return frame
+}
+
+fn patch_loop(c, frame, break_target, continue_target) {
+    for idx in frame.breaks {
+        patch(c, idx, ["JUMP", break_target])
+    }
+    for idx in frame.continues {
+        patch(c, idx, ["JUMP", continue_target])
+    }
+}
+
+fn pattern_names(pattern, out) {
+    let kind = pattern[0i]
+    if (kind == "VarPattern") {
+        push(out, pattern[1i])
+    } else if (kind == "ListPattern") {
+        for item in pattern[1i] {
+            pattern_names(item, out)
+        }
+    } else if (kind == "RecordPattern") {
+        for field in pattern[1i] {
+            pattern_names(field[1i], out)
+        }
+    }
+    return out
+}
+
+fn is_flow(kind) {
+    return kind == "WorkflowDef" || kind == "GoalDef" || kind == "GoalPursuit"
+}
+
+// --- the program ---------------------------------------------------------------
+fn predeclare(c, stmts) {
+    for stmt in stmts {
+        let kind = stmt[0i]
+        if (kind == "Let") {
+            define(c.symbols, stmt[1i], false)
+        } else if (kind == "FnDef") {
+            define(c.symbols, stmt[1i], true)
+        } else if (is_flow(kind)) {
+            define(c.symbols, stmt[1i], false)
+        } else if (kind == "ExprStmt" && stmt[1i][0i] == "Assign") {
+            define(c.symbols, stmt[1i][1i], false)
+        }
+    }
+}
+
+fn compile_program(stmts) {
+    let c = new_compiler()
+    let jump_to_main = emit(c, ["JUMP", nil])
+    predeclare(c, stmts)
+    for stmt in stmts {
+        if (stmt[0i] == "FnDef") {
+            compile_fn_def(c, stmt, false)
+        }
+    }
+    patch(c, jump_to_main, ["JUMP", here(c)])
+    for stmt in stmts {
+        if (stmt[0i] != "FnDef") {
+            compile_stmt(c, stmt)
+        }
+    }
+    emit(c, ["HALT"])
+    return [c.code, c.functions, c.uncaptured]
+}
+
+fn param_names(params) {
+    let names = []
+    for p in params {
+        push(names, p[1i])
+    }
+    return names
+}
+
+// FnDef: [name, params, body, return_type, exported, annotations, step_owner]
+fn compile_fn_def(c, stmt, is_nested) {
+    if (stmt[6i] != nil && len(stmt[6i]) > 0i) {
+        unsupported("annotation @\(stmt[6i][0i][1i])")
+    }
+    let name = stmt[1i]
+    let fn_name = name
+    if (is_nested) {
+        c.fn_counter = c.fn_counter + 1i
+        fn_name = name + "__fn" + str(c.fn_counter)
+    }
+    let params = param_names(stmt[2i])
+    let types = []
+    for p in stmt[2i] {
+        push(types, p[2i])
+    }
+    let info = [fn_name, params, here(c), [], name, {}, stmt[7i], types, stmt[4i]]
+    c.functions[fn_name] = info
+    let st = c.symbols
+    enter_scope(st, "function")
+    push(c.reset_frames, [[], {}])
+    let param_slots = []
+    for param in params {
+        push(param_slots, [param, define(st, param, false).index])
+    }
+    let frame_size_idx = emit(c, ["FRAME_SIZE", 0i])
+    let i = len(params) - 1i
+    while (i >= 0i) {
+        emit(c, ["STORE_ARG", params[i]])
+        i = i - 1i
+    }
+    compile_stmt(c, stmt[3i])
+    let fs = current_fn_scope(st)
+    let upvalues = []
+    for up in fs.upvalues {
+        push(upvalues, up)
+    }
+    info[3i] = upvalues
+    close_reset_frame(c, upvalues)
+    // #949: a parameter's name means the parameter, whatever local later
+    // took the same name.
+    let slots = {}
+    for slot_name in keys(fs.all_slots) {
+        slots[slot_name] = fs.all_slots[slot_name]
+    }
+    for ps in param_slots {
+        if (ps[1i] != nil) {
+            slots[ps[0i]] = ps[1i]
+        }
+    }
+    info[5i] = slots
+    patch(c, frame_size_idx, ["FRAME_SIZE", fs.counter])
+    exit_scope(st)
+    emit(c, ["PUSH_CONST", nil])
+    emit(c, ["RETURN"])
+    return fn_name
+}
+
+// --- statements -------------------------------------------------------------------
+fn compile_block(c, stmts) {
+    enter_scope(c.symbols, "block")
+    for s in stmts {
+        compile_stmt(c, s)
+    }
+    exit_scope(c.symbols)
+}
+
+fn compile_stmt(c, stmt) {
+    let kind = stmt[0i]
+    if (kind == "ExprStmt") {
+        compile_expr(c, stmt[1i])
+        emit(c, ["POP"])
+        return nil
+    }
+    if (kind == "Let") {
+        compile_let(c, stmt)
+        return nil
+    }
+    if (kind == "Block") {
+        compile_block(c, stmt[1i])
+        return nil
+    }
+    if (kind == "If") {
+        compile_expr(c, stmt[1i])
+        let jmp_false = emit(c, ["JUMP_IF_FALSE", nil])
+        compile_stmt(c, stmt[2i])
+        if (stmt[3i] != nil) {
+            let jmp_end = emit(c, ["JUMP", nil])
+            patch(c, jmp_false, ["JUMP_IF_FALSE", here(c)])
+            compile_stmt(c, stmt[3i])
+            patch(c, jmp_end, ["JUMP", here(c)])
+        } else {
+            patch(c, jmp_false, ["JUMP_IF_FALSE", here(c)])
+        }
+        return nil
+    }
+    if (kind == "Return") {
+        if (stmt[1i] == nil) {
+            emit(c, ["PUSH_CONST", nil])
+        } else {
+            compile_expr(c, stmt[1i])
+        }
+        emit(c, ["RETURN"])
+        return nil
+    }
+    if (kind == "While") {
+        let loop_start = here(c)
+        compile_expr(c, stmt[1i])
+        let jmp_false = emit(c, ["JUMP_IF_FALSE", nil])
+        let frame = push_loop(c, false)
+        compile_stmt(c, stmt[2i])
+        list_pop(c.loops)
+        emit(c, ["JUMP", loop_start])
+        let end = here(c)
+        patch(c, jmp_false, ["JUMP_IF_FALSE", end])
+        patch_loop(c, frame, end, loop_start)
+        return nil
+    }
+    if (kind == "ForEach") {
+        compile_for_each(c, stmt)
+        return nil
+    }
+    if (kind == "For") {
+        compile_for(c, stmt)
+        return nil
+    }
+    if (kind == "Print") {
+        compile_expr(c, stmt[1i])
+        emit(c, ["CALL", "print", 1i])
+        emit(c, ["POP"])
+        return nil
+    }
+    if (kind == "Break" || kind == "Continue") {
+        let frame = c.loops[len(c.loops) - 1i]
+        if (kind == "Break") {
+            if (frame.break_pops) {
+                emit(c, ["POP"])
+            }
+            push(frame.breaks, emit(c, ["JUMP", nil]))
+        } else {
+            push(frame.continues, emit(c, ["JUMP", nil]))
+        }
+        return nil
+    }
+    if (kind == "Throw") {
+        compile_expr(c, stmt[1i])
+        emit(c, ["THROW"])
+        return nil
+    }
+    if (kind == "TryCatch") {
+        compile_try(c, stmt)
+        return nil
+    }
+    if (kind == "DestructureLet") {
+        compile_destructure_let(c, stmt)
+        return nil
+    }
+    if (kind == "FnDef") {
+        define(c.symbols, stmt[1i], true)
+        let jump_over = emit(c, ["JUMP", nil])
+        let internal = compile_fn_def(c, stmt, true)
+        patch(c, jump_over, ["JUMP", here(c)])
+        emit(c, ["MAKE_CLOSURE", internal])
+        store_name(c, stmt[1i])
+        return nil
+    }
+    if (kind == "Yield") {
+        if (stmt[1i] == nil) {
+            emit(c, ["PUSH_CONST", nil])
+        } else {
+            compile_expr(c, stmt[1i])
+        }
+        emit(c, ["YIELD"])
+        return nil
+    }
+    if (kind == "CheckpointStmt") {
+        compile_expr(c, stmt[1i])
+        emit(c, ["CALL", "__workflow_checkpoint", 1i])
+        emit(c, ["POP"])
+        return nil
+    }
+    if (kind == "Import" || kind == "Comment" || kind == "ExportList" || kind == "ExportFrom" || kind == "ExternDecl") {
+        return nil
+    }
+    unsupported(kind)
+}
+
+// Let: [name, expr, type_hint, exported]. #957: `let` is lexical, so the
+// initializer is compiled before the name exists -- except a function literal,
+// which may call itself, so its name is defined (and its slot reset) first.
+fn compile_let(c, stmt) {
+    let name = stmt[1i]
+    let symbol = nil
+    if (stmt[2i][0i] == "FnExpr") {
+        define(c.symbols, name, false)
+        symbol = resolve(c.symbols, name)
+        if (is_frame_slot(c, symbol)) {
+            emit_reset(c, symbol.index)
+        }
+        compile_expr(c, stmt[2i])
+    } else {
+        compile_expr(c, stmt[2i])
+        define(c.symbols, name, false)
+        symbol = resolve(c.symbols, name)
+        if (is_frame_slot(c, symbol)) {
+            emit_reset(c, symbol.index)
+        }
+    }
+    if (is_frame_slot(c, symbol)) {
+        emit(c, ["STORE_LOCAL_IDX", symbol.index])
+    } else {
+        emit(c, ["STORE", name])
+    }
+}
+
+// For: [init, cond, inc, body]. `continue` runs the increment.
+fn compile_for(c, stmt) {
+    enter_scope(c.symbols, "block")
+    if (stmt[1i] != nil) {
+        compile_stmt(c, stmt[1i])
+    }
+    let loop_start = here(c)
+    if (stmt[2i] != nil) {
+        compile_expr(c, stmt[2i])
+    } else {
+        emit(c, ["PUSH_CONST", true])
+    }
+    let jmp_false = emit(c, ["JUMP_IF_FALSE", nil])
+    let frame = push_loop(c, false)
+    compile_stmt(c, stmt[4i])
+    list_pop(c.loops)
+    let continue_target = here(c)
+    if (stmt[3i] != nil) {
+        compile_expr(c, stmt[3i])
+        emit(c, ["POP"])
+    }
+    emit(c, ["JUMP", loop_start])
+    let end = here(c)
+    patch(c, jmp_false, ["JUMP_IF_FALSE", end])
+    patch_loop(c, frame, end, continue_target)
+    exit_scope(c.symbols)
+}
+
+// ForEach: [name, iterable, body]. The loop variable's slot is reset each
+// iteration, so a closure made in one captures that iteration's value.
+fn compile_for_each(c, stmt) {
+    let name = stmt[1i]
+    enter_scope(c.symbols, "block")
+    define(c.symbols, name, false)
+    compile_expr(c, stmt[2i])
+    emit(c, ["GET_ITER"])
+    let loop_start = here(c)
+    let iter_next = emit(c, ["ITER_NEXT", nil])
+    let symbol = resolve(c.symbols, name)
+    if (is_frame_slot(c, symbol)) {
+        emit_reset(c, symbol.index)
+        emit(c, ["STORE_LOCAL_IDX", symbol.index])
+    } else {
+        emit(c, ["STORE", name])
+    }
+    let frame = push_loop(c, true)
+    compile_stmt(c, stmt[3i])
+    list_pop(c.loops)
+    emit(c, ["JUMP", loop_start])
+    let end = here(c)
+    patch(c, iter_next, ["ITER_NEXT", end])
+    patch_loop(c, frame, end, loop_start)
+    exit_scope(c.symbols)
+}
+
+// TryCatch: [try_block, catch_var, catch_block, finally_block]. #415: a
+// `try ... finally` with no catch is the catch that throws the error again.
+fn compile_try(c, stmt) {
+    let try_block = stmt[1i]
+    let catch_var = stmt[2i]
+    let catch_block = stmt[3i]
+    let finally_block = stmt[4i]
+    if (catch_block == nil) {
+        catch_var = "__finally_rethrow"
+        catch_block = ["Block", [["Throw", ["Var", catch_var]]]]
+    }
+    let has_finally = finally_block != nil
+    c.try_depth = c.try_depth + 1i
+    let setup_idx = 0i
+    if (has_finally) {
+        setup_idx = emit(c, ["SETUP_TRY", nil, nil])
+    } else {
+        setup_idx = emit(c, ["SETUP_TRY", nil])
+    }
+    compile_stmt(c, try_block)
+    emit(c, ["POP_TRY"])
+    let jmp_end = nil
+    if (!has_finally) {
+        jmp_end = emit(c, ["JUMP", nil])
+    }
+    let handler_ip = here(c)
+    if (has_finally) {
+        patch(c, setup_idx, ["SETUP_TRY", handler_ip, nil])
+    } else {
+        patch(c, setup_idx, ["SETUP_TRY", handler_ip])
+    }
+    enter_scope(c.symbols, "block")
+    define(c.symbols, catch_var, false)
+    store_name(c, catch_var)
+    compile_stmt(c, catch_block)
+    exit_scope(c.symbols)
+    if (has_finally) {
+        let jmp_finally = emit(c, ["JUMP", nil])
+        let finally_ip = here(c)
+        patch(c, setup_idx, ["SETUP_TRY", handler_ip, finally_ip])
+        patch(c, jmp_finally, ["JUMP", finally_ip])
+        compile_stmt(c, finally_block)
+        emit(c, ["FINALLY_END"])
+    } else {
+        patch(c, jmp_end, ["JUMP", here(c)])
+    }
+    c.try_depth = c.try_depth - 1i
+}
+
+// DestructureLet: [pattern, expr]. Lexical like `let`: `let [a, b] = [b, a]`
+// swaps.
+fn compile_destructure_let(c, stmt) {
+    compile_expr(c, stmt[2i])
+    for name in pattern_names(stmt[1i], []) {
+        define(c.symbols, name, false)
+    }
+    let temp = new_temp(c)
+    store_temp(c, temp)
+    load_name(c, temp)
+    destructure_from_stack(c, stmt[1i])
+}
+
+fn destructure_from_stack(c, pattern) {
+    let kind = pattern[0i]
+    if (kind == "VarPattern") {
+        store_name(c, pattern[1i])
+        return nil
+    }
+    let temp = new_temp(c)
+    store_temp(c, temp)
+    if (kind == "ListPattern") {
+        let idx = 0i
+        for item in pattern[1i] {
+            load_name(c, temp)
+            emit(c, ["PUSH_CONST", math_to_float(idx)])
+            emit(c, ["INDEX"])
+            destructure_from_stack(c, item)
+            idx = idx + 1i
+        }
+        return nil
+    }
+    if (kind == "RecordPattern") {
+        for field in pattern[1i] {
+            load_name(c, temp)
+            emit(c, ["LOAD_FIELD", field[0i]])
+            destructure_from_stack(c, field[1i])
+        }
+        return nil
+    }
+    return nil
+}
+
+// --- expressions ----------------------------------------------------------------
+let BINARY_OPS = {"+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD", "==": "EQ", "!=": "NE", "<": "LT", ">": "GT", "<=": "LE", ">=": "GE"}
+
+fn compile_expr(c, e) {
+    let kind = e[0i]
+    if (kind == "Var") {
+        compile_var(c, e[1i])
+        return nil
+    }
+    if (kind == "Call") {
+        compile_call(c, e)
+        return nil
+    }
+    if (kind == "Str" || kind == "Int" || kind == "Num" || kind == "Bool") {
+        emit(c, ["PUSH_CONST", e[1i]])
+        return nil
+    }
+    if (kind == "Attr") {
+        compile_expr(c, e[1i])
+        emit(c, ["LOAD_FIELD", e[2i]])
+        return nil
+    }
+    if (kind == "Bin") {
+        compile_bin(c, e)
+        return nil
+    }
+    if (kind == "Index") {
+        compile_expr(c, e[1i])
+        compile_expr(c, e[2i])
+        emit(c, ["INDEX"])
+        return nil
+    }
+    if (kind == "Nil") {
+        emit(c, ["PUSH_CONST", nil])
+        return nil
+    }
+    if (kind == "Assign") {
+        compile_assign(c, e[1i], e[2i])
+        return nil
+    }
+    if (kind == "Unary") {
+        compile_expr(c, e[2i])
+        if (e[1i] == "!") {
+            emit(c, ["NOT"])
+        } else {
+            emit(c, ["NEG"])
+        }
+        return nil
+    }
+    if (kind == "ListLit") {
+        for item in e[1i] {
+            compile_expr(c, item)
+        }
+        emit(c, ["BUILD_LIST", len(e[1i])])
+        return nil
+    }
+    if (kind == "MapLit") {
+        for item in e[1i] {
+            compile_expr(c, item[0i])
+            compile_expr(c, item[1i])
+        }
+        emit(c, ["BUILD_MAP", len(e[1i])])
+        return nil
+    }
+    if (kind == "RecordLiteral") {
+        for field in e[1i] {
+            emit(c, ["PUSH_CONST", field[0i]])
+            compile_expr(c, field[1i])
+        }
+        emit(c, ["BUILD_RECORD", len(e[1i])])
+        return nil
+    }
+    if (kind == "InterpolatedString") {
+        let pushed = 0i
+        for part in e[1i] {
+            if (part[0i] == "StringLiteralPart") {
+                emit(c, ["PUSH_CONST", part[1i]])
+                pushed = pushed + 1i
+            } else if (part[0i] == "InterpolationPart") {
+                compile_expr(c, part[1i])
+                emit(c, ["CALL", "str", 1i])
+                pushed = pushed + 1i
+            }
+        }
+        while (pushed > 1i) {
+            emit(c, ["ADD"])
+            pushed = pushed - 1i
+        }
+        return nil
+    }
+    if (kind == "IndexAssign") {
+        compile_expr(c, e[1i])
+        compile_expr(c, e[2i])
+        compile_expr(c, e[3i])
+        emit(c, ["INDEX_SET"])
+        return nil
+    }
+    if (kind == "FieldAssign") {
+        compile_expr(c, e[1i])
+        compile_expr(c, e[3i])
+        emit(c, ["STORE_FIELD", e[2i]])
+        return nil
+    }
+    if (kind == "CompoundAssign") {
+        compile_assign(c, e[1i], ["Bin", e[2i], ["Var", e[1i]], e[3i]])
+        return nil
+    }
+    if (kind == "Match") {
+        compile_match(c, e)
+        return nil
+    }
+    if (kind == "FnExpr") {
+        // FnExpr: [params, body, return_type, step_owner]
+        let jump_over = emit(c, ["JUMP", nil])
+        c.fn_counter = c.fn_counter + 1i
+        let anon = "__anon_" + str(c.fn_counter)
+        let internal = compile_fn_def(c, ["FnDef", anon, e[1i], e[2i], e[3i], false, [], e[4i]], true)
+        patch(c, jump_over, ["JUMP", here(c)])
+        emit(c, ["MAKE_CLOSURE", internal])
+        return nil
+    }
+    unsupported(kind)
+}
+
+fn compile_var(c, name) {
+    let symbol = resolve(c.symbols, name)
+    if (symbol != nil && symbol.scope == "upvalue") {
+        emit(c, ["LOAD_UPVALUE", symbol.index])
+        return nil
+    }
+    if (symbol != nil && symbol.scope == "local" && in_function(c)) {
+        emit(c, ["LOAD_LOCAL_IDX", symbol.index])
+        return nil
+    }
+    emit(c, ["LOAD", name])
+}
+
+fn compile_assign(c, name, value) {
+    let symbol = resolve(c.symbols, name)
+    if (symbol == nil) {
+        define(c.symbols, name, false)
+        symbol = resolve(c.symbols, name)
+    }
+    compile_expr(c, value)
+    if (symbol != nil && symbol.scope == "upvalue") {
+        emit(c, ["STORE_UPVALUE", symbol.index])
+        emit(c, ["LOAD_UPVALUE", symbol.index])
+        return nil
+    }
+    if (symbol != nil && symbol.scope == "local" && in_function(c)) {
+        emit(c, ["STORE_LOCAL_IDX", symbol.index])
+        emit(c, ["LOAD_LOCAL_IDX", symbol.index])
+    } else {
+        emit(c, ["STORE", name])
+        emit(c, ["LOAD", name])
+    }
+}
+
+fn compile_bin(c, e) {
+    let op = e[1i]
+    if (op == "&&" || op == "||") {
+        compile_expr(c, e[2i])
+        let jump_kind = "JUMP_IF_FALSE"
+        if (op == "||") {
+            jump_kind = "JUMP_IF_TRUE"
+        }
+        let short = emit(c, [jump_kind, nil])
+        compile_expr(c, e[3i])
+        emit(c, ["TO_BOOL"])
+        let jmp_end = emit(c, ["JUMP", nil])
+        let short_addr = here(c)
+        emit(c, ["PUSH_CONST", op == "||"])
+        patch(c, short, [jump_kind, short_addr])
+        patch(c, jmp_end, ["JUMP", here(c)])
+        return nil
+    }
+    compile_expr(c, e[2i])
+    compile_expr(c, e[3i])
+    if (!has_key(BINARY_OPS, op)) {
+        unsupported("operator \(op)")
+    }
+    emit(c, [BINARY_OPS[op]])
+}
+
+// Call: [callee, args]. A name that is a local, an upvalue or a global that is
+// not a function is called as a value; any other name is called by name.
+fn compile_call(c, e) {
+    let callee = e[1i]
+    let args = e[2i]
+    if (callee[0i] == "Var") {
+        let symbol = resolve(c.symbols, callee[1i])
+        if (symbol != nil) {
+            if (symbol.scope == "local" || symbol.scope == "upvalue" || symbol.scope == "global" && !symbol.is_function) {
+                if (symbol.scope == "upvalue") {
+                    emit(c, ["LOAD_UPVALUE", symbol.index])
+                } else if (symbol.scope == "local" && in_function(c)) {
+                    emit(c, ["LOAD_LOCAL_IDX", symbol.index])
+                } else {
+                    emit(c, ["LOAD", callee[1i]])
+                }
+                for arg in args {
+                    compile_expr(c, arg)
+                }
+                emit(c, ["CALL_VALUE", len(args)])
+                return nil
+            }
+        }
+        for arg in args {
+            compile_expr(c, arg)
+        }
+        emit(c, ["CALL", callee[1i], len(args)])
+        return nil
+    }
+    if (callee[0i] == "Attr") {
+        compile_expr(c, callee[1i])
+        for arg in args {
+            compile_expr(c, arg)
+        }
+        emit(c, ["CALL_METHOD", callee[2i], len(args)])
+        return nil
+    }
+    compile_expr(c, callee)
+    for arg in args {
+        compile_expr(c, arg)
+    }
+    emit(c, ["CALL_VALUE", len(args)])
+}
+
+// Match: [scrutinee, arms]; an arm is [pattern, body], with a nil pattern for
+// `_`. The scrutinee is evaluated once into a temp.
+fn compile_match(c, e) {
+    compile_expr(c, e[1i])
+    let temp = new_temp(c)
+    store_temp(c, temp)
+    let end_jumps = []
+    let has_wildcard = false
+    for arm in e[2i] {
+        if (arm[1i] == nil) {
+            compile_match_body(c, arm[2i])
+            push(end_jumps, emit(c, ["JUMP", nil]))
+            has_wildcard = true
+            break
+        }
+        load_name(c, temp)
+        compile_expr(c, arm[1i])
+        emit(c, ["EQ"])
+        let skip = emit(c, ["JUMP_IF_FALSE", nil])
+        compile_match_body(c, arm[2i])
+        push(end_jumps, emit(c, ["JUMP", nil]))
+        patch(c, skip, ["JUMP_IF_FALSE", here(c)])
+    }
+    if (!has_wildcard) {
+        emit(c, ["PUSH_CONST", "match: no arm matched the value"])
+        emit(c, ["THROW"])
+    }
+    let end = here(c)
+    for idx in end_jumps {
+        patch(c, idx, ["JUMP", end])
+    }
+}
+
+fn compile_match_body(c, body) {
+    let kind = body[0i]
+    if (kind == "Throw" || kind == "Return") {
+        compile_stmt(c, body)
+        return nil
+    }
+    if (kind == "Block") {
+        let stmts = body[1i]
+        if (len(stmts) == 0i) {
+            emit(c, ["PUSH_CONST", nil])
+            return nil
+        }
+        enter_scope(c.symbols, "block")
+        let last = len(stmts) - 1i
+        let i = 0i
+        while (i < last) {
+            compile_stmt(c, stmts[i])
+            i = i + 1i
+        }
+        let tail = stmts[last]
+        if (tail[0i] == "ExprStmt") {
+            compile_expr(c, tail[1i])
+        } else if (tail[0i] == "Throw" || tail[0i] == "Return") {
+            compile_stmt(c, tail)
+        } else {
+            compile_stmt(c, tail)
+            emit(c, ["PUSH_CONST", nil])
+        }
+        exit_scope(c.symbols)
+        return nil
+    }
+    compile_expr(c, body)
+}
