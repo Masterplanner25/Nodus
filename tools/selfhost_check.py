@@ -12,11 +12,12 @@ dataclass order and the private fields (`_comments`, `_module`) left out. A
 node the parser marked with a token (`_tok`) ends with its position,
 `{line, col}`. The Nodus parser builds that shape directly.
 
-The bytecode is what `Compiler.compile_program` returns before the optimizer
-runs, driven as the module loader drives it: the instructions, every
-function's `FunctionInfo` fields, the resets the optimizer may drop, and each
-instruction's source position (`code_locs`). It is
-compared type for type, so a float constant `0.0` and an int `0` differ. A
+The bytecode is what `Compiler.compile_program` returns, driven as the module
+loader drives it: the instructions, every function's `FunctionInfo` fields,
+the resets the optimizer may drop, and each instruction's source position
+(`code_locs`). Then what `optimize_bytecode` makes of it, which is what the
+loader runs. Both are compared type for type, so a float constant `0.0` and an
+int `0` differ, and so do `0.0` and `-0.0`. A
 program the Python compiler refuses must be refused by the Nodus one with the
 same message, line and column. One the module loader refuses before compiling
 is skipped. A program using a construct the Nodus compiler does not handle yet
@@ -49,6 +50,7 @@ if str(_REPO_ROOT / "src") not in sys.path:
 
 from nodus.builtins.nodus_builtins import BUILTIN_NAMES  # noqa: E402
 from nodus.compiler.compiler import Compiler  # noqa: E402
+from nodus.compiler.optimizer import optimize_bytecode  # noqa: E402
 from nodus.frontend.lexer import tokenize  # noqa: E402
 from nodus.frontend.parser import Parser  # noqa: E402
 from nodus.runtime.diagnostics import LangSyntaxError  # noqa: E402
@@ -58,21 +60,23 @@ from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 # Each phase is a separate run, so a phase's cost is the difference between
 # two instruction counts rather than a reading taken mid-run.
 #
-# Every program imports all three modules, so the import cost is the same in each
+# Every program imports all four modules, so the import cost is the same in each
 # and cancels out of the differences. The imports are relative: `run_source`
 # resolves them against `filename`, which points into `examples/selfhost/`.
 _IMPORTS = (
     'import "./lexer.nd" as lexer\nimport "./parser.nd" as parser\n'
-    'import "./compiler.nd" as compiler\n'
+    'import "./compiler.nd" as compiler\nimport "./optimizer.nd" as optimizer\n'
 )
 # A host function receives a whole-number float as a Python int (the embedding
 # guide's F31), and JSON drops the distinction too. A bytecode constant has no
-# node name to carry its type, so floats cross tagged, and `untag` restores them.
+# node name to carry its type, so floats cross tagged, as text so that `-0.0`
+# keeps its sign (`str` writes a float as Python's `repr` does), and `untag`
+# restores them.
 _TAG = (
     "fn tag(v) {\n"
     "    let t = type(v)\n"
     '    if (t == "float") {\n'
-    '        return {"__float": v}\n'
+    '        return {"__float": str(v)}\n'
     "    }\n"
     '    if (t == "list") {\n'
     "        let out = []\n"
@@ -99,11 +103,17 @@ _PROGRAMS = {
         _IMPORTS
         + "let out = compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\", host_builtins())\n"
     ),
+    "optimize": (
+        _IMPORTS
+        + "let out = optimizer.optimize(compiler.compile_program(parser.parse_source(host_source()), "
+        + "\"<selfhost>\", host_builtins()))\n"
+    ),
+    # Both results: the compiler's, and the optimizer's from it.
     "bytecode": (
         _IMPORTS
         + _TAG
-        + "host_emit(tag(compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\", "
-        + "host_builtins())))\n"
+        + "let raw = compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\", host_builtins())\n"
+        + "host_emit(tag([raw, optimizer.optimize(raw)]))\n"
     ),
     "tokens": (
         _IMPORTS
@@ -165,7 +175,7 @@ def compile_error_text(exc: LangSyntaxError) -> str:
     return f"compile error at {part(exc.line)}:{part(exc.col)}: {exc.msg}"
 
 
-def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
+def python_bytecode(src: str, module_id: str = "<selfhost>", *, optimized: bool = False) -> list:
     """`[code, functions, uncaptured_resets, code_locs]` from the Python compiler, unoptimized.
 
     Driven as `ModuleLoader._compile_module` drives it: the tree carries its
@@ -188,24 +198,40 @@ def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
     compiler = Compiler(module_infos={module_id: info}, module_defs_index={},
                         builtin_names=set(BUILTIN_NAMES))
     code, functions, code_locs = compiler.compile_program(ast)
-    return [
-        [list(instr) for instr in code],
-        {
-            name: [f.name, list(f.params), f.addr, [[u.name, u.is_local, u.index] for u in f.upvalues],
-                   f.display_name, dict(f.local_slots), f.step_owner, list(f.param_types),
-                   f.return_type]
-            for name, f in functions.items()
-        },
-        sorted(compiler.uncaptured_resets),
-        [list(loc) for loc in code_locs],
-    ]
+    if optimized:
+        code, functions, code_locs = optimize_bytecode(
+            code, functions, code_locs, removable=compiler.uncaptured_resets
+        )
+        return [_listed(code), _listed_functions(functions), _listed(code_locs)]
+    return [_listed(code), _listed_functions(functions), sorted(compiler.uncaptured_resets), _listed(code_locs)]
+
+
+def python_optimized(src: str, module_id: str = "<selfhost>") -> list:
+    """`[code, functions, code_locs]` after `optimize_bytecode`, as the loader runs it."""
+    return python_bytecode(src, module_id, optimized=True)
+
+
+def _listed(value):
+    """Tuples as lists, all the way down: `ENTER` holds a tuple of names."""
+    if isinstance(value, (list, tuple)):
+        return [_listed(v) for v in value]
+    return value
+
+
+def _listed_functions(functions) -> dict:
+    return {
+        name: [f.name, list(f.params), f.addr, [[u.name, u.is_local, u.index] for u in f.upvalues],
+               f.display_name, dict(f.local_slots), f.step_owner, list(f.param_types),
+               f.return_type]
+        for name, f in functions.items()
+    }
 
 
 def untag(value):
     """Undo `_TAG`: `{"__float": v}` becomes `float(v)`."""
     if isinstance(value, dict):
         if set(value) == {"__float"}:
-            return float(value["__float"])
+            return float(value["__float"])  # text: repr, so the sign of -0.0 survives
         return {k: untag(v) for k, v in value.items()}
     if isinstance(value, list):
         return [untag(v) for v in value]
@@ -237,6 +263,9 @@ def exact_difference(expected, actual, path: str = "") -> str:
             if found:
                 return found
         return ""
+    if isinstance(expected, float) and repr(expected) != repr(actual):
+        # `==` calls 0.0 and -0.0 equal; the sign is what `1.0 / x` reports.
+        return f"{path or '<root>'}: expected {expected!r}, got {actual!r}"
     if expected != actual:
         return f"{path or '<root>'}: expected {expected!r}, got {actual!r}"
     return ""
@@ -359,9 +388,16 @@ def check_file(
             elif error is not None:
                 row["compile_error"] = error
             else:
-                diff = exact_difference(expected_code, _normalized(untag(emitted)))
+                raw, optimized = untag(emitted)
+                diff = exact_difference(expected_code, _normalized(raw))
                 if diff:
                     row["compile_diff"] = diff
+                else:
+                    expected_optimized = python_optimized(src)
+                    row["instructions_optimized"] = len(expected_optimized[0])
+                    diff = exact_difference(expected_optimized, optimized)
+                    if diff:
+                        row["optimize_diff"] = diff
 
     if not measure:
         return row
@@ -379,6 +415,10 @@ def check_file(
             comp, comp_s, _, _ = sh.run("compile", src)
             row["compile_instructions"] = comp - parse
             row["compile_seconds"] = max(comp_s - parse_s, 0.0)
+            if "instructions_optimized" in row:
+                opt, opt_s, _, _ = sh.run("optimize", src)
+                row["optimize_instructions"] = opt - comp
+                row["optimize_seconds"] = max(opt_s - comp_s, 0.0)
     return row
 
 
@@ -390,7 +430,8 @@ def _normalized(emitted) -> list:
     return emitted
 
 
-_FAILURES = ("lex_error", "lex_diff", "parse_error", "parse_diff", "compile_error", "compile_diff")
+_FAILURES = ("lex_error", "lex_diff", "parse_error", "parse_diff", "compile_error", "compile_diff",
+             "optimize_diff")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -446,7 +487,15 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"compile: {com_i:,} instructions ({com_i / max(com_t, 1):.1f}/token, "
                       f"{com_i / max(emitted, 1):.1f} per instruction emitted) over "
                       f"{len(compiled)} files, {com_s:.2f}s")
-            same = len([r for r in compiled if "compile_diff" not in r])
+            optimized = [r for r in compiled if "optimize_instructions" in r]
+            if optimized:
+                opt_i = sum(r["optimize_instructions"] for r in optimized)
+                opt_s = sum(r["optimize_seconds"] for r in optimized)
+                before = sum(r["instructions_emitted"] for r in optimized)
+                after = sum(r["instructions_optimized"] for r in optimized)
+                print(f"optimize: {opt_i:,} instructions ({opt_i / max(before, 1):.1f} per instruction "
+                      f"in), {before:,} -> {after:,} instructions, over {len(optimized)} files, {opt_s:.2f}s")
+            same = len([r for r in compiled if "compile_diff" not in r and "optimize_diff" not in r])
             print(f"bytecode: {same} identical, {len(refused)} refused with the same error, "
                   f"{len(unsupported)} unsupported, {len(skipped)} refused by the module loader")
         print(f"{len(failures)} file(s) disagree")

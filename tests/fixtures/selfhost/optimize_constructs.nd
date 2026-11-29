@@ -1,0 +1,89 @@
+// Every branch of examples/selfhost/optimizer.nd, for
+// tests/test_selfhost_compiler.py. It is compiled and optimized, not run.
+let folded = 1i + 2i * 3i
+let negated = -4i
+let flipped = !true
+let joined = "a" + "b"
+let both = 1i < 2i && 3i > 2i
+let neither = 1i > 2i || 3i < 2i
+let signed = -0.0
+// Left for run time: the VM rejects these, or they make a NaN or a list.
+// `huge` folds, to infinity, as the VM computes it.
+let by_zero = 1i / 0i
+let mixed = "x" + 1i
+let huge = 1e308 * 10.0
+let not_a_number = 1e308 * 10.0 - 1e308 * 10.0
+let not_scalar = -[1i]
+// A constant at a jump target is not folded into what follows it: the
+// `false` an `&&` pushes when it fails is followed by the join.
+let picked = match folded {
+    7i => 1i,
+    _ => 2i,
+} + 3i
+let joined_sum = (true && 1i) + 2i
+let joined_neg = -(true && 1i)
+
+fn fused(rec, n) {
+    if (n == 3i) {
+        return rec.name
+    }
+    if (n == "three") {
+        return rec.size
+    }
+    if (n == [1i]) {
+        return nil
+    }
+    return nil
+}
+
+fn guarded() {
+    try {
+        print(1i)
+    } catch e {
+        print(e)
+    } finally {
+        print(2i)
+    }
+    try {
+        print(3i)
+    } catch e {
+        print(e)
+    }
+}
+
+fn dead_code() {
+    return 1i
+    print("never")
+}
+
+fn loops(limit) {
+    let i = 0i
+    while (true) {
+        i = i + 1i
+        if (i > limit) {
+            break
+        }
+    }
+    for x in [1i, 2i] {
+        if (x == 1i) {
+            continue
+        }
+        print(x)
+    }
+    5i
+    limit
+    return i
+}
+
+fn closures() {
+    let captured = 1i
+    let unused = 2i
+    let f = fn() { return captured }
+    return f() + unused
+}
+
+print(fused(record {name: "n", size: 1i}, 3i))
+print(guarded())
+print(dead_code())
+print(loops(2i))
+print(closures())

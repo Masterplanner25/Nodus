@@ -1,0 +1,639 @@
+// optimizer.nd -- the Nodus bytecode optimizer, written in Nodus (#173).
+//
+// A port of src/nodus/compiler/optimizer.py, which the module loader runs on
+// what the compiler returns. `optimize` takes compiler.nd's result,
+// [code, functions, uncaptured_resets, code_locs], and returns
+// [code, functions, code_locs], as `optimize_bytecode` does.
+// tools/selfhost_check.py holds the result to Python's, type for type.
+//
+// The passes, in Python's order: drop the resets no closure captures, then
+// repeat folding constants, removing stack no-ops, threading jumps and removing
+// unreachable code until nothing changes, then fuse three common sequences
+// into one instruction each.
+//
+// Python also runs `canonicalize_constants`, which makes equal constants share
+// one object. That changes no value, only object identity, and a round in which
+// it alone changed something leaves the code as it found it. So it is left out.
+//
+// Nothing here changes a list it was given: a pass builds new instructions,
+// and a function's record is copied before its address changes.
+//
+// A fold runs the operation itself, on this VM, so a constant expression folds
+// to what the VM computes, and one the VM rejects is left for run time: Python
+// runs the VM's handler on a scratch VM for the same reason.
+let FOLDABLE_BINARY = {"ADD": true, "SUB": true, "MUL": true, "DIV": true, "MOD": true, "EQ": true, "NE": true, "LT": true, "GT": true, "LE": true, "GE": true}
+let FOLDABLE_UNARY = {"NEG": true, "NOT": true, "TO_BOOL": true}
+//
+// Every opcode that names a code address, and which operands are addresses.
+// SETUP_TRY's second is its `finally` block, and 0 or nil there means none.
+let ADDRESS_OPERANDS = {"JUMP": [1i], "JUMP_IF_FALSE": [1i], "JUMP_IF_TRUE": [1i], "ITER_NEXT": [1i], "SETUP_TRY": [1i, 2i], "JUMP_IF_LOCAL_NE_CONST": [3i]}
+let TERMINATORS = {"RETURN": true, "THROW": true, "HALT": true}
+let NO_ADDRESSES = []
+
+fn set_of(items) {
+    let out = {}
+    for item in items {
+        out[item] = true
+    }
+    return out
+}
+
+// Constants a fold may consume or produce: immutable scalars.
+fn is_scalar(v) {
+    let t = type(v)
+    return t == "int" || t == "float" || t == "string" || t == "bool" || t == "nil"
+}
+
+fn optimize(result) {
+    let code = result[0i]
+    let functions = result[1i]
+    let locs = result[3i]
+    if (len(result[2i]) > 0i) {
+        let dropped = drop_uncaptured_resets(code, functions, locs, set_of(result[2i]))
+        code = dropped[0i]
+        functions = dropped[1i]
+        locs = dropped[2i]
+    }
+    let changed = true
+    while (changed) {
+        changed = false
+        let targets = collect_jump_targets(code)
+        let folded = fold_constants(code, functions, locs, targets, evaluate_candidates(fold_candidates(code, targets)))
+        if (folded[3i]) {
+            code = folded[0i]
+            functions = folded[1i]
+            locs = folded[2i]
+            changed = true
+            targets = collect_jump_targets(code)
+        }
+        let trimmed = remove_useless_stack_ops(code, functions, locs, targets)
+        if (trimmed[3i]) {
+            code = trimmed[0i]
+            functions = trimmed[1i]
+            locs = trimmed[2i]
+            changed = true
+        }
+        let threaded = simplify_jumps(code)
+        if (threaded[1i]) {
+            code = threaded[0i]
+            changed = true
+        }
+        let reached = remove_unreachable(code, functions, locs)
+        if (reached[3i]) {
+            code = reached[0i]
+            functions = reached[1i]
+            locs = reached[2i]
+            changed = true
+        }
+    }
+    return fuse_instructions(code, functions, locs)
+}
+
+// --- fused instructions (#969) ------------------------------------------------
+// [fused instruction, how many it replaces, whose location it keeps], or nil.
+// Only the first instruction of a sequence may be a jump target.
+fn is_free(code, targets, i, k) {
+    let j = i + 1i
+    while (j < i + k) {
+        if (j >= len(code) || has_key(targets, j)) {
+            return false
+        }
+        j = j + 1i
+    }
+    return true
+}
+
+fn fusion_at(code, i, targets) {
+    let n = len(code)
+    let instr = code[i]
+    let op = instr[0i]
+    if (op == "LOAD_LOCAL_IDX" && i + 1i < n) {
+        let nxt = code[i + 1i]
+        if (nxt[0i] == "PUSH_CONST" && i + 3i < n && is_free(code, targets, i, 4i) && code[i + 2i][0i] == "EQ" && code[i + 3i][0i] == "JUMP_IF_FALSE" && is_scalar(nxt[1i])) {
+            return [["JUMP_IF_LOCAL_NE_CONST", instr[1i], nxt[1i], code[i + 3i][1i]], 4i, i + 2i]
+        }
+        if (nxt[0i] == "LOAD_FIELD" && is_free(code, targets, i, 2i)) {
+            // The field read is what can fail, so its location is kept.
+            return [["LOAD_LOCAL_FIELD", instr[1i], nxt[1i]], 2i, i + 1i]
+        }
+    }
+    if (op == "FRAME_SIZE") {
+        let names = []
+        let j = i + 1i
+        while (j < n && code[j][0i] == "STORE_ARG" && !has_key(targets, j)) {
+            push(names, code[j][1i])
+            j = j + 1i
+        }
+        if (len(names) > 0i) {
+            // STORE_ARG binds the last parameter first; ENTER lists them in
+            // declaration order.
+            let ordered = []
+            let k = len(names) - 1i
+            while (k >= 0i) {
+                push(ordered, names[k])
+                k = k - 1i
+            }
+            return [["ENTER", instr[1i], ordered], 1i + len(names), i]
+        }
+    }
+    return nil
+}
+
+fn fuse_instructions(code, functions, locs) {
+    let targets = collect_jump_targets(code)
+    let out_code = []
+    let out_locs = []
+    let mapping = []
+    let changed = false
+    let i = 0i
+    while (i < len(code)) {
+        let op = code[i][0i]
+        let fused = nil
+        if (op == "LOAD_LOCAL_IDX" || op == "FRAME_SIZE") {
+            fused = fusion_at(code, i, targets)
+        }
+        push(mapping, len(out_code))
+        if (fused != nil) {
+            push(out_code, fused[0i])
+            push(out_locs, locs[fused[2i]])
+            changed = true
+            let k = 1i
+            while (k < fused[1i]) {
+                push(mapping, nil)
+                k = k + 1i
+            }
+            i = i + fused[1i]
+        } else {
+            push(out_code, code[i])
+            push(out_locs, locs[i])
+            i = i + 1i
+        }
+    }
+    if (!changed) {
+        return [code, functions, locs]
+    }
+    return remap_compacted(out_code, functions, out_locs, mapping, len(code))
+}
+
+// The compiler's indices must each still name a RESET_LOCAL_IDX; anything else
+// means they and the code have come apart.
+fn drop_uncaptured_resets(code, functions, locs, removable) {
+    for index in keys(removable) {
+        if (index < 0i || index >= len(code) || code[index][0i] != "RESET_LOCAL_IDX") {
+            throw "removable index \(index) is not a RESET_LOCAL_IDX"
+        }
+    }
+    let out_code = []
+    let out_locs = []
+    let mapping = []
+    let i = 0i
+    while (i < len(code)) {
+        if (has_key(removable, i)) {
+            push(mapping, nil)
+        } else {
+            push(mapping, len(out_code))
+            push(out_code, code[i])
+            push(out_locs, locs[i])
+        }
+        i = i + 1i
+    }
+    return remap_compacted(out_code, functions, out_locs, mapping, len(code))
+}
+
+// --- folding ----------------------------------------------------------------------
+fn apply_op(op, a, b) {
+    if (op == "NEG") {
+        return -a
+    }
+    if (op == "NOT") {
+        return !a
+    }
+    if (op == "TO_BOOL") {
+        return !!a
+    }
+    if (op == "ADD") {
+        return a + b
+    }
+    if (op == "SUB") {
+        return a - b
+    }
+    if (op == "MUL") {
+        return a * b
+    }
+    if (op == "DIV") {
+        return a / b
+    }
+    if (op == "MOD") {
+        return a % b
+    }
+    if (op == "EQ") {
+        return a == b
+    }
+    if (op == "NE") {
+        return a != b
+    }
+    if (op == "LT") {
+        return a < b
+    }
+    if (op == "GT") {
+        return a > b
+    }
+    if (op == "LE") {
+        return a <= b
+    }
+    return a >= b
+}
+
+// [ok, value]. A NaN is not folded: it is not equal to itself.
+//
+// This is the only function here with a `try`, which compile-to-Python does
+// not compile, and a function calling one it does not compile stays
+// interpreted too. So the folding pass does not call it: `fold_candidates`
+// lists every fold the pass could try, `evaluate_candidates` runs them from the
+// driver, and `fold_constants` applies the results in Python's order. A
+// candidate the pass then skips cost one evaluation, and no evaluation has an
+// effect.
+fn evaluate(op, a, b) {
+    let value = nil
+    let failed = false
+    try {
+        value = apply_op(op, a, b)
+    } catch e {
+        failed = true
+    }
+    if (failed || !is_scalar(value) || type(value) == "float" && value != value) {
+        return [false, nil]
+    }
+    return [true, value]
+}
+
+// [unary candidates, binary candidates], each mapping an index to
+// [op, a, b]: what `fold_constants` would evaluate at that index.
+fn fold_candidates(code, targets) {
+    let unary = {}
+    let binary = {}
+    let n = len(code)
+    let i = 0i
+    while (i < n) {
+        let instr = code[i]
+        if (instr[0i] == "PUSH_CONST" && is_scalar(instr[1i])) {
+            if (i + 1i < n && !has_key(targets, i + 1i) && has_key(FOLDABLE_UNARY, code[i + 1i][0i])) {
+                unary[i] = [code[i + 1i][0i], instr[1i], nil]
+            }
+            if (i + 2i < n && !has_key(targets, i + 1i) && !has_key(targets, i + 2i) && code[i + 1i][0i] == "PUSH_CONST" && is_scalar(code[i + 1i][1i]) && has_key(FOLDABLE_BINARY, code[i + 2i][0i])) {
+                binary[i] = [code[i + 2i][0i], instr[1i], code[i + 1i][1i]]
+            }
+        }
+        i = i + 1i
+    }
+    return [unary, binary]
+}
+
+// The same two maps, each candidate replaced by its [ok, value].
+fn evaluate_candidates(candidates) {
+    let out = []
+    for found in candidates {
+        let results = {}
+        for i in keys(found) {
+            let c = found[i]
+            results[i] = evaluate(c[0i], c[1i], c[2i])
+        }
+        push(out, results)
+    }
+    return out
+}
+
+fn any_folds(results) {
+    for i in keys(results) {
+        if (results[i][0i]) {
+            return true
+        }
+    }
+    return false
+}
+
+fn fold_constants(code, functions, locs, targets, results) {
+    let unary = results[0i]
+    let binary = results[1i]
+    // Nothing would change, so nothing is rebuilt.
+    if (!any_folds(unary) && !any_folds(binary)) {
+        return [code, functions, locs, false]
+    }
+    let out_code = []
+    let out_locs = []
+    let mapping = []
+    let changed = false
+    let n = len(code)
+    let i = 0i
+    while (i < n) {
+        let instr = code[i]
+        let width = 0i
+        if (instr[0i] == "PUSH_CONST" && is_scalar(instr[1i])) {
+            if (has_key(unary, i)) {
+                let result = unary[i]
+                if (result[0i]) {
+                    push(mapping, len(out_code))
+                    push(mapping, nil)
+                    push(out_code, ["PUSH_CONST", result[1i]])
+                    push(out_locs, locs[i + 1i])
+                    width = 2i
+                }
+            }
+            if (width == 0i && has_key(binary, i)) {
+                let result = binary[i]
+                if (result[0i]) {
+                    push(mapping, len(out_code))
+                    push(mapping, nil)
+                    push(mapping, nil)
+                    push(out_code, ["PUSH_CONST", result[1i]])
+                    push(out_locs, locs[i + 2i])
+                    width = 3i
+                }
+            }
+        }
+        if (width > 0i) {
+            changed = true
+            i = i + width
+        } else {
+            push(mapping, len(out_code))
+            push(out_code, instr)
+            push(out_locs, locs[i])
+            i = i + 1i
+        }
+    }
+    if (!changed) {
+        return [code, functions, locs, false]
+    }
+    let remapped = remap_compacted(out_code, functions, out_locs, mapping, n)
+    push(remapped, true)
+    return remapped
+}
+
+// --- stack no-ops -------------------------------------------------------------------
+// `PUSH_CONST v; POP`, and `LOAD_LOCAL_IDX n; POP` right after
+// `STORE_LOCAL_IDX n`. No instruction after the first may be a jump target.
+fn removable_after(code, i, targets) {
+    if (i + 1i >= len(code) || has_key(targets, i + 1i) || code[i + 1i][0i] != "POP") {
+        return 0i
+    }
+    let op = code[i][0i]
+    if (op == "PUSH_CONST") {
+        return 2i
+    }
+    if (op == "LOAD_LOCAL_IDX" && i > 0i && code[i - 1i][0i] == "STORE_LOCAL_IDX" && code[i - 1i][1i] == code[i][1i] && !has_key(targets, i)) {
+        return 2i
+    }
+    return 0i
+}
+
+fn remove_useless_stack_ops(code, functions, locs, targets) {
+    // Only a POP can end a removable pair, so without one nothing is rebuilt.
+    let n = len(code)
+    let any = false
+    let j = 1i
+    while (!any && j < n) {
+        if (code[j][0i] == "POP" && removable_after(code, j - 1i, targets) > 0i) {
+            any = true
+        }
+        j = j + 1i
+    }
+    if (!any) {
+        return [code, functions, locs, false]
+    }
+    let out_code = []
+    let out_locs = []
+    let mapping = []
+    let changed = false
+    let i = 0i
+    while (i < n) {
+        let skip = 0i
+        if (i + 1i < n && code[i + 1i][0i] == "POP") {
+            skip = removable_after(code, i, targets)
+        }
+        if (skip > 0i) {
+            push(mapping, nil)
+            push(mapping, nil)
+            i = i + skip
+            changed = true
+        } else {
+            push(mapping, len(out_code))
+            push(out_code, code[i])
+            push(out_locs, locs[i])
+            i = i + 1i
+        }
+    }
+    if (!changed) {
+        return [code, functions, locs, false]
+    }
+    let remapped = remap_compacted(out_code, functions, out_locs, mapping, len(code))
+    push(remapped, true)
+    return remapped
+}
+
+// --- jumps and reachability -----------------------------------------------------------
+// Each address points at the end of its chain of unconditional jumps. Later
+// instructions resolve against the ones already rewritten, as in Python.
+fn simplify_jumps(code) {
+    let out = []
+    for instr in code {
+        push(out, instr)
+    }
+    let changed = false
+    let i = 0i
+    while (i < len(out)) {
+        let instr = out[i]
+        let positions = NO_ADDRESSES
+        if (has_key(ADDRESS_OPERANDS, instr[0i])) {
+            positions = address_positions(instr)
+        }
+        if (len(positions) > 0i) {
+            let operands = []
+            for x in instr {
+                push(operands, x)
+            }
+            for pos in positions {
+                let final_target = resolve_jump_target(out, operands[pos])
+                if (final_target != operands[pos]) {
+                    operands[pos] = final_target
+                    changed = true
+                }
+            }
+            out[i] = operands
+        }
+        i = i + 1i
+    }
+    return [out, changed]
+}
+
+fn resolve_jump_target(code, target) {
+    let seen = {}
+    let current = target
+    while (current >= 0i && current < len(code)) {
+        if (has_key(seen, current)) {
+            break
+        }
+        seen[current] = true
+        let instr = code[current]
+        if (instr[0i] != "JUMP") {
+            break
+        }
+        current = instr[1i]
+    }
+    return current
+}
+
+fn remove_unreachable(code, functions, locs) {
+    let reachable = compute_reachable(code, functions)
+    if (len(keys(reachable)) == len(code)) {
+        return [code, functions, locs, false]
+    }
+    let mapping = []
+    let new_code = []
+    let new_locs = []
+    let i = 0i
+    while (i < len(code)) {
+        if (has_key(reachable, i)) {
+            push(mapping, len(new_code))
+            push(new_code, code[i])
+            push(new_locs, locs[i])
+        } else {
+            push(mapping, nil)
+        }
+        i = i + 1i
+    }
+    let remapped = remap_compacted(new_code, functions, new_locs, mapping, len(code))
+    push(remapped, true)
+    return remapped
+}
+
+fn compute_reachable(code, functions) {
+    let reachable = {}
+    if (len(code) == 0i) {
+        return reachable
+    }
+    let worklist = [0i]
+    for name in keys(functions) {
+        let addr = functions[name][2i]
+        if (addr >= 0i && addr < len(code)) {
+            push(worklist, addr)
+        }
+    }
+    // `next_ips`, inlined: the instructions control can reach from each.
+    let n = len(code)
+    while (len(worklist) > 0i) {
+        let ip = list_pop(worklist)
+        if (!has_key(reachable, ip)) {
+            reachable[ip] = true
+            let instr = code[ip]
+            let op = instr[0i]
+            if (op == "JUMP") {
+                if (!has_key(reachable, instr[1i])) {
+                    push(worklist, instr[1i])
+                }
+            } else if (!has_key(TERMINATORS, op)) {
+                if (has_key(ADDRESS_OPERANDS, op)) {
+                    for pos in address_positions(instr) {
+                        if (!has_key(reachable, instr[pos])) {
+                            push(worklist, instr[pos])
+                        }
+                    }
+                }
+                if (ip + 1i < n && !has_key(reachable, ip + 1i)) {
+                    push(worklist, ip + 1i)
+                }
+            }
+        }
+    }
+    return reachable
+}
+
+// The operand positions holding a code address.
+fn address_positions(instr) {
+    let op = instr[0i]
+    if (!has_key(ADDRESS_OPERANDS, op)) {
+        return NO_ADDRESSES
+    }
+    let out = []
+    for pos in ADDRESS_OPERANDS[op] {
+        if (pos < len(instr) && instr[pos] != nil && !(op == "SETUP_TRY" && pos == 2i && !instr[pos])) {
+            push(out, pos)
+        }
+    }
+    return out
+}
+
+fn collect_jump_targets(code) {
+    let targets = {}
+    for instr in code {
+        if (has_key(ADDRESS_OPERANDS, instr[0i])) {
+            for pos in address_positions(instr) {
+                targets[instr[pos]] = true
+            }
+        }
+    }
+    return targets
+}
+
+// --- remapping ------------------------------------------------------------------
+// A pass records where each old instruction went in a list, one entry per old
+// index, pushed in order: its new index, or nil where it was removed. Python
+// keeps a dict of the kept ones; the list says the same and is cheaper.
+fn remap_instruction(instr, mapping) {
+    let positions = address_positions(instr)
+    if (len(positions) == 0i) {
+        return instr
+    }
+    let operands = []
+    for x in instr {
+        push(operands, x)
+    }
+    for pos in positions {
+        operands[pos] = mapping[operands[pos]]
+    }
+    return operands
+}
+
+// A removed address takes the address of the next instruction kept; a jump to
+// the end of the code stays at the end. The pass's own list is filled in.
+fn complete_mapping(mapping, old_len, new_len) {
+    push(mapping, new_len)
+    let following = new_len
+    let old = old_len - 1i
+    while (old >= 0i) {
+        let to = mapping[old]
+        if (to != nil) {
+            following = to
+        } else {
+            mapping[old] = following
+        }
+        old = old - 1i
+    }
+    return mapping
+}
+
+// Every function keeps every field; only its address moves, as
+// `dataclasses.replace` does in Python.
+fn remap_compacted(code, functions, locs, mapping, old_len) {
+    let full = complete_mapping(mapping, old_len, len(code))
+    let out_code = []
+    for instr in code {
+        if (has_key(ADDRESS_OPERANDS, instr[0i])) {
+            push(out_code, remap_instruction(instr, full))
+        } else {
+            push(out_code, instr)
+        }
+    }
+    let out_functions = {}
+    for name in keys(functions) {
+        let info = functions[name]
+        if (info[2i] >= 0i && info[2i] < len(full)) {
+            let copy = []
+            for field in info {
+                push(copy, field)
+            }
+            copy[2i] = full[info[2i]]
+            out_functions[name] = copy
+        }
+    }
+    return [out_code, out_functions, locs]
+}

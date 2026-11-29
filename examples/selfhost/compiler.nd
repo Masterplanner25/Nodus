@@ -1313,8 +1313,8 @@ fn compile_match_body(c, body) {
 // workflow in it at all.
 //
 // A node built here carries a position only where the Python lowering copies a
-// token onto it (`_mark_from`). Its compile errors are not ported (see the top
-// of the file): they only ever refuse a program.
+// token onto it (`_mark_from`). Its refusals throw through `lowering_error`,
+// with the position `_pos` gives.
 let STATE_VAR = "__workflow_state"
 let BUILTIN_PREFIX = "__nodus_builtin__"
 let FOLD_POLICIES = {"append": true, "sum": true, "union": true}
