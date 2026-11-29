@@ -1,0 +1,229 @@
+// Every branch examples/selfhost/compiler.nd has, for tests/test_selfhost_compiler.py.
+// The tracked corpus never reaches some of them. It is compiled, not run.
+import "./other.nd" as other
+import { a, b } from "./more.nd"
+
+export let exported_value = 1i
+let counter = 0i
+let ratio = 2.5
+let flags = [true, false, nil]
+let table = {"one": 1i, "two": 2.0}
+let rec = record {name: "r", size: 3i}
+total = 10i
+
+fn literals() {
+    let s = "plain"
+    let t = "a \(s) b \(1i + 2i) c"
+    let u = "\(s)"
+    let neg = -ratio
+    let not_flag = !flags[0i]
+    return [s, t, u, neg, not_flag]
+}
+
+fn operators(x, y) {
+    let r = [x + y, x - y, x * y, x / y, x % y]
+    let c = [x == y, x != y, x < y, x > y, x <= y, x >= y]
+    let l = x && y || !x
+    return [r, c, l]
+}
+
+fn assignments(p) {
+    let local = 1i
+    local = local + 1i
+    local += 2i
+    local -= 1i
+    local *= 3i
+    local /= 2i
+    counter = counter + 1i
+    counter += 1i
+    table["three"] = 3i
+    rec.size = 4i
+    let fresh = nil
+    fresh = p
+    return [local, fresh]
+}
+
+fn shadow(p) {
+    let p = p + 1i
+    for p in [1i, 2i] {
+        print(p)
+    }
+    return p
+}
+
+fn loops(n) {
+    let acc = 0i
+    while (acc < n) {
+        acc = acc + 1i
+        if (acc == 2i) {
+            continue
+        }
+        if (acc > 5i) {
+            break
+        }
+    }
+    for (let i = 0i; i < n; i = i + 1i) {
+        if (i == 1i) {
+            continue
+        }
+        if (i == 3i) {
+            break
+        }
+    }
+    for (; acc > 0i; ) {
+        acc = acc - 1i
+    }
+    for item in [1i, 2i, 3i] {
+        if (item == 2i) {
+            continue
+        }
+        if (item == 3i) {
+            break
+        }
+        print(item)
+    }
+    return acc
+}
+
+fn closures() {
+    let count = 0i
+    let bump = fn() {
+        count = count + 1i
+        let inner = fn() {
+            count += 1i
+            return count
+        }
+        return inner()
+    }
+    let fact = fn(k) {
+        if (k <= 1i) {
+            return 1i
+        }
+        return k * fact(k - 1i)
+    }
+    fn helper(z) {
+        return z + count
+    }
+    let made = []
+    for i in [1i, 2i] {
+        let captured = i
+        push(made, fn() { return captured + i })
+    }
+    return [bump(), fact(4i), helper(1i), made]
+}
+
+fn calls(f, obj) {
+    f(1i)
+    obj.method(2i, 3i)
+    other.thing(4i)
+    literals()
+    print(len([1i]))
+    let g = f
+    g()
+    ratio()
+    [f][0i](5i)
+    return a(b)
+}
+
+fn destructuring(pair, shaped) {
+    let [x, y] = pair
+    let {name: n, size: s} = shaped
+    let [first, {inner: [deep, deeper]}] = [x, record {inner: [y, n]}]
+    let [x2, y2] = [y, x]
+    return [x, y, n, s, first, deep, deeper, x2, y2]
+}
+
+fn matching(v) {
+    let plain = match v {
+        1i => "one",
+        "two" => {
+            let t = "two"
+            t
+        },
+        3i => {
+            let unused = 3i
+        },
+        4i => {
+        },
+        5i => throw "five",
+        _ => "other",
+    }
+    let open = match v {
+        1i => "only",
+    }
+    return [plain, open]
+}
+
+fn returns_early(v) {
+    let r = match v {
+        1i => return "early",
+        _ => "late",
+    }
+    return r
+}
+
+fn errors(v) {
+    try {
+        throw "boom"
+    } catch err {
+        print(err)
+    }
+    try {
+        risky(v)
+    } catch err {
+        print(err)
+    } finally {
+        print("cleanup")
+    }
+    try {
+        risky(v)
+    } finally {
+        print("always")
+    }
+    return nil
+}
+
+fn risky(v) {
+    return v
+}
+
+fn gen() {
+    yield 1i
+    yield
+    return
+}
+
+extern host_thing(x: string) -> string
+
+fn records_and_maps() {
+    let r = record {a: 1i, b: record {c: [1i, 2i]}}
+    let m = {"k": r, "n": {}}
+    let empty = []
+    return [r.b.c[0i], m["k"].a, empty]
+}
+
+if (counter > 0i) {
+    print("positive")
+} else if (counter < 0i) {
+    print("negative")
+} else {
+    print("zero")
+}
+{
+    let scoped = 1i
+    print(scoped)
+}
+while (counter < 3i) {
+    counter = counter + 1i
+}
+for x in [1i] {
+    print(x)
+}
+let [top_a, top_b] = [1i, 2i]
+let top_fn = fn(q) { return q * 2i }
+print(top_fn(top_a + top_b))
+print(match counter {
+    3i => "three",
+    _ => "not",
+})
+export { literals, operators }

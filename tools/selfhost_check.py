@@ -1,18 +1,27 @@
-"""Check the self-hosted Nodus frontend against the Python one, and measure it (#173).
+"""Check the self-hosted Nodus frontend and compiler against the Python ones, and measure them (#173).
 
-`examples/selfhost/` holds a lexer and a parser written in Nodus. This runs
-them over every tracked `.nd` file in the repository, compares their output to
-`nodus.frontend.lexer.tokenize` and `nodus.frontend.parser.Parser`, and reports
-how many VM instructions each phase cost.
+`examples/selfhost/` holds a lexer, a parser and a bytecode compiler written in
+Nodus. This runs them over every tracked `.nd` file in the repository, compares
+their output to `nodus.frontend.lexer.tokenize`, `nodus.frontend.parser.Parser`
+and `nodus.compiler.compiler.Compiler`, and reports how many VM instructions each
+phase cost.
 
 The comparison is exact. Tokens must agree on kind, value, line and column.
 The AST is compared as nested lists, `[NodeName, field, ...]`, with fields in
 dataclass order and private fields (`_tok`, `_comments`) left out. The Nodus
 parser builds that shape directly.
 
-    python -m tools.selfhost_check            # every tracked .nd file
-    python -m tools.selfhost_check FILE ...   # just these
-    python -m tools.selfhost_check --json     # machine-readable summary
+The bytecode is what `Compiler.compile_program` returns before the optimizer
+runs, driven as the module loader drives it: the instructions, every
+function's `FunctionInfo` fields, and the resets the optimizer may drop. It is
+compared type for type, so a float constant `0.0` and an int `0` differ. A
+program using a construct the Nodus compiler does not handle yet is reported
+as unsupported, naming the construct, and is not counted as a disagreement.
+
+    python -m tools.selfhost_check                  # every tracked .nd file
+    python -m tools.selfhost_check FILE ...         # just these
+    python -m tools.selfhost_check --frontend-only  # skip the compiler
+    python -m tools.selfhost_check --json           # machine-readable summary
 
 Exit status is 1 if any file disagrees.
 """
@@ -33,22 +42,60 @@ _SELFHOST = _REPO_ROOT / "examples" / "selfhost"
 if str(_REPO_ROOT / "src") not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT / "src"))
 
+from nodus.builtins.nodus_builtins import BUILTIN_NAMES  # noqa: E402
+from nodus.compiler.compiler import Compiler  # noqa: E402
 from nodus.frontend.lexer import tokenize  # noqa: E402
 from nodus.frontend.parser import Parser  # noqa: E402
 from nodus.runtime.diagnostics import LangSyntaxError  # noqa: E402
+from nodus.runtime.module_loader import collect_module_info, set_module_on_tree  # noqa: E402
 from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 
 # Each phase is a separate run, so a phase's cost is the difference between
 # two instruction counts rather than a reading taken mid-run.
 #
-# Every program imports both modules, so the import cost is the same in each and
-# cancels out of the differences. The imports are relative: `run_source` resolves
-# them against `filename`, which points into `examples/selfhost/`.
-_IMPORTS = 'import "./lexer.nd" as lexer\nimport "./parser.nd" as parser\n'
+# Every program imports all three modules, so the import cost is the same in each
+# and cancels out of the differences. The imports are relative: `run_source`
+# resolves them against `filename`, which points into `examples/selfhost/`.
+_IMPORTS = (
+    'import "./lexer.nd" as lexer\nimport "./parser.nd" as parser\n'
+    'import "./compiler.nd" as compiler\n'
+)
+# A host function receives a whole-number float as a Python int (the embedding
+# guide's F31), and JSON drops the distinction too. A bytecode constant has no
+# node name to carry its type, so floats cross tagged, and `untag` restores them.
+_TAG = (
+    "fn tag(v) {\n"
+    "    let t = type(v)\n"
+    '    if (t == "float") {\n'
+    '        return {"__float": v}\n'
+    "    }\n"
+    '    if (t == "list") {\n'
+    "        let out = []\n"
+    "        for x in v {\n"
+    "            push(out, tag(x))\n"
+    "        }\n"
+    "        return out\n"
+    "    }\n"
+    '    if (t == "map") {\n'
+    "        let out = {}\n"
+    "        for k in keys(v) {\n"
+    "            out[k] = tag(v[k])\n"
+    "        }\n"
+    "        return out\n"
+    "    }\n"
+    "    return v\n"
+    "}\n"
+)
 _PROGRAMS = {
     "base": _IMPORTS + "let src = host_source()\n",
     "lex": _IMPORTS + "let toks = lexer.tokenize(host_source())\n",
     "parse": _IMPORTS + "let ast = parser.parse_source(host_source())\n",
+    "compile": _IMPORTS + "let out = compiler.compile_program(parser.parse_source(host_source()))\n",
+    "bytecode": (
+        _IMPORTS
+        + _TAG
+        + "host_emit(tag(compiler.compile_program(parser.parse_source(host_source()))))\n"
+    ),
     "tokens": (
         _IMPORTS
         + "let rows = []\n"
@@ -89,12 +136,81 @@ def python_ast(src: str) -> list:
     return to_lists(Parser(tokenize(src)).parse())
 
 
+def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
+    """`[code, functions, uncaptured_resets]` from the Python compiler, unoptimized.
+
+    Driven as `ModuleLoader._compile_module` drives it: the tree carries its
+    module, `qualified` maps each definition to itself, and the builtin names are
+    the default set. `imports` only feeds the compiler's errors (it cannot change
+    the code of a program that compiles), so it is left empty.
+    """
+    ast = Parser(tokenize(src)).parse()
+    set_module_on_tree(ast, module_id)
+    info = collect_module_info(ast, module_id, "")
+    info.imports = {}
+    info.qualified = {name: name for name in info.defs}
+    compiler = Compiler(module_infos={module_id: info}, module_defs_index={},
+                        builtin_names=set(BUILTIN_NAMES))
+    code, functions, _code_locs = compiler.compile_program(ast)
+    return [
+        [list(instr) for instr in code],
+        {
+            name: [f.name, list(f.params), f.addr, [[u.name, u.is_local, u.index] for u in f.upvalues],
+                   f.display_name, dict(f.local_slots), f.step_owner, list(f.param_types),
+                   f.return_type]
+            for name, f in functions.items()
+        },
+        sorted(compiler.uncaptured_resets),
+    ]
+
+
+def untag(value):
+    """Undo `_TAG`: `{"__float": v}` becomes `float(v)`."""
+    if isinstance(value, dict):
+        if set(value) == {"__float"}:
+            return float(value["__float"])
+        return {k: untag(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [untag(v) for v in value]
+    return value
+
+
+def exact_difference(expected, actual, path: str = "") -> str:
+    """The first place two values differ, *including in type*: `0.0` is not `0`,
+    and `1` is not `True`. Used for bytecode, where a constant's type is the
+    only record of it."""
+    if type(expected) is not type(actual):
+        return (f"{path or '<root>'}: expected {expected!r} ({type(expected).__name__}), "
+                f"got {actual!r} ({type(actual).__name__})")
+    if isinstance(expected, list):
+        for i, (e, a) in enumerate(zip(expected, actual)):
+            found = exact_difference(e, a, f"{path}[{i}]")
+            if found:
+                return found
+        if len(expected) != len(actual):
+            return f"{path or '<root>'}: expected {len(expected)} items, got {len(actual)}"
+        return ""
+    if isinstance(expected, dict):
+        if set(expected) != set(actual):
+            only_e = sorted(set(expected) - set(actual))[:3]
+            only_a = sorted(set(actual) - set(expected))[:3]
+            return f"{path or '<root>'}: keys differ: missing {only_e}, unexpected {only_a}"
+        for key in expected:
+            found = exact_difference(expected[key], actual[key], f"{path}[{key!r}]")
+            if found:
+                return found
+        return ""
+    if expected != actual:
+        return f"{path or '<root>'}: expected {expected!r}, got {actual!r}"
+    return ""
+
+
 class SelfHosted:
     """Runs one of `_PROGRAMS` against a source text."""
 
     def __init__(self) -> None:
         self.source = ""
-        self.emitted: str | None = None
+        self.emitted: object = None
         self.rt = NodusRuntime(max_steps=None, timeout_ms=None)
         self.rt.register_function("host_source", lambda: self.source, arity=0)
         self.rt.register_function("host_emit", self._emit, arity=1)
@@ -103,7 +219,7 @@ class SelfHosted:
         self.emitted = text
         return None
 
-    def run(self, program: str, source: str) -> tuple[int, float, str | None, str | None]:
+    def run(self, program: str, source: str) -> tuple[int, float, object, str | None]:
         """(instructions, seconds, emitted, error)."""
         self.source = source
         self.emitted = None
@@ -175,6 +291,23 @@ def check_file(
                 if diff:
                     row["parse_diff"] = diff
 
+    if "compile" in phases and not any(k in row for k in ("parse_skipped", "parse_error", "parse_diff")):
+        try:
+            expected_code = python_bytecode(src)
+        except Exception as exc:  # the Python compiler refusing is a fact about the file
+            row["compile_skipped"] = f"Python compiler rejects it: {type(exc).__name__}: {exc}"
+        else:
+            row["instructions_emitted"] = len(expected_code[0])
+            _, _, emitted, error = sh.run("bytecode", src)
+            if error is not None and error.startswith("unsupported: "):
+                row["compile_unsupported"] = error.removeprefix("unsupported: ")
+            elif error is not None:
+                row["compile_error"] = error
+            else:
+                diff = exact_difference(expected_code, _normalized(untag(emitted)))
+                if diff:
+                    row["compile_diff"] = diff
+
     if not measure:
         return row
     base, base_s, _, _ = sh.run("base", src)
@@ -185,30 +318,50 @@ def check_file(
         parse, parse_s, _, _ = sh.run("parse", src)
         row["parse_instructions"] = parse - lex
         row["parse_seconds"] = max(parse_s - lex_s, 0.0)
+        if "compile" in phases and "instructions_emitted" in row and not any(
+            k in row for k in ("compile_unsupported", "compile_error")
+        ):
+            comp, comp_s, _, _ = sh.run("compile", src)
+            row["compile_instructions"] = comp - parse
+            row["compile_seconds"] = max(comp_s - parse_s, 0.0)
     return row
+
+
+def _normalized(emitted) -> list:
+    """The Nodus compiler's result in `python_bytecode`'s order. The reset
+    indices are a set in Python; Nodus lists them as it found them."""
+    if isinstance(emitted, list) and len(emitted) == 3 and isinstance(emitted[2], list):
+        return [emitted[0], emitted[1], sorted(emitted[2])]
+    return emitted
+
+
+_FAILURES = ("lex_error", "lex_diff", "parse_error", "parse_diff", "compile_error", "compile_diff")
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="*", type=Path)
-    ap.add_argument("--lex-only", action="store_true", help="skip the parser")
+    ap.add_argument("--lex-only", action="store_true", help="skip the parser and the compiler")
+    ap.add_argument("--frontend-only", action="store_true", help="skip the compiler")
     ap.add_argument("--json", action="store_true", help="print the per-file rows as JSON")
     args = ap.parse_args(argv)
 
     files = [p.resolve() for p in args.files] if args.files else tracked_nd_files()
-    phases = ("lex",) if args.lex_only else ("lex", "parse")
+    if args.lex_only:
+        phases: tuple[str, ...] = ("lex",)
+    elif args.frontend_only:
+        phases = ("lex", "parse")
+    else:
+        phases = ("lex", "parse", "compile")
     sh = SelfHosted()
     rows = [check_file(sh, p, phases) for p in files]
 
-    failures = [
-        r for r in rows
-        if any(k in r for k in ("lex_error", "lex_diff", "parse_error", "parse_diff"))
-    ]
+    failures = [r for r in rows if any(k in r for k in _FAILURES)]
     if args.json:
         print(json.dumps(rows, indent=2))
     else:
         for r in rows:
-            for key in ("skipped", "parse_skipped", "lex_error", "lex_diff", "parse_error", "parse_diff"):
+            for key in ("skipped", "parse_skipped", "compile_skipped", "compile_unsupported") + _FAILURES:
                 if key in r:
                     print(f"{r['file']}: {key}: {r[key]}")
         checked = [r for r in rows if "skipped" not in r]
@@ -225,6 +378,21 @@ def main(argv: list[str] | None = None) -> int:
             par_t = sum(r["tokens"] for r in parsed)
             print(f"parse: {par_i:,} instructions ({par_i / max(par_t, 1):.1f}/token) over "
                   f"{len(parsed)} files, {par_s:.2f}s")
+        if "compile" in phases:
+            compiled = [r for r in checked if "compile_instructions" in r]
+            unsupported = [r for r in checked if "compile_unsupported" in r]
+            refused = [r for r in checked if "compile_skipped" in r]
+            if compiled:
+                com_i = sum(r["compile_instructions"] for r in compiled)
+                com_s = sum(r["compile_seconds"] for r in compiled)
+                com_t = sum(r["tokens"] for r in compiled)
+                emitted = sum(r["instructions_emitted"] for r in compiled)
+                print(f"compile: {com_i:,} instructions ({com_i / max(com_t, 1):.1f}/token, "
+                      f"{com_i / max(emitted, 1):.1f} per instruction emitted) over "
+                      f"{len(compiled)} files, {com_s:.2f}s")
+            same = len([r for r in compiled if "compile_diff" not in r])
+            print(f"bytecode: {same} identical, {len(unsupported)} unsupported, "
+                  f"{len(refused)} the Python compiler rejects")
         print(f"{len(failures)} file(s) disagree")
     return 1 if failures else 0
 
