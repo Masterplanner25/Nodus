@@ -4,6 +4,15 @@
 
 ### Fixes
 
+- **#1052: `nodus fmt` keeps `@exactly_once` and `@retry` annotations.** It
+  deleted every annotation. The output still parsed and ran, but without the
+  guarantee: an `@exactly_once` function ran its effect again on every call,
+  and an `@retry` function failed on its first error. `fmt --check` reported
+  the original as unformatted, so the format gate pushed the deletion on anyone
+  who ran it. Present since annotations arrived in 4.0.1 (#101). A file already
+  rewritten has lost its annotations, so restore them by hand. An exported
+  annotated function prints as `export @retry(...)` followed by `fn name(...)`,
+  the only order the parser accepts.
 - **#1048: `nodus fmt` keeps a workflow's and a goal's parameters.** It wrote
   `workflow build(mode, label) {` back as `workflow build {`, and `goal`
   headers the same way. The output still parsed, but it was a different
