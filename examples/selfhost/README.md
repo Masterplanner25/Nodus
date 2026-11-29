@@ -11,13 +11,16 @@ compile itself?
 
 The three files here are lexed, parsed and compiled to bytecode by themselves.
 The bytecode is identical to the Python compiler's, positions included. On the
-development machine, CPython 3.11, nodus-lang 6.0.1, 2026-11-28:
+development machine, CPython 3.11, nodus-lang 6.0.1:
 
 | | Lines | Lex | Parse | Compile | Total | Time |
 |---|---|---|---|---|---|---|
-| Self-hosted, with the lowering | 3,761 | 4.94M | 3.11M | 2.36M | **10.4M** instructions | **6.53 s** |
-| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 3,761 | | | | 10.4M | 16.8 s |
-| The Python frontend and compiler | 3,761 | | | | | 0.35 s |
+| Self-hosted, everything but the optimizer, 2026-11-29 | 4,178 | 5.47M | 3.44M | 2.66M | **11.6M** instructions | **7.81 s** |
+| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 4,178 | | | | 11.6M | 19.6 s |
+| The Python frontend and compiler | 4,178 | | | | | 0.40 s |
+| *Before the annotations and compile errors, 2026-11-28* | 3,761 | 4.94M | 3.11M | 2.36M | 10.4M | 6.53 s |
+| *the same, interpreted* | 3,761 | | | | 10.4M | 16.8 s |
+| *the same, the Python frontend and compiler* | 3,761 | | | | | 0.35 s |
 | *Before the lowering:* self-hosted, with positions | 2,952 | 3.83M | 2.42M | 1.83M | 8.08M | 4.54 s |
 | *the same files, before positions* | 2,952 | | | | 7.49M | 3.88 s |
 | *Before positions, 2.1 GB free* | 2,858 | 3.65M | 2.18M | 1.31M | 7.14M | 2.70 s |
@@ -27,24 +30,24 @@ free. Load does not slow every run alike. The Python compiler's time barely
 moves, while the self-hosted runs hold far more memory and swing 1.4-2×
 between windows. Ratios measured within one window hold; absolute times between
 windows do not. So:
-- **Self-hosted compilation runs 10-18× slower than the Python compiler** on
+- **Self-hosted compilation runs 10-19× slower than the Python compiler** on
   CPython, depending on load.
-- **Compile-to-Python makes it 2.6× faster** than the interpreter.
+- **Compile-to-Python makes it 2.5-2.6× faster** than the interpreter.
 - **Source positions cost 8% more instructions and 17% more time**, against
   the same input in one window. The parser marks each node, and the compiler
   reads each node's position.
 - **Compiling is the cheapest phase**, at 23% of the instructions. Lexing is
   47% and parsing 30%.
 
-Not yet ported: the optimizer, which the loader runs after the compiler, and
-the compile errors (see `compiler.nd`). The annotations came after the table
-was measured and add 72 lines. The optimizer is the large one, at 555 lines of
-Python. Ported, the rest would bring the files to roughly 4,300 lines. At the 2,800 instructions a
-line measured above, that is about 12M instructions. A complete self-hosted
-compiler compiling itself would then take 5-8 s on CPython, depending on load.
-That is an estimate, built on the measurement above. It replaces the
-projection further down, made before any code generation existed: 12-21M
-instructions, 11-19 s.
+Not yet ported: the optimizer, which the loader runs after the compiler, at
+555 lines of Python. If its port is about as long, the files come to roughly
+4,700 lines. At the 2,770 instructions a line measured above, that is about
+13M instructions. A complete self-hosted compiler compiling itself would then
+take about 9 s in this window on CPython. That is an estimate, built on the
+measurement above. The previous estimate, 5-8 s for about 12M instructions,
+assumed fewer lines and the faster window of 2026-11-28; both were optimistic.
+Before that, the projection further down, made before any code generation
+existed, said 12-21M instructions and 11-19 s.
 
 ## The compiler
 
@@ -60,18 +63,21 @@ node name (`Int` or `Num`), and JSON writes `0.0` as `0`. So the harness tags
 floats before they cross to Python. A host function would get `0.0` as an int
 too (the embedding guide's finding F31).
 
-Over the corpus on 2026-11-28:
+Over the corpus on 2026-11-29:
 
 | Result | Files |
 |---|---|
-| Bytecode identical, positions included | 91 |
+| Bytecode identical, positions included | 92 |
+| Refused with the Python compiler's error, line and column | 1 |
 | Different | 0 |
 | Unsupported | 0 |
-| The Python compiler itself rejects it | 7 |
+| Refused by the module loader, before compiling | 6 |
 
-The 7 are error fixtures: six formatter fixtures that export undefined names,
-and `tests/fixtures/selfhost/constructs.nd`, whose workflow is refused at
-lowering. `tests/fixtures/selfhost/compile_constructs.nd` reaches every branch
+The one refused is `tests/fixtures/selfhost/constructs.nd`, whose workflow
+writes a `merge:` cell with `=`. The six are formatter fixtures that export
+undefined names, which `collect_module_info` refuses; that check is the
+loader's, not the compiler's, and is not ported.
+`tests/fixtures/selfhost/compile_constructs.nd` reaches every branch
 the compiler has. Ten deliberate defects in the compiler were each caught by it,
 at the first value that differs:
 - a float index emitted as an int;
@@ -87,8 +93,48 @@ at the first value that differs:
 
 `tests/test_selfhost_compiler.py` runs a sample in the suite.
 
-Compiling costs about 84 instructions per token, or 154 per instruction
-emitted, against 109 per token for parsing. Before positions, it was 61 and 115.
+Compiling costs about 87 instructions per token, or 158 per instruction
+emitted, against 109 per token for parsing. The compile errors added about 4%
+(it was 84 and 154), and before positions it was 61 and 115.
+
+### Compile errors
+
+A program the Python compiler refuses is refused by `compiler.nd` too, with the
+same message, line and column, thrown as `compile error at LINE:COL: MESSAGE`.
+The harness compares that text with the `LangSyntaxError` Python raises. That
+covers every error `compile_program` can raise in the module loader's driving:
+- a name beginning with the compiler's `__nodus_builtin__` prefix (#411);
+- a name used where it is not visible but defined elsewhere, and the clearer
+  message for a closure that cannot capture a top-level block's local (#416);
+- `break` or `continue` outside a loop or across a `try` boundary, `yield`
+  outside a function, and an `import` that is not at top level;
+- a duplicate function and an unknown annotation;
+- the lowering's: a computed `merge:` or a `barrier:` that is not `true`, a
+  `merge:` cell written with `=`, an operator other than `+=` or a container
+  write, a barrier writer that may not write, a cycle the inferred edges close,
+  and a fold read before all its contributors (#485, #578, #722).
+
+The checks that need the loader's view of other modules, private names and
+module aliases, cannot fire in that driving: `module_defs_index` is empty and
+aliases never reach the runtime loader's path. A name never defined anywhere is
+left to the VM in both compilers. One difference from the real loader remains:
+it passes the names a module imports, which are never reported as undefined.
+`compiler.nd` takes no imports, and the harness gives Python none either, so
+the two agree on what they are given.
+
+Only the first error is reported, so each needs a program of its own:
+`tests/test_selfhost_compiler.py` holds 26, one per error and message variant.
+Twelve deliberate defects were each caught, by those programs or by the
+fixtures, which must still compile:
+- an error keeping the previous location instead of the node's;
+- builtin names reported as undefined;
+- a call's name checked before its arguments, which can define it;
+- the capture diagnosis, the `try` boundary or the duplicate check dropped;
+- a lowering error at 0:0;
+- missing contributors listed unsorted, or a cycle printed forwards;
+- fold reads ignoring the edges a barrier inferred;
+- a nested write to a barrier cell counted as conditional;
+- a field write to a `merge:` cell allowed.
 
 ### The lowering
 
@@ -104,7 +150,7 @@ compile-time half of `workflow_lowering.py`. It covers:
 - goals and goal pursuits.
 
 Like the Python rewriter, it does not enter a `match` expression or a `yield`.
-Its compile errors are not ported, because they only ever refuse a program.
+Its errors are covered under "Compile errors" above.
 
 `tests/fixtures/selfhost/lower_constructs.nd` reaches every branch. Eight
 deliberate defects were each caught by it:
@@ -137,8 +183,7 @@ literal passed to `retry_call` with the arguments as a map. `@exactly_once`
 resolves an action id from the function's name and arguments, returns the
 cached result when that action is done, and otherwise runs the body and records
 what it returned. Stacked annotations apply in the order written. An unknown
-annotation is refused with Python's message, the one compile error ported so
-far.
+annotation is refused with Python's message.
 
 `tests/fixtures/selfhost/annotation_constructs.nd` reaches every branch. Eight
 deliberate defects were each caught by it:

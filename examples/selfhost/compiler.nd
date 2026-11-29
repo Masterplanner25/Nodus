@@ -25,12 +25,16 @@
 // src/nodus/orchestration/workflow_lowering.py.
 //
 // The `@retry` and `@exactly_once` annotations are lowered as
-// `Compiler._lower_annotations` does, before the function compiles. An unknown
-// annotation is refused, with Python's message.
+// `Compiler._lower_annotations` does, before the function compiles.
 //
-// Not ported yet: the other compile errors (undefined names, reserved names, a
-// misplaced `break`/`continue`/`import`/`yield`, a duplicate function), so a
-// program the Python compiler refuses compiles here.
+// A program the Python compiler refuses is refused here, with the same message,
+// line and column, thrown as `compile error at LINE:COL: MESSAGE`. That covers
+// the compiler's errors (reserved and undefined names, a closure that cannot
+// capture, a misplaced `break`/`continue`/`import`/`yield`, a duplicate
+// function, an unknown annotation) and the lowering's (`merge:` and `barrier:`
+// cells used in ways their policy forbids). The module loader's own checks,
+// such as an export of an undefined name, run before the compiler and are not
+// ported.
 //
 // Names are not qualified: the module loader gives the compiler identity maps
 // for `imports` and `qualified`, so a name always compiles to itself.
@@ -186,8 +190,84 @@ fn resolve(st, name) {
 }
 
 // --- the compiler state -------------------------------------------------------
-fn new_compiler() {
-    return record {code: [], locs: [], loc: [nil, nil, nil], module: nil, functions: {}, symbols: new_symtab(), fn_counter: 0i, temp_counter: 0i, loops: [], try_depth: 0i, reset_frames: [], uncaptured: []}
+fn new_compiler(builtins) {
+    return record {code: [], locs: [], loc: [nil, nil, nil], module: nil, functions: {}, symbols: new_symtab(), fn_counter: 0i, temp_counter: 0i, loops: [], try_depth: 0i, reset_frames: [], uncaptured: [], builtins: builtins}
+}
+
+// --- compile errors -------------------------------------------------------------
+// `raise_syntax`: a node with a position moves the location first, and the
+// error carries the location's line and column. tools/selfhost_check.py holds
+// the whole text to the Python compiler's `LangSyntaxError`.
+fn compile_error(c, message, node) {
+    if (node != nil) {
+        set_loc(c, node)
+    }
+    throw "compile error at \(c.loc[1i]):\(c.loc[2i]): \(message)"
+}
+
+// A lowering refusal takes its line and column from the node itself, and 0:0
+// when it has no position, as `_pos` does.
+fn lowering_error(message, node) {
+    let pos = node_pos(node)
+    if (pos == nil) {
+        throw "compile error at 0:0: \(message)"
+    }
+    throw "compile error at \(pos.line):\(pos.col): \(message)"
+}
+
+fn has_builtin_prefix(name) {
+    let n = len(BUILTIN_PREFIX)
+    return len(name) >= n && substring(name, 0i, n) == BUILTIN_PREFIX
+}
+
+// `reject_reserved_name` (#411): the builtin-call prefix belongs to the
+// compiler.
+fn reject_reserved_name(c, name, node) {
+    if (has_builtin_prefix(name)) {
+        compile_error(c, "'\(name)' is reserved: names beginning with '\(BUILTIN_PREFIX)' belong to the compiler and cannot be defined.", node)
+    }
+}
+
+// `is_uncapturable_top_level_local` (#416): a closure at module level cannot
+// capture a local of a top-level block, which has no frame.
+fn is_uncapturable(st, name) {
+    let fs = current_fn_scope(st)
+    if (fs == nil) {
+        return false
+    }
+    let outermost = fs
+    let enclosing = enclosing_fn_scope(outermost)
+    while (enclosing != nil) {
+        outermost = enclosing
+        enclosing = enclosing_fn_scope(outermost)
+    }
+    let scope = outermost.parent
+    while (scope != nil) {
+        if (has_key(scope.symbols, name) && scope.symbols[name].scope == "local") {
+            return true
+        }
+        scope = scope.parent
+    }
+    return false
+}
+
+// `ensure_name_access`, called where a name did not resolve. A name never
+// defined anywhere is left for the VM to report. Python also returns early for
+// a name in the module's definitions that the module scope holds, but such a
+// name always resolves, and for an imported name, but the loader's `imports`
+// are empty here, as in `python_bytecode`. The cheap tests come first; the
+// name is resolved again because compiling a call's arguments can define it.
+fn ensure_name_access(c, name, node) {
+    if (has_builtin_prefix(name) || has_key(c.builtins, name) || !has_key(c.symbols.all, name)) {
+        return nil
+    }
+    if (resolve(c.symbols, name) != nil) {
+        return nil
+    }
+    if (is_uncapturable(c.symbols, name)) {
+        compile_error(c, "Cannot capture '\(name)': it is declared inside a top-level loop or block body, which a closure cannot capture from. Move the loop into a function, or declare '\(name)' at module top level.", node)
+    }
+    compile_error(c, "Undefined variable: \(name)", node)
 }
 
 // Every instruction records `c.loc`, the position of the node being compiled.
@@ -388,9 +468,11 @@ fn predeclare(c, stmts) {
 
 // `module` names the file in every position, as the loader's module id does in
 // Python's. The first instruction is emitted before any node has been seen, so
-// it has no position at all.
-fn compile_program(stmts, module) {
-    let c = new_compiler()
+// it has no position at all. `builtins` is the set of builtin names, a map
+// from each to true, which `Compiler` takes as `builtin_names`: a name in it is
+// never reported as undefined.
+fn compile_program(stmts, module, builtins) {
+    let c = new_compiler(builtins)
     let jump_to_main = emit(c, ["JUMP", nil])
     if (len(stmts) > 0i) {
         c.module = module
@@ -478,7 +560,7 @@ fn lower_exactly_once(stmt) {
     return lowered_fn_def(stmt, ["Block", out])
 }
 
-fn lower_annotations(stmt) {
+fn lower_annotations(c, stmt) {
     let annotations = stmt[6i]
     for ann in annotations {
         if (ann[1i] == "retry") {
@@ -486,7 +568,7 @@ fn lower_annotations(stmt) {
         } else if (ann[1i] == "exactly_once") {
             stmt = lower_exactly_once(stmt)
         } else {
-            throw "Unknown annotation: @\(ann[1i])"
+            compile_error(c, "Unknown annotation: @\(ann[1i])", stmt)
         }
     }
     return lowered_fn_def(stmt, stmt[3i])
@@ -495,15 +577,22 @@ fn lower_annotations(stmt) {
 // FnDef: [name, params, body, return_type, exported, annotations, step_owner]
 fn compile_fn_def(c, stmt, is_nested) {
     if (stmt[6i] != nil && len(stmt[6i]) > 0i) {
-        stmt = lower_annotations(stmt)
+        stmt = lower_annotations(c, stmt)
     }
     let name = stmt[1i]
+    let params = param_names(stmt[2i])
+    reject_reserved_name(c, name, stmt)
+    for param in params {
+        reject_reserved_name(c, param, stmt)
+    }
     let fn_name = name
     if (is_nested) {
         c.fn_counter = c.fn_counter + 1i
         fn_name = name + "__fn" + str(c.fn_counter)
     }
-    let params = param_names(stmt[2i])
+    if (has_key(c.functions, fn_name)) {
+        compile_error(c, "Function already defined: \(name)", stmt)
+    }
     let types = []
     for p in stmt[2i] {
         push(types, p[2i])
@@ -639,7 +728,17 @@ fn compile_stmt_body(c, stmt) {
         return nil
     }
     if (kind == "Break" || kind == "Continue") {
+        let kw = "continue"
+        if (kind == "Break") {
+            kw = "break"
+        }
+        if (len(c.loops) == 0i) {
+            compile_error(c, "'\(kw)' outside a loop", stmt)
+        }
         let frame = c.loops[len(c.loops) - 1i]
+        if (c.try_depth > frame.try_depth) {
+            compile_error(c, "'\(kw)' cannot cross a try/catch/finally boundary", stmt)
+        }
         if (kind == "Break") {
             if (frame.break_pops) {
                 emit(c, ["POP"])
@@ -674,6 +773,9 @@ fn compile_stmt_body(c, stmt) {
         return nil
     }
     if (kind == "Yield") {
+        if (!in_function(c)) {
+            compile_error(c, "yield outside function", stmt)
+        }
         if (stmt[1i] == nil) {
             emit(c, ["PUSH_CONST", nil])
         } else {
@@ -704,6 +806,9 @@ fn compile_stmt_body(c, stmt) {
         emit(c, ["STORE", stmt[1i]])
         return nil
     }
+    if (kind == "Import" && in_nested_scope(c)) {
+        compile_error(c, "import statements must be at the top level of a module; move this import to the top of the file", stmt)
+    }
     if (kind == "Import" || kind == "Comment" || kind == "ExportList" || kind == "ExportFrom" || kind == "ExternDecl") {
         return nil
     }
@@ -715,6 +820,7 @@ fn compile_stmt_body(c, stmt) {
 // which may call itself, so its name is defined (and its slot reset) first.
 fn compile_let(c, stmt) {
     let name = stmt[1i]
+    reject_reserved_name(c, name, stmt)
     let symbol = nil
     if (stmt[2i][0i] == "FnExpr") {
         define(c.symbols, name, false)
@@ -1021,6 +1127,9 @@ fn compile_var(c, name) {
         emit(c, ["LOAD_LOCAL_IDX", symbol.index])
         return nil
     }
+    if (symbol == nil) {
+        ensure_name_access(c, name, nil)
+    }
     emit(c, ["LOAD", name])
 }
 
@@ -1097,6 +1206,9 @@ fn compile_call(c, e) {
         }
         for arg in args {
             compile_expr(c, arg)
+        }
+        if (symbol == nil) {
+            ensure_name_access(c, callee[1i], e)
         }
         set_call_loc(c, e)
         emit(c, ["CALL", callee[1i], len(args)])
@@ -1297,7 +1409,10 @@ fn fold_cells_of(flow) {
             for item in options[1i] {
                 if (str_value(item[0i]) == "merge") {
                     let policy = str_value(item[1i])
-                    if (policy != nil && has_key(FOLD_POLICIES, policy)) {
+                    if (policy == nil) {
+                        lowering_error("state '\(state[1i])' merge: must be a literal policy name. It decides at compile time whether a write to this cell is a contribution, so it cannot be computed.", state)
+                    }
+                    if (has_key(FOLD_POLICIES, policy)) {
                         cells[state[1i]] = policy
                     }
                 }
@@ -1314,7 +1429,10 @@ fn barrier_cells_of(flow) {
         let options = state[3i]
         if (options != nil && options[0i] == "MapLit") {
             for item in options[1i] {
-                if (str_value(item[0i]) == "barrier" && item[1i][0i] == "Bool" && item[1i][1i] == true) {
+                if (str_value(item[0i]) == "barrier") {
+                    if (!(item[1i][0i] == "Bool" && item[1i][1i] == true)) {
+                        lowering_error("state '\(state[1i])' barrier: must be the literal `true`. It decides at compile time which steps this flow's readers wait for, so it cannot be computed, and a cell that is not a barrier should omit the key rather than say `false`.", state)
+                    }
                     cells[state[1i]] = true
                 }
             }
@@ -1377,6 +1495,17 @@ fn record_container_write(rw, target) {
     }
     if (target[0i] == "Var" && is_tracked(rw, target[1i])) {
         rw.writes[target[1i]] = true
+    }
+}
+
+// A fold cell is written by contribution, so `cell[i] = v` is refused as `=` is.
+fn refuse_container_write_to_fold(rw, target, e) {
+    while (target[0i] == "Index" || target[0i] == "Attr") {
+        target = target[1i]
+    }
+    if (target[0i] == "Var" && is_cell(rw, target[1i]) && is_fold(rw, target[1i])) {
+        let name = target[1i]
+        lowering_error("state '\(name)' is declared merge: \"\(rw.folds[name])\", so it is written by contribution, not by mutation. '\(name)[...] = ...' would set the cell behind the fold; use '\(name) += ...' to contribute a value that is combined at the join.", e)
     }
 }
 
@@ -1529,6 +1658,11 @@ fn rewrite_expr(rw, e) {
     if (kind == "Assign") {
         let value = rewrite_expr(rw, e[2i])
         if (is_cell(rw, e[1i])) {
+            if (is_fold(rw, e[1i])) {
+                // Refused, not reinterpreted: `=` names a final value (#485).
+                let name = e[1i]
+                lowering_error("state '\(name)' is declared merge: \"\(rw.folds[name])\", so it is written with '\(name) += ...' which contributes a value to be folded at the join. A plain '\(name) = ...' sets a final value, which cannot be combined with another branch's.", e)
+            }
             if (is_tracked(rw, e[1i])) {
                 rw.writes[e[1i]] = true
             }
@@ -1541,6 +1675,9 @@ fn rewrite_expr(rw, e) {
         let value = rewrite_expr(rw, e[3i])
         if (is_cell(rw, name)) {
             if (is_fold(rw, name)) {
+                if (e[2i] != "+") {
+                    lowering_error("state '\(name)' is declared merge: \"\(rw.folds[name])\", which folds with '+'. '\(e[2i])=' has no meaning as a contribution.", e)
+                }
                 // The contribution is the right-hand side alone; it never reads
                 // the cell (#722).
                 rw.writes[name] = true
@@ -1586,6 +1723,7 @@ fn rewrite_expr(rw, e) {
         return mark_from(["Index", seq, rewrite_expr(rw, e[2i])], e)
     }
     if (kind == "IndexAssign") {
+        refuse_container_write_to_fold(rw, e[1i], e)
         record_container_write(rw, e[1i])
         let seq = rewrite_mutation_target(rw, e[1i])
         let index = rewrite_expr(rw, e[2i])
@@ -1595,6 +1733,7 @@ fn rewrite_expr(rw, e) {
         return mark_from(["Attr", rewrite_expr(rw, e[1i]), e[2i]], e)
     }
     if (kind == "FieldAssign") {
+        refuse_container_write_to_fold(rw, e[1i], e)
         record_container_write(rw, e[1i])
         let obj = rewrite_mutation_target(rw, e[1i])
         return mark_from(["FieldAssign", obj, e[2i], rewrite_expr(rw, e[3i])], e)
@@ -1827,8 +1966,8 @@ fn upstream(direct, finished, name, seen) {
     return out
 }
 
-fn apply_barriers(flow, usage, barrier_cells) {
-    let forward = forward_steps(flow)
+// `_cell_relation`: cell -> the forward steps writing it.
+fn cell_writers(forward, usage) {
     let writers = {}
     for flow_step in forward {
         if (has_key(usage, flow_step[1i])) {
@@ -1840,26 +1979,108 @@ fn apply_barriers(flow, usage, barrier_cells) {
             }
         }
     }
+    return writers
+}
+
+// Each forward step's direct dependencies, inferred edges included.
+fn direct_deps(forward, inferred) {
     let direct = {}
     for flow_step in forward {
-        direct[flow_step[1i]] = set_of(flow_step[2i])
+        let deps = set_of(flow_step[2i])
+        if (inferred != nil && has_key(inferred, flow_step[1i])) {
+            union_into(deps, set_of(inferred[flow_step[1i]]))
+        }
+        direct[flow_step[1i]] = deps
     }
+    return direct
+}
+
+fn reads_of(usage, name) {
+    if (has_key(usage, name)) {
+        return usage[name][0i]
+    }
+    return {}
+}
+
+// `_missing_writers`: writers of a cell not finished when the step runs. A
+// step never waits for itself.
+fn missing_writers(writers, cell, before, name) {
+    let out = []
+    for writer in sorted(keys(writers[cell])) {
+        if (!has_key(before, writer) && writer != name) {
+            push(out, writer)
+        }
+    }
+    return out
+}
+
+// `_writes_unconditionally` (#500, #578): a write that is a direct statement
+// of an unguarded step body.
+fn writes_unconditionally(flow_step, cell) {
+    if (flow_step[5i] != nil) {
+        return false
+    }
+    for stmt in flow_step[3i][1i] {
+        let target = stmt
+        if (stmt[0i] == "ExprStmt") {
+            target = stmt[1i]
+        }
+        let kind = target[0i]
+        if ((kind == "Assign" || kind == "CompoundAssign") && target[1i] == cell) {
+            return true
+        }
+        if (kind == "IndexAssign" || kind == "FieldAssign") {
+            let base = target[1i]
+            while (base[0i] == "Index" || base[0i] == "Attr") {
+                base = base[1i]
+            }
+            if (base[0i] == "Var" && base[1i] == cell) {
+                return true
+            }
+        }
+    }
+    return false
+}
+
+fn step_named(forward, name) {
+    for flow_step in forward {
+        if (flow_step[1i] == name) {
+            return flow_step
+        }
+    }
+    return nil
+}
+
+fn apply_barriers(flow, usage, barrier_cells) {
+    let forward = forward_steps(flow)
+    let writers = cell_writers(forward, usage)
+    // A barrier's writers must write on every pass, or its readers could wait
+    // for a write that never comes.
+    for cell in sorted(keys(barrier_cells)) {
+        if (has_key(writers, cell)) {
+            for name in sorted(keys(writers[cell])) {
+                let flow_step = step_named(forward, name)
+                if (!writes_unconditionally(flow_step, cell)) {
+                    let why = "the write is inside an `if`, a loop or a `match` arm, so it may not happen on a pass the step does run"
+                    if (flow_step[5i] != nil) {
+                        why = "the step carries a `when` guard, so it may not run at all"
+                    }
+                    lowering_error("step '\(name)' writes state '\(cell)', declared barrier: true, but not on every pass: \(why). A barrier's readers wait for every declared writer, so a writer that may not write leaves them waiting for something that never comes. Write '\(cell)' as a plain statement of the step body -- assign a neutral value on the branch that has nothing to say -- or drop barrier: true and join the writers with `after`.", flow_step)
+                }
+            }
+        }
+    }
+    let direct = direct_deps(forward, nil)
     let finished = {}
     let inferred = {}
     for flow_step in forward {
         let name = flow_step[1i]
-        let reads = {}
-        if (has_key(usage, name)) {
-            reads = usage[name][0i]
-        }
         let added = {}
-        for cell in sorted(keys(reads)) {
+        for cell in sorted(keys(reads_of(usage, name))) {
             if (has_key(barrier_cells, cell) && has_key(writers, cell)) {
                 let before = upstream(direct, finished, name, {})
-                for writer in keys(writers[cell]) {
-                    if (!has_key(before, writer) && writer != name) {
-                        added[writer] = true
-                    }
+                for writer in missing_writers(writers, cell, before, name) {
+                    added[writer] = true
                 }
             }
         }
@@ -1867,7 +2088,129 @@ fn apply_barriers(flow, usage, barrier_cells) {
             inferred[name] = sorted(keys(added))
         }
     }
+    refuse_inferred_cycle(forward, inferred)
     return inferred
+}
+
+// `_refuse_inferred_cycle`: walking from each step in name order, the first
+// cycle found is refused when an inferred edge closes it. One the author
+// wrote is left for the runtime to report.
+fn cycle_from(deps, state, stack, name) {
+    if (has_key(state, name) && state[name] == 2i) {
+        return nil
+    }
+    if (has_key(state, name)) {
+        let i = 0i
+        while (stack[i] != name) {
+            i = i + 1i
+        }
+        let cycle = []
+        while (i < len(stack)) {
+            push(cycle, stack[i])
+            i = i + 1i
+        }
+        push(cycle, name)
+        return cycle
+    }
+    state[name] = 1i
+    push(stack, name)
+    for dep in deps[name] {
+        if (has_key(deps, dep)) {
+            let found = cycle_from(deps, state, stack, dep)
+            if (found != nil) {
+                return found
+            }
+        }
+    }
+    list_pop(stack)
+    state[name] = 2i
+    return nil
+}
+
+fn refuse_inferred_cycle(forward, inferred) {
+    if (len(keys(inferred)) == 0i) {
+        return nil
+    }
+    let deps = {}
+    for flow_step in forward {
+        let out = []
+        for dep in flow_step[2i] {
+            push(out, dep)
+        }
+        if (has_key(inferred, flow_step[1i])) {
+            for dep in inferred[flow_step[1i]] {
+                push(out, dep)
+            }
+        }
+        deps[flow_step[1i]] = out
+    }
+    let state = {}
+    let stack = []
+    for start in sorted(keys(deps)) {
+        let cycle = cycle_from(deps, state, stack, start)
+        if (cycle != nil) {
+            let reader = nil
+            let writer = nil
+            let i = 0i
+            while (reader == nil && i + 1i < len(cycle)) {
+                let a = cycle[i]
+                let b = cycle[i + 1i]
+                if (has_key(inferred, a) && has_key(set_of(inferred[a]), b)) {
+                    reader = a
+                    writer = b
+                }
+                i = i + 1i
+            }
+            if (reader == nil) {
+                return nil
+            }
+            let parts = []
+            let j = len(cycle) - 1i
+            while (j >= 0i) {
+                push(parts, cycle[j])
+                j = j - 1i
+            }
+            let chain = str_join(parts, " -> ")
+            lowering_error("barrier cells make step '\(reader)' wait for '\(writer)', which closes a dependency cycle: \(chain). '\(reader)' reads a barrier cell that '\(writer)' writes, and following the same rule back again returns here. Two steps cannot each wait for the other's value: drop barrier: true from one of the cells and order those steps with `after`, or split the cell so each step reads one it does not write into.", step_named(forward, reader))
+        }
+    }
+}
+
+// `_validate_fold_reads` (#722): a reader of a fold cell must run after every
+// step contributing to it, or it reads a partial fold.
+fn validate_fold_reads(flow, usage, fold_cells, inferred) {
+    if (len(keys(usage)) == 0i) {
+        return nil
+    }
+    let forward = forward_steps(flow)
+    let writers = cell_writers(forward, usage)
+    if (len(keys(writers)) == 0i) {
+        return nil
+    }
+    let direct = direct_deps(forward, inferred)
+    let finished = {}
+    for flow_step in forward {
+        let name = flow_step[1i]
+        for cell in sorted(keys(reads_of(usage, name))) {
+            if (has_key(fold_cells, cell) && has_key(writers, cell)) {
+                let missing = missing_writers(writers, cell, upstream(direct, finished, name, {}), name)
+                if (len(missing) > 0i) {
+                    let quoted = []
+                    for m in missing {
+                        push(quoted, "'" + m + "'")
+                    }
+                    let joined = str_join(quoted, ", ")
+                    let plural = "step"
+                    let verb = "contributes"
+                    if (len(missing) > 1i) {
+                        plural = "steps"
+                        verb = "contribute"
+                    }
+                    lowering_error("step '\(name)' reads state '\(cell)', declared merge: \"\(fold_cells[cell])\", but does not run after \(plural) \(joined), which also \(verb) to it. It would read a partial fold, and which one depends on scheduling. Add \(joined) to '\(name)'s dependencies, declare the cell barrier: true so the edges are inferred, or read the cell from the run result after the flow completes.", flow_step)
+                }
+            }
+        }
+    }
 }
 
 // --- flows ------------------------------------------------------------------------
@@ -1920,7 +2263,9 @@ fn lower_flow(flow, marker, execution_kind) {
         lower_steps(flow, state_names, fold_cells, param_names, tracked, learned, nil)
         inferred = apply_barriers(flow, learned, barrier_cells)
     }
-    let steps = lower_steps(flow, state_names, fold_cells, param_names, tracked, {}, inferred)
+    let usage = {}
+    let steps = lower_steps(flow, state_names, fold_cells, param_names, tracked, usage, inferred)
+    validate_fold_reads(flow, usage, fold_cells, inferred)
     let items = [[str_node(marker), str_node(execution_kind)], [str_node("name"), str_node(flow[1i])], [str_node("execution_kind"), str_node(execution_kind)], [str_node("steps"), ["ListLit", steps]]]
     if (len(keys(inferred)) > 0i) {
         let edges = []

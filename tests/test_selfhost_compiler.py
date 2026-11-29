@@ -10,6 +10,8 @@ compiler, instruction and position for position, on a sample:
   lowering has, in `lower_constructs.nd`, and every branch of the annotations,
   in `annotation_constructs.nd`, because the tracked corpus never reaches some
   of them;
+- every compile error, one program each, which must be refused with the
+  Python compiler's message, line and column;
 - the expression compiler example;
 - a stdlib module;
 - the compiler itself.
@@ -28,7 +30,8 @@ sys.path.insert(0, str(_REPO / "src"))
 sys.path.insert(0, str(_REPO))
 
 import tools.selfhost_check as selfhost_check  # noqa: E402
-from tools.selfhost_check import SelfHosted, check_file, exact_difference  # noqa: E402
+from nodus.runtime.diagnostics import LangSyntaxError  # noqa: E402
+from tools.selfhost_check import SelfHosted, check_file, compile_error_text, exact_difference  # noqa: E402
 
 _SAMPLE = (
     "tests/fixtures/selfhost/compile_constructs.nd",
@@ -44,6 +47,252 @@ _PROBLEMS = ("compile_skipped", "compile_unsupported", "compile_error", "compile
              "parse_skipped", "parse_error", "parse_diff")
 
 
+# Every compile error, the lowering's included. Each program is refused for
+# one reason; the test checks the Python compiler refuses it, then that the
+# Nodus compiler refuses it with the same text.
+_REFUSED = {
+    'reserved fn': (
+        'fn __nodus_builtin__x() {\n'
+        '    return 1i\n'
+        '}\n'
+    ),
+    'reserved param': (
+        'fn f(a, __nodus_builtin__p) {\n'
+        '    return a\n'
+        '}\n'
+    ),
+    'reserved let': (
+        'let ok = 1i\n'
+        'let __nodus_builtin__v = 1i\n'
+    ),
+    'duplicate fn': (
+        'fn f() {\n'
+        '    return 1i\n'
+        '}\n'
+        'fn f() {\n'
+        '    return 2i\n'
+        '}\n'
+    ),
+    'break outside loop': (
+        'fn f() {\n'
+        '    break\n'
+        '}\n'
+    ),
+    'continue outside loop': (
+        'let x = 1i\n'
+        'continue\n'
+    ),
+    'break across try': (
+        'while (true) {\n'
+        '    try {\n'
+        '        break\n'
+        '    } catch e {\n'
+        '        print(e)\n'
+        '    }\n'
+        '}\n'
+    ),
+    'continue across finally': (
+        'for (let i = 0i; i < 3i; i = i + 1i) {\n'
+        '    try {\n'
+        '        print(i)\n'
+        '    } finally {\n'
+        '        continue\n'
+        '    }\n'
+        '}\n'
+    ),
+    'yield outside fn': (
+        'let x = 1i\n'
+        'yield x\n'
+    ),
+    'nested import': (
+        'fn f() {\n'
+        '    import "./other.nd" as other\n'
+        '    return 1i\n'
+        '}\n'
+    ),
+    'undefined var': (
+        'fn f() {\n'
+        '    let secret = 1i\n'
+        '    return secret\n'
+        '}\n'
+        'print(secret)\n'
+    ),
+    'undefined call': (
+        'fn f() {\n'
+        '    let helper = fn() {\n'
+        '        return 1i\n'
+        '    }\n'
+        '    return helper()\n'
+        '}\n'
+        'helper()\n'
+    ),
+    'cannot capture': (
+        'while (true) {\n'
+        '    let snap = 1i\n'
+        '    let h = fn() {\n'
+        '        return snap\n'
+        '    }\n'
+        '    break\n'
+        '}\n'
+    ),
+    'unknown annotation': (
+        '@cached\n'
+        'fn f() {\n'
+        '    return 1i\n'
+        '}\n'
+    ),
+    'merge computed': (
+        'let p = "sum"\n'
+        'workflow w {\n'
+        '    state c = 0i with { merge: p }\n'
+        '    step a {\n'
+        '        c += 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '}\n'
+    ),
+    'barrier false': (
+        'workflow w {\n'
+        '    state c = 0i with { barrier: false }\n'
+        '    step a {\n'
+        '        return 1i\n'
+        '    }\n'
+        '}\n'
+    ),
+    'fold assign': (
+        'workflow w {\n'
+        '    state c = 0i with { merge: "sum" }\n'
+        '    step a {\n'
+        '        c = 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '}\n'
+    ),
+    'fold minus': (
+        'workflow w {\n'
+        '    state c = 0i with { merge: "sum" }\n'
+        '    step a {\n'
+        '        c -= 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '}\n'
+    ),
+    'fold index write': (
+        'workflow w {\n'
+        '    state c = [] with { merge: "append" }\n'
+        '    step a {\n'
+        '        c[0i] = 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '}\n'
+    ),
+    'fold field write': (
+        'workflow w {\n'
+        '    state c = {} with { merge: "union" }\n'
+        '    step a {\n'
+        '        c.k.j = 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '}\n'
+    ),
+    'barrier writer in if': (
+        'workflow w {\n'
+        '    state c = 0i with { barrier: true }\n'
+        '    step a {\n'
+        '        if (true) {\n'
+        '            c = 1i\n'
+        '        }\n'
+        '        return 1i\n'
+        '    }\n'
+        '    step r {\n'
+        '        return c\n'
+        '    }\n'
+        '}\n'
+    ),
+    'barrier writer with when': (
+        'workflow w {\n'
+        '    state c = 0i with { barrier: true }\n'
+        '    step s0 {\n'
+        '        checkpoint "s0"\n'
+        '        return 0i\n'
+        '    }\n'
+        '    step a after s0 when reached("s0") {\n'
+        '        c = 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '    step r {\n'
+        '        return c\n'
+        '    }\n'
+        '}\n'
+    ),
+    'barrier cycle': (
+        'workflow w {\n'
+        '    state x = 0i with { barrier: true }\n'
+        '    state y = 0i with { barrier: true }\n'
+        '    step a {\n'
+        '        y = 1i\n'
+        '        return x\n'
+        '    }\n'
+        '    step b {\n'
+        '        x = 1i\n'
+        '        return y\n'
+        '    }\n'
+        '}\n'
+    ),
+    'fold read, one missing': (
+        'workflow w {\n'
+        '    state s = 0i with { merge: "sum" }\n'
+        '    step a {\n'
+        '        s += 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '    step b {\n'
+        '        s += 2i\n'
+        '        return 2i\n'
+        '    }\n'
+        '    step r after a {\n'
+        '        return s\n'
+        '    }\n'
+        '}\n'
+    ),
+    'fold read, two missing': (
+        'workflow w {\n'
+        '    state s = 0i with { merge: "sum" }\n'
+        '    step b {\n'
+        '        s += 1i\n'
+        '        return 1i\n'
+        '    }\n'
+        '    step a {\n'
+        '        s += 2i\n'
+        '        return 2i\n'
+        '    }\n'
+        '    step r {\n'
+        '        return s\n'
+        '    }\n'
+        '}\n'
+    ),
+    'barrier cycle of three': (
+        'workflow w {\n'
+        '    state x = 0i with { barrier: true }\n'
+        '    state y = 0i with { barrier: true }\n'
+        '    state z = 0i with { barrier: true }\n'
+        '    step a {\n'
+        '        z = 1i\n'
+        '        return x\n'
+        '    }\n'
+        '    step b {\n'
+        '        x = 1i\n'
+        '        return y\n'
+        '    }\n'
+        '    step c {\n'
+        '        y = 1i\n'
+        '        return z\n'
+        '    }\n'
+        '}\n'
+    ),
+}
+
+
 class TheSelfHostedCompilerAgrees(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -56,13 +305,38 @@ class TheSelfHostedCompilerAgrees(unittest.TestCase):
                 self.assertEqual({k: row[k] for k in _PROBLEMS if k in row}, {}, relative)
                 self.assertGreater(row["instructions_emitted"], 10)
 
-    def test_an_unknown_annotation_is_refused_as_python_refuses_it(self):
-        source = "@cached\nfn f() {\n    return 1i\n}\n"
-        _, _, emitted, error = self.sh.run("bytecode", source)
-        self.assertIsNone(emitted)
-        self.assertEqual(error, "Unknown annotation: @cached")
-        with self.assertRaisesRegex(Exception, "Unknown annotation: @cached"):
-            selfhost_check.python_bytecode(source)
+    def test_each_compile_error_matches_the_python_compiler(self):
+        """Message, line and column. Only the first error is reported, so each
+        needs a program of its own."""
+        for label, source in _REFUSED.items():
+            with self.subTest(label):
+                with self.assertRaises(LangSyntaxError) as raised:
+                    selfhost_check.python_bytecode(source)
+                expected = compile_error_text(raised.exception)
+                _, _, emitted, error = self.sh.run("bytecode", source)
+                self.assertIsNone(emitted)
+                self.assertEqual(error, expected)
+
+    def test_a_refused_file_is_reported_as_refused(self):
+        row = check_file(self.sh, _REPO / "tests/fixtures/selfhost/constructs.nd", _PHASES, measure=False)
+        self.assertIn("is declared merge", row.get("compile_refused", ""))
+        self.assertEqual({k: row[k] for k in _PROBLEMS if k in row}, {})
+
+    def test_a_refusal_the_nodus_compiler_misses_is_a_difference(self):
+        real = self.sh.run
+
+        def accepts(phase, src):
+            if phase == "bytecode":
+                return 0, 0.0, [[], {}, [], []], None
+            return real(phase, src)
+
+        with mock.patch.object(self.sh, "run", accepts):
+            row = check_file(self.sh, _REPO / "tests/fixtures/selfhost/constructs.nd", _PHASES, measure=False)
+        self.assertIn("the Nodus compiler does not", row.get("compile_diff", ""))
+
+    def test_a_program_the_loader_refuses_is_skipped(self):
+        row = check_file(self.sh, _REPO / "tests/fixtures/fmt/fmt_import_export_input.nd", _PHASES, measure=False)
+        self.assertIn("the module loader rejects it", row.get("compile_skipped", ""))
 
     def test_a_construct_it_does_not_handle_is_reported_as_unsupported(self):
         # Reported, so coverage is a number rather than a silent difference.

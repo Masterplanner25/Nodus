@@ -226,4 +226,16 @@ print(match counter {
     3i => "three",
     _ => "not",
 })
+
+// Names the compile errors must not refuse. A builtin's name used as a local
+// elsewhere is still the builtin here, and a call whose arguments define its
+// callee is checked after them, as Python checks it.
+fn shadows_builtins() {
+    let len = 3i
+    let hidden_callee = 1i
+    return len + hidden_callee
+}
+
+print(len([1i, 2i]))
+hidden_callee(hidden_callee = fn() { return 1i })
 export { literals, operators }
