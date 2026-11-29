@@ -20,12 +20,16 @@
 // tools/selfhost_check.py holds all four to the Python compiler's, value for
 // value and type for type, over every tracked .nd file.
 //
-// Not ported yet, so a program using them is reported as unsupported rather
-// than compiled differently:
-// - the lowerings: `workflow`, `goal` and the `@retry`/`@exactly_once`
-//   annotations;
+// A `workflow` or `goal` is lowered first, by the section at the end of this
+// file: a port of the compile-time half of
+// src/nodus/orchestration/workflow_lowering.py.
+//
+// Not ported yet:
+// - the `@retry` and `@exactly_once` annotations, so a program using one is
+//   reported as unsupported rather than compiled differently;
 // - the compile errors (undefined names, reserved names, a misplaced
-//   `break`/`continue`/`import`/`yield`, a duplicate function).
+//   `break`/`continue`/`import`/`yield`, a duplicate function), so a program
+//   the Python compiler refuses compiles here.
 //
 // Names are not qualified: the module loader gives the compiler identity maps
 // for `imports` and `qualified`, so a name always compiles to itself.
@@ -613,6 +617,21 @@ fn compile_stmt_body(c, stmt) {
         emit(c, ["POP"])
         return nil
     }
+    if (is_flow(kind)) {
+        // A workflow or goal is lowered to a map literal and stored by name; the
+        // lowering rewrites state access into map indexing, so no opcode is
+        // special to workflows.
+        define(c.symbols, stmt[1i], false)
+        if (kind == "WorkflowDef") {
+            compile_expr(c, lower_workflow(stmt))
+        } else if (kind == "GoalDef") {
+            compile_expr(c, lower_goal(stmt))
+        } else {
+            compile_expr(c, lower_goal_pursuit(stmt))
+        }
+        emit(c, ["STORE", stmt[1i]])
+        return nil
+    }
     if (kind == "Import" || kind == "Comment" || kind == "ExportList" || kind == "ExportFrom" || kind == "ExternDecl") {
         return nil
     }
@@ -1093,4 +1112,794 @@ fn compile_match_body(c, body) {
         return nil
     }
     compile_expr(c, body)
+}
+
+// --- the workflow and goal lowering ----------------------------------------
+// A port of the compile-time half of src/nodus/orchestration/workflow_lowering.py:
+// `lower_workflow_ast`, `lower_goal_ast`, `lower_goal_pursuit_ast` and the
+// `_StateRewriter`. A `workflow` or `goal` compiles to an ordinary map literal,
+// and each step body to a function literal whose state-cell reads and writes go
+// through a map. The compiler then compiles that tree like any other.
+//
+// It is in this module rather than its own on purpose. A call into another
+// module is a `CALL_METHOD`, and compile-to-Python treats every function that
+// can reach one as dynamic, compiled only outside a coroutine. The call sat in
+// `compile_stmt_body`, which the whole recursive core reaches, so as a module
+// the lowering made the core run interpreted: 23% slower on input with no
+// workflow in it at all.
+//
+// A node built here carries a position only where the Python lowering copies a
+// token onto it (`_mark_from`). Its compile errors are not ported (see the top
+// of the file): they only ever refuse a program.
+let STATE_VAR = "__workflow_state"
+let BUILTIN_PREFIX = "__nodus_builtin__"
+let FOLD_POLICIES = {"append": true, "sum": true, "union": true}
+let ACTION_BUILTINS = {"__action_tool": true, "__action_agent": true, "__action_memory_put": true, "__action_memory_get": true, "__action_emit": true}
+
+// `_mark_from(node, original)`: the original's position, if it has one.
+fn mark_from(node, original) {
+    let pos = node_pos(original)
+    if (pos != nil) {
+        push(node, pos)
+    }
+    return node
+}
+
+fn str_node(v) {
+    return ["Str", v]
+}
+
+fn map_lit(items) {
+    return ["MapLit", items]
+}
+
+fn builtin_call(name, args) {
+    return ["Call", ["Var", BUILTIN_PREFIX + name], args]
+}
+
+// Ascending, as Python's `sorted` orders strings.
+fn sorted(items) {
+    let out = []
+    for item in items {
+        push(out, item)
+        let i = len(out) - 1i
+        while (i > 0i && out[i - 1i] > out[i]) {
+            let swap = out[i - 1i]
+            out[i - 1i] = out[i]
+            out[i] = swap
+            i = i - 1i
+        }
+    }
+    return out
+}
+
+fn set_of(items) {
+    let out = {}
+    for item in items {
+        out[item] = true
+    }
+    return out
+}
+
+fn union_into(target, other) {
+    for k in keys(other) {
+        target[k] = true
+    }
+    return target
+}
+
+fn str_list(names) {
+    let items = []
+    for name in names {
+        push(items, str_node(name))
+    }
+    return ["ListLit", items]
+}
+
+fn str_value(node) {
+    if (node != nil && node[0i] == "Str") {
+        return node[1i]
+    }
+    return nil
+}
+
+// --- flow nodes -----------------------------------------------------------------
+// WorkflowDef / GoalDef: [name, states, steps, params]
+// WorkflowStateDecl: [name, value, options]
+// WorkflowStep / GoalStep: [name, deps, body, options, when, each_var,
+//                           each_source, compensates]
+fn state_names_of(flow) {
+    let names = []
+    for state in flow[2i] {
+        push(names, state[1i])
+    }
+    return names
+}
+
+// Cells declaring a fold policy (`merge: "sum"` etc.), cell -> policy.
+fn fold_cells_of(flow) {
+    let cells = {}
+    for state in flow[2i] {
+        let options = state[3i]
+        if (options != nil && options[0i] == "MapLit") {
+            for item in options[1i] {
+                if (str_value(item[0i]) == "merge") {
+                    let policy = str_value(item[1i])
+                    if (policy != nil && has_key(FOLD_POLICIES, policy)) {
+                        cells[state[1i]] = policy
+                    }
+                }
+            }
+        }
+    }
+    return cells
+}
+
+// Cells declaring `barrier: true`.
+fn barrier_cells_of(flow) {
+    let cells = {}
+    for state in flow[2i] {
+        let options = state[3i]
+        if (options != nil && options[0i] == "MapLit") {
+            for item in options[1i] {
+                if (str_value(item[0i]) == "barrier" && item[1i][0i] == "Bool" && item[1i][1i] == true) {
+                    cells[state[1i]] = true
+                }
+            }
+        }
+    }
+    return cells
+}
+
+// --- the state rewriter ---------------------------------------------------------
+// Rewrites a step body so that a state cell `x` reads `__workflow_state["x"]`
+// and writes go through the map. A name bound locally shadows the cell.
+fn new_rewriter(state_names, initial_locals, fold_cells, tracked_cells) {
+    let tracked = {}
+    union_into(tracked, tracked_cells)
+    union_into(tracked, fold_cells)
+    return record {states: set_of(state_names), scopes: [set_of(initial_locals)], folds: fold_cells, tracked: tracked, reads: {}, writes: {}}
+}
+
+fn is_local(rw, name) {
+    for scope in rw.scopes {
+        if (has_key(scope, name)) {
+            return true
+        }
+    }
+    return false
+}
+
+fn define_local(rw, name) {
+    rw.scopes[len(rw.scopes) - 1i][name] = true
+}
+
+fn enter(rw) {
+    push(rw.scopes, {})
+}
+
+fn leave(rw) {
+    list_pop(rw.scopes)
+}
+
+fn is_cell(rw, name) {
+    return has_key(rw.states, name) && !is_local(rw, name)
+}
+
+fn is_fold(rw, name) {
+    return has_key(rw.folds, name) && !is_local(rw, name)
+}
+
+fn is_tracked(rw, name) {
+    return has_key(rw.tracked, name) && !is_local(rw, name)
+}
+
+fn state_cell(name) {
+    return ["Index", ["Var", STATE_VAR], str_node(name)]
+}
+
+// `x["k"] = v` and `x.f = v` mutate the cell `x`, so they are writes.
+fn record_container_write(rw, target) {
+    while (target[0i] == "Index" || target[0i] == "Attr") {
+        target = target[1i]
+    }
+    if (target[0i] == "Var" && is_tracked(rw, target[1i])) {
+        rw.writes[target[1i]] = true
+    }
+}
+
+// The base of `cell[i] = v` / `cell.f = v` opens the cell for writing (#822).
+fn rewrite_mutation_target(rw, target) {
+    let kind = target[0i]
+    if (kind == "Var" && is_cell(rw, target[1i])) {
+        return mark_from(builtin_call("state_open_for_write", [str_node(target[1i])]), target)
+    }
+    if (kind == "Index") {
+        return mark_from(["Index", rewrite_mutation_target(rw, target[1i]), rewrite_expr(rw, target[2i])], target)
+    }
+    if (kind == "Attr") {
+        return mark_from(["Attr", rewrite_mutation_target(rw, target[1i]), target[2i]], target)
+    }
+    return rewrite_expr(rw, target)
+}
+
+fn rewrite_opt_stmt(rw, stmt) {
+    if (stmt == nil) {
+        return nil
+    }
+    return rewrite_stmt(rw, stmt)
+}
+
+fn rewrite_opt_expr(rw, e) {
+    if (e == nil) {
+        return nil
+    }
+    return rewrite_expr(rw, e)
+}
+
+fn rewrite_stmt(rw, stmt) {
+    let kind = stmt[0i]
+    if (kind == "Block") {
+        enter(rw)
+        let out = []
+        for s in stmt[1i] {
+            push(out, rewrite_stmt(rw, s))
+        }
+        leave(rw)
+        return mark_from(["Block", out], stmt)
+    }
+    if (kind == "ExprStmt") {
+        return mark_from(["ExprStmt", rewrite_expr(rw, stmt[1i])], stmt)
+    }
+    if (kind == "Let") {
+        let value = rewrite_expr(rw, stmt[2i])
+        let out = ["Let", stmt[1i], value, stmt[3i], stmt[4i]]
+        define_local(rw, stmt[1i])
+        return mark_from(out, stmt)
+    }
+    if (kind == "DestructureLet") {
+        let value = rewrite_expr(rw, stmt[2i])
+        let out = ["DestructureLet", stmt[1i], value]
+        for name in pattern_names(stmt[1i], []) {
+            define_local(rw, name)
+        }
+        return mark_from(out, stmt)
+    }
+    if (kind == "Print") {
+        return mark_from(["Print", rewrite_expr(rw, stmt[1i])], stmt)
+    }
+    if (kind == "If") {
+        let cond = rewrite_expr(rw, stmt[1i])
+        let then_branch = rewrite_stmt(rw, stmt[2i])
+        let else_branch = rewrite_opt_stmt(rw, stmt[3i])
+        return mark_from(["If", cond, then_branch, else_branch], stmt)
+    }
+    if (kind == "While") {
+        let cond = rewrite_expr(rw, stmt[1i])
+        return mark_from(["While", cond, rewrite_stmt(rw, stmt[2i])], stmt)
+    }
+    if (kind == "For") {
+        enter(rw)
+        let init = rewrite_opt_stmt(rw, stmt[1i])
+        let cond = rewrite_opt_expr(rw, stmt[2i])
+        let inc = rewrite_opt_expr(rw, stmt[3i])
+        let body = rewrite_stmt(rw, stmt[4i])
+        leave(rw)
+        return mark_from(["For", init, cond, inc, body], stmt)
+    }
+    if (kind == "ForEach") {
+        let iterable = rewrite_expr(rw, stmt[2i])
+        enter(rw)
+        define_local(rw, stmt[1i])
+        let body = rewrite_stmt(rw, stmt[3i])
+        leave(rw)
+        return mark_from(["ForEach", stmt[1i], iterable, body], stmt)
+    }
+    if (kind == "Return") {
+        return mark_from(["Return", rewrite_opt_expr(rw, stmt[1i])], stmt)
+    }
+    if (kind == "TryCatch") {
+        let try_block = rewrite_stmt(rw, stmt[1i])
+        let catch_block = nil
+        if (stmt[3i] != nil) {
+            enter(rw)
+            define_local(rw, stmt[2i])
+            catch_block = rewrite_stmt(rw, stmt[3i])
+            leave(rw)
+        }
+        let finally_block = rewrite_opt_stmt(rw, stmt[4i])
+        return mark_from(["TryCatch", try_block, stmt[2i], catch_block, finally_block], stmt)
+    }
+    if (kind == "Throw") {
+        return mark_from(["Throw", rewrite_expr(rw, stmt[1i])], stmt)
+    }
+    if (kind == "FnDef") {
+        define_local(rw, stmt[1i])
+        enter(rw)
+        for param in stmt[2i] {
+            define_local(rw, param[1i])
+        }
+        let body = rewrite_stmt(rw, stmt[3i])
+        leave(rw)
+        // As in Python, the copy keeps no annotations and no step owner.
+        return mark_from(["FnDef", stmt[1i], stmt[2i], body, stmt[4i], stmt[5i], [], nil], stmt)
+    }
+    // Comment, Import, CheckpointStmt, Break, Continue, Yield and the rest are
+    // returned as they are, as the Python rewriter returns them.
+    return stmt
+}
+
+fn rewrite_list(rw, items) {
+    let out = []
+    for item in items {
+        push(out, rewrite_expr(rw, item))
+    }
+    return out
+}
+
+fn rewrite_expr(rw, e) {
+    if (e == nil) {
+        return nil
+    }
+    let kind = e[0i]
+    if (kind == "ActionStmt") {
+        return rewrite_expr(rw, lower_action(e))
+    }
+    if (kind == "Var") {
+        if (is_cell(rw, e[1i])) {
+            if (is_tracked(rw, e[1i])) {
+                rw.reads[e[1i]] = true
+            }
+            return mark_from(state_cell(e[1i]), e)
+        }
+        return e
+    }
+    if (kind == "Assign") {
+        let value = rewrite_expr(rw, e[2i])
+        if (is_cell(rw, e[1i])) {
+            if (is_tracked(rw, e[1i])) {
+                rw.writes[e[1i]] = true
+            }
+            return mark_from(["IndexAssign", ["Var", STATE_VAR], str_node(e[1i]), value], e)
+        }
+        return mark_from(["Assign", e[1i], value], e)
+    }
+    if (kind == "CompoundAssign") {
+        let name = e[1i]
+        let value = rewrite_expr(rw, e[3i])
+        if (is_cell(rw, name)) {
+            if (is_fold(rw, name)) {
+                // The contribution is the right-hand side alone; it never reads
+                // the cell (#722).
+                rw.writes[name] = true
+                return mark_from(builtin_call("state_contribute", [str_node(name), value]), e)
+            }
+            if (is_tracked(rw, name)) {
+                rw.writes[name] = true
+                rw.reads[name] = true
+            }
+            let cell = mark_from(state_cell(name), e)
+            let folded = mark_from(["Bin", e[2i], cell, value], e)
+            return mark_from(["IndexAssign", ["Var", STATE_VAR], str_node(name), folded], e)
+        }
+        return mark_from(["CompoundAssign", name, e[2i], value], e)
+    }
+    if (kind == "Unary") {
+        return mark_from(["Unary", e[1i], rewrite_expr(rw, e[2i])], e)
+    }
+    if (kind == "Bin") {
+        let a = rewrite_expr(rw, e[2i])
+        return mark_from(["Bin", e[1i], a, rewrite_expr(rw, e[3i])], e)
+    }
+    if (kind == "ListLit") {
+        return mark_from(["ListLit", rewrite_list(rw, e[1i])], e)
+    }
+    if (kind == "MapLit") {
+        let items = []
+        for item in e[1i] {
+            let k = rewrite_expr(rw, item[0i])
+            push(items, [k, rewrite_expr(rw, item[1i])])
+        }
+        return mark_from(["MapLit", items], e)
+    }
+    if (kind == "RecordLiteral") {
+        let fields = []
+        for field in e[1i] {
+            push(fields, [field[0i], rewrite_expr(rw, field[1i])])
+        }
+        return mark_from(["RecordLiteral", fields], e)
+    }
+    if (kind == "Index") {
+        let seq = rewrite_expr(rw, e[1i])
+        return mark_from(["Index", seq, rewrite_expr(rw, e[2i])], e)
+    }
+    if (kind == "IndexAssign") {
+        record_container_write(rw, e[1i])
+        let seq = rewrite_mutation_target(rw, e[1i])
+        let index = rewrite_expr(rw, e[2i])
+        return mark_from(["IndexAssign", seq, index, rewrite_expr(rw, e[3i])], e)
+    }
+    if (kind == "Attr") {
+        return mark_from(["Attr", rewrite_expr(rw, e[1i]), e[2i]], e)
+    }
+    if (kind == "FieldAssign") {
+        record_container_write(rw, e[1i])
+        let obj = rewrite_mutation_target(rw, e[1i])
+        return mark_from(["FieldAssign", obj, e[2i], rewrite_expr(rw, e[3i])], e)
+    }
+    if (kind == "Call") {
+        let callee = rewrite_expr(rw, e[1i])
+        return mark_from(["Call", callee, rewrite_list(rw, e[2i])], e)
+    }
+    if (kind == "FnExpr") {
+        enter(rw)
+        for param in e[1i] {
+            define_local(rw, param[1i])
+        }
+        let body = rewrite_stmt(rw, e[2i])
+        leave(rw)
+        return mark_from(["FnExpr", e[1i], body, e[3i], nil], e)
+    }
+    if (kind == "InterpolatedString") {
+        let parts = []
+        for part in e[1i] {
+            if (part[0i] == "InterpolationPart") {
+                push(parts, ["InterpolationPart", rewrite_expr(rw, part[1i])])
+            } else {
+                push(parts, part)
+            }
+        }
+        return mark_from(["InterpolatedString", parts], e)
+    }
+    // Literals, and Match, which the Python rewriter does not enter either.
+    return e
+}
+
+// ActionStmt: [kind, target, payload]
+fn lower_action(e) {
+    let target = ["Nil"]
+    if (e[2i] != nil) {
+        target = str_node(e[2i])
+    }
+    let kind = e[1i]
+    let payload = e[3i]
+    if (kind == "memory_get") {
+        return mark_from(builtin_call("__action_memory_get", [target]), e)
+    }
+    if (kind == "memory_put") {
+        if (payload == nil) {
+            payload = ["Nil"]
+        }
+        return mark_from(builtin_call("__action_memory_put", [target, payload]), e)
+    }
+    if (payload == nil) {
+        payload = map_lit([])
+    }
+    return mark_from(builtin_call("__action_" + kind, [target, payload]), e)
+}
+
+// --- predicates ---------------------------------------------------------------
+fn lower_predicate(node) {
+    let kind = node[0i]
+    if (kind == "Reached") {
+        return map_lit([[str_node("op"), str_node("reached")], [str_node("label"), node[1i]]])
+    }
+    if (kind == "PredicateNot") {
+        return map_lit([[str_node("op"), str_node("not")], [str_node("operand"), lower_predicate(node[1i])]])
+    }
+    let op = "and"
+    if (kind == "PredicateOr") {
+        op = "or"
+    }
+    return map_lit([[str_node("op"), str_node(op)], [str_node("left"), lower_predicate(node[1i])], [str_node("right"), lower_predicate(node[2i])]])
+}
+
+// --- steps ----------------------------------------------------------------------
+fn is_action_call(e) {
+    if (e[0i] != "Call" || e[1i][0i] != "Var") {
+        return false
+    }
+    let name = e[1i][1i]
+    let n = len(BUILTIN_PREFIX)
+    if (len(name) > n && substring(name, 0i, n) == BUILTIN_PREFIX) {
+        name = substring(name, n, len(name))
+    }
+    return has_key(ACTION_BUILTINS, name)
+}
+
+// A step body ending in an action returns the action's result.
+fn return_last_action(body) {
+    if (body[0i] != "Block") {
+        return ["Block", [body]]
+    }
+    let stmts = body[1i]
+    if (len(stmts) == 0i) {
+        return body
+    }
+    let last = stmts[len(stmts) - 1i]
+    if (last[0i] == "ExprStmt" && is_action_call(last[1i])) {
+        let out = []
+        let i = 0i
+        while (i < len(stmts) - 1i) {
+            push(out, stmts[i])
+            i = i + 1i
+        }
+        push(out, ["Return", last[1i]])
+        return mark_from(["Block", out], body)
+    }
+    return body
+}
+
+fn lower_step(flow_step, state_names, fold_cells, flow_name, param_names, usage, tracked, extra_deps) {
+    let name = flow_step[1i]
+    let deps = flow_step[2i]
+    let each_var = flow_step[6i]
+    let locals = []
+    for dep in deps {
+        push(locals, dep)
+    }
+    for p in param_names {
+        push(locals, p)
+    }
+    if (each_var != nil) {
+        push(locals, each_var)
+    }
+    if (len(state_names) > 0i) {
+        push(locals, STATE_VAR)
+    }
+    let rw = new_rewriter(state_names, locals, fold_cells, tracked)
+    let body = rewrite_stmt(rw, flow_step[3i])
+    if (usage != nil) {
+        usage[name] = [rw.reads, rw.writes]
+    }
+    let prelude = []
+    if (len(state_names) > 0i) {
+        push(prelude, ["Let", STATE_VAR, builtin_call("workflow_state", []), nil, false])
+    }
+    for p in param_names {
+        push(prelude, ["Let", p, builtin_call("workflow_arg", [str_node(p)]), nil, false])
+    }
+    if (len(prelude) > 0i) {
+        let stmts = prelude
+        if (body[0i] == "Block") {
+            for s in body[1i] {
+                push(stmts, s)
+            }
+        } else {
+            push(stmts, body)
+        }
+        body = ["Block", stmts]
+    }
+    body = return_last_action(body)
+    let each_source = flow_step[7i]
+    let params = []
+    for dep in deps {
+        if (each_var != nil && dep == each_source) {
+            push(params, ["Param", each_var, nil])
+        } else {
+            push(params, ["Param", dep, nil])
+        }
+    }
+    let owner = name
+    if (flow_name != "") {
+        owner = flow_name + "." + name
+    }
+    let options = flow_step[4i]
+    if (options == nil) {
+        options = map_lit([])
+    }
+    let items = [[str_node("name"), str_node(name)], [str_node("deps"), str_list(deps)], [str_node("fn"), ["FnExpr", params, body, nil, owner]], [str_node("options"), options]]
+    if (extra_deps != nil && len(extra_deps) > 0i) {
+        push(items, [str_node("order_after"), str_list(extra_deps)])
+    }
+    if (each_var != nil) {
+        let source = each_source
+        if (source == nil) {
+            source = ""
+        }
+        push(items, [str_node("each"), map_lit([[str_node("var"), str_node(each_var)], [str_node("source"), str_node(source)]])])
+    }
+    if (flow_step[8i] != nil) {
+        push(items, [str_node("compensates"), str_node(flow_step[8i])])
+    }
+    if (flow_step[5i] != nil) {
+        push(items, [str_node("when"), lower_predicate(flow_step[5i])])
+    }
+    return map_lit(items)
+}
+
+fn lower_steps(flow, state_names, fold_cells, param_names, tracked, usage, inferred) {
+    let out = []
+    for flow_step in flow[3i] {
+        let extra = nil
+        if (inferred != nil && has_key(inferred, flow_step[1i])) {
+            extra = inferred[flow_step[1i]]
+        }
+        push(out, lower_step(flow_step, state_names, fold_cells, flow[1i], param_names, usage, tracked, extra))
+    }
+    return out
+}
+
+// --- barriers (#578) -------------------------------------------------------------
+// Every reader of a barrier cell waits for each writer not already finished
+// before it. Compensation steps are not writers: they are outside the forward
+// graph.
+fn forward_steps(flow) {
+    let out = []
+    for flow_step in flow[3i] {
+        if (flow_step[8i] == nil) {
+            push(out, flow_step)
+        }
+    }
+    return out
+}
+
+fn upstream(direct, finished, name, seen) {
+    if (has_key(finished, name)) {
+        return finished[name]
+    }
+    if (has_key(seen, name)) {
+        return {}
+    }
+    let inner = {}
+    union_into(inner, seen)
+    inner[name] = true
+    let out = {}
+    if (has_key(direct, name)) {
+        for dep in keys(direct[name]) {
+            out[dep] = true
+            union_into(out, upstream(direct, finished, dep, inner))
+        }
+    }
+    finished[name] = out
+    return out
+}
+
+fn apply_barriers(flow, usage, barrier_cells) {
+    let forward = forward_steps(flow)
+    let writers = {}
+    for flow_step in forward {
+        if (has_key(usage, flow_step[1i])) {
+            for cell in keys(usage[flow_step[1i]][1i]) {
+                if (!has_key(writers, cell)) {
+                    writers[cell] = {}
+                }
+                writers[cell][flow_step[1i]] = true
+            }
+        }
+    }
+    let direct = {}
+    for flow_step in forward {
+        direct[flow_step[1i]] = set_of(flow_step[2i])
+    }
+    let finished = {}
+    let inferred = {}
+    for flow_step in forward {
+        let name = flow_step[1i]
+        let reads = {}
+        if (has_key(usage, name)) {
+            reads = usage[name][0i]
+        }
+        let added = {}
+        for cell in sorted(keys(reads)) {
+            if (has_key(barrier_cells, cell) && has_key(writers, cell)) {
+                let before = upstream(direct, finished, name, {})
+                for writer in keys(writers[cell]) {
+                    if (!has_key(before, writer) && writer != name) {
+                        added[writer] = true
+                    }
+                }
+            }
+        }
+        if (len(keys(added)) > 0i) {
+            inferred[name] = sorted(keys(added))
+        }
+    }
+    return inferred
+}
+
+// --- flows ------------------------------------------------------------------------
+fn lower_state_init(flow, state_names) {
+    if (len(state_names) == 0i) {
+        return nil
+    }
+    let rw = new_rewriter(state_names, [STATE_VAR], {}, {})
+    let stmts = [["Let", STATE_VAR, map_lit([]), nil, false]]
+    for state in flow[2i] {
+        let value = rewrite_expr(rw, state[2i])
+        push(stmts, ["ExprStmt", ["IndexAssign", ["Var", STATE_VAR], str_node(state[1i]), value]])
+    }
+    push(stmts, ["Return", ["Var", STATE_VAR]])
+    return ["FnExpr", [], ["Block", stmts], nil, nil]
+}
+
+fn lower_state_policies(flow) {
+    let entries = []
+    for state in flow[2i] {
+        if (state[3i] != nil) {
+            push(entries, [str_node(state[1i]), state[3i]])
+        }
+    }
+    if (len(entries) == 0i) {
+        return nil
+    }
+    return map_lit(entries)
+}
+
+fn lower_flow(flow, marker, execution_kind) {
+    let state_names = state_names_of(flow)
+    let state_init = lower_state_init(flow, state_names)
+    let fold_cells = fold_cells_of(flow)
+    let barrier_cells = barrier_cells_of(flow)
+    let param_names = []
+    if (flow[4i] != nil) {
+        for p in flow[4i] {
+            push(param_names, p[1i])
+        }
+    }
+    let tracked = {}
+    union_into(tracked, fold_cells)
+    union_into(tracked, barrier_cells)
+    let inferred = {}
+    if (len(keys(barrier_cells)) > 0i) {
+        // A barrier adds edges, so the steps are lowered once to learn what each
+        // body touches, and again for real.
+        let learned = {}
+        lower_steps(flow, state_names, fold_cells, param_names, tracked, learned, nil)
+        inferred = apply_barriers(flow, learned, barrier_cells)
+    }
+    let steps = lower_steps(flow, state_names, fold_cells, param_names, tracked, {}, inferred)
+    let items = [[str_node(marker), str_node(execution_kind)], [str_node("name"), str_node(flow[1i])], [str_node("execution_kind"), str_node(execution_kind)], [str_node("steps"), ["ListLit", steps]]]
+    if (len(keys(inferred)) > 0i) {
+        let edges = []
+        for name in sorted(keys(inferred)) {
+            push(edges, [str_node(name), str_list(inferred[name])])
+        }
+        push(items, [str_node("inferred_edges"), map_lit(edges)])
+    }
+    if (len(param_names) > 0i) {
+        push(items, [str_node("params"), str_list(param_names)])
+    }
+    if (state_init != nil) {
+        push(items, [str_node("state_init"), state_init])
+    }
+    if (len(state_names) > 0i) {
+        push(items, [str_node("state_keys"), str_list(state_names)])
+        let policies = lower_state_policies(flow)
+        if (policies != nil) {
+            push(items, [str_node("state_policies"), policies])
+        }
+    }
+    return map_lit(items)
+}
+
+fn lower_workflow(flow) {
+    return lower_flow(flow, "__workflow__", "workflow")
+}
+
+fn lower_goal(flow) {
+    return lower_flow(flow, "__goal__", "goal")
+}
+
+// GoalPursuit: [name, workflow_name, until, budget, retry_from]
+// GoalBudget: [max_iterations, deadline_ms, limits]
+fn lower_goal_pursuit(pursuit) {
+    let budget = pursuit[4i]
+    let max_iterations = budget[1i]
+    if (max_iterations == nil) {
+        max_iterations = ["Nil"]
+    }
+    let deadline_ms = budget[2i]
+    if (deadline_ms == nil) {
+        deadline_ms = ["Nil"]
+    }
+    let limits = budget[3i]
+    if (limits == nil) {
+        limits = map_lit([])
+    }
+    let items = [[str_node("__goal_pursuit__"), str_node("goal_pursuit")], [str_node("name"), str_node(pursuit[1i])], [str_node("execution_kind"), str_node("goal")], [str_node("workflow"), str_node(pursuit[2i])], [str_node("until"), lower_predicate(pursuit[3i])], [str_node("budget"), map_lit([[str_node("max_iterations"), max_iterations], [str_node("deadline_ms"), deadline_ms], [str_node("limits"), limits]])]]
+    if (pursuit[5i] != nil) {
+        push(items, [str_node("retry_from"), pursuit[5i]])
+    }
+    return map_lit(items)
 }

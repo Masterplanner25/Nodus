@@ -1,12 +1,14 @@
 """The Nodus compiler written in Nodus agrees with the Python one (#173).
 
 `examples/selfhost/compiler.nd` ports `Compiler.compile_program` and its symbol
-table. It exists to measure what compiling Nodus in Nodus costs, and a
-measurement of a port that has drifted would describe some other program. So
-this holds it to the Python compiler, instruction for instruction, on a sample:
+table, and `lowering.nd` the workflow and goal lowering. They exist to measure
+what compiling Nodus in Nodus costs, and a measurement of a port that has
+drifted would describe some other program. So this holds them to the Python
+compiler, instruction and position for position, on a sample:
 - every branch the compiler has, in
-  `tests/fixtures/selfhost/compile_constructs.nd`, because the tracked corpus
-  never reaches some of them;
+  `tests/fixtures/selfhost/compile_constructs.nd`, and every branch the
+  lowering has, in `lower_constructs.nd`, because the tracked corpus never
+  reaches some of them;
 - the expression compiler example;
 - a stdlib module;
 - the compiler itself.
@@ -29,6 +31,7 @@ from tools.selfhost_check import SelfHosted, check_file, exact_difference  # noq
 
 _SAMPLE = (
     "tests/fixtures/selfhost/compile_constructs.nd",
+    "tests/fixtures/selfhost/lower_constructs.nd",
     "examples/expr_compiler.nd",
     "src/nodus/stdlib/loop.nd",
     "examples/selfhost/compiler.nd",
@@ -53,10 +56,11 @@ class TheSelfHostedCompilerAgrees(unittest.TestCase):
 
     def test_a_construct_it_does_not_handle_is_reported_as_unsupported(self):
         # Reported, so coverage is a number rather than a silent difference.
-        path = _REPO / "examples" / "workflow_demo.nd"
-        row = check_file(self.sh, path, _PHASES, measure=False)
-        self.assertEqual(row.get("compile_unsupported"), "WorkflowDef")
-        self.assertNotIn("compile_diff", row)
+        # `check_file` turns this error into the row's `compile_unsupported`.
+        source = "@retry(attempts: 2i)\nfn flaky() {\n    return 1i\n}\n"
+        _, _, emitted, error = self.sh.run("bytecode", source)
+        self.assertIsNone(emitted)
+        self.assertEqual(error, "unsupported: annotation @retry")
 
     def test_a_difference_reaches_the_row(self):
         """The harness is only evidence if a disagreement shows up in its output:
