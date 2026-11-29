@@ -41,6 +41,29 @@ from nodus.tooling.formatter import format_source  # noqa: E402
 #: Each entry exercises a *field*, not just a node type. Add to this whenever a
 #: node gains one — that is cheaper than rediscovering #656.
 CORPUS = {
+    # #101 added `annotations` to FnDef in 4.0.1 and added no case here. The
+    # FnDef header never printed them, so `fmt` deleted `@exactly_once` and
+    # `@retry` and left a valid function without its guarantee (#1052). Found
+    # writing a fixture for the self-hosted compiler (#173).
+    "bare annotation": """
+@exactly_once
+fn charge(a) { return a }
+""",
+    "annotation with arguments, and an empty argument list": """
+@retry(attempts: 3i, delay_ms: 10i, backoff: 2.0)
+fn tuned() { return 1i }
+@retry()
+fn empty() { return 2i }
+""",
+    "stacked annotations on an exported and a nested fn": """
+export @retry(attempts: 2i)
+@exactly_once
+fn outer(k) {
+    @exactly_once
+    fn inner(v) { v + 1i }
+    return inner(k)
+}
+""",
     # #481 added `params` to WorkflowDef and GoalDef in 5.6.0 and added no case
     # here. Both headers were printed without them, so `fmt` turned a working
     # parameterised workflow into one that refused its own arguments -- and

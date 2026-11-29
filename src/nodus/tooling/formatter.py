@@ -383,9 +383,18 @@ def _format_stmt(stmt, indent: int, keep_trailing_comments: bool = False) -> lis
         return lines + [header]
 
     if isinstance(stmt, FnDef):
+        # #1052: the annotations are part of the program. Dropping them left a
+        # valid function without its guarantee. `export` comes before them
+        # (`export @retry fn f`), so it moves to the first annotation's line.
+        annotation_lines = [f"{prefix}{_annotation_text(ann)}" for ann in stmt.annotations]
         param_text = ", ".join(format_param(param) for param in stmt.params)
         return_text = f" -> {stmt.return_type}" if stmt.return_type else ""
-        if stmt.exported:
+        if annotation_lines:
+            if stmt.exported:
+                annotation_lines[0] = f"{prefix}export {annotation_lines[0][len(prefix):]}"
+            header = f"{prefix}fn {stmt.name}({param_text}){return_text} {{"
+            lines = lines + annotation_lines
+        elif stmt.exported:
             header = f"{prefix}export fn {stmt.name}({param_text}){return_text} {{"
         else:
             header = f"{prefix}fn {stmt.name}({param_text}){return_text} {{"
@@ -786,6 +795,14 @@ def format_expr(expr, parent_prec: int = 0) -> str:
     # Nodes below are statement-level only and are handled by format_stmt(),
     # not format_expr().  They should never appear as sub-expressions.
     raise TypeError(f"Unknown expr node: {expr!r}")
+
+
+def _annotation_text(ann) -> str:
+    """`@name`, or `@name(key: value, ...)`. A bare annotation has `args` None
+    and `@name()` has `[]`, so the two print differently."""
+    if ann.args is None:
+        return f"@{ann.name}"
+    return f"@{ann.name}(" + ", ".join(f"{key}: {format_expr(value)}" for key, value in ann.args) + ")"
 
 
 def format_param(param: Param) -> str:
