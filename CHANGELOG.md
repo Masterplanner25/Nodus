@@ -4,6 +4,14 @@
 
 ### Fixes
 
+- **#1048: `nodus fmt` keeps a workflow's and a goal's parameters.** It wrote
+  `workflow build(mode, label) {` back as `workflow build {`, and `goal`
+  headers the same way. The output still parsed, but it was a different
+  program: the parameters became undefined names, and a call passing arguments
+  was refused with `workflow 'build' declares no parameters`. `fmt --check`
+  reported the original as unformatted, so the format gate pushed the rewrite on
+  anyone who ran it. Present since parameters arrived in 5.6.0 (#481). A file
+  already rewritten has lost its parameters, so restore them by hand.
 - **#1043: a workflow that raises is recorded as `failed`, not left `running`.**
   The runner marks a run `running` and records its outcome from what the graph
   returns. A raise skipped that step, so the run stayed `running`, with no error

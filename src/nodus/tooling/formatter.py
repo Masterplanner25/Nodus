@@ -393,7 +393,7 @@ def _format_stmt(stmt, indent: int, keep_trailing_comments: bool = False) -> lis
         return lines + [header] + body_lines + [f"{prefix}}}"]
 
     if isinstance(stmt, WorkflowDef):
-        header = f"{prefix}workflow {stmt.name} {{"
+        header = f"{prefix}workflow {stmt.name}{_flow_param_text(stmt)} {{"
         body_lines = _header_comment_lines(stmt, INDENT * (indent + 1))
         for state in stmt.states:
             body_lines.extend(format_stmt(state, indent + 1, keep_trailing_comments=keep_trailing_comments))
@@ -406,7 +406,7 @@ def _format_stmt(stmt, indent: int, keep_trailing_comments: bool = False) -> lis
         return lines + [header] + body_lines + [f"{prefix}}}"]
 
     if isinstance(stmt, GoalDef):
-        header = f"{prefix}goal {stmt.name} {{"
+        header = f"{prefix}goal {stmt.name}{_flow_param_text(stmt)} {{"
         body_lines = _header_comment_lines(stmt, INDENT * (indent + 1))
         for state in stmt.states:
             body_lines.extend(format_stmt(state, indent + 1, keep_trailing_comments=keep_trailing_comments))
@@ -792,6 +792,20 @@ def format_param(param: Param) -> str:
     if param.type_hint is None:
         return param.name
     return f"{param.name}: {param.type_hint}"
+
+
+def _flow_param_text(stmt) -> str:
+    """`(mode, label)` for a flow that declares parameters (#481), else nothing.
+
+    One helper for `workflow` and `goal`, rendered with `format_param` like a
+    function's. Both headers dropped them, so formatting a parameterised flow
+    wrote a different program that still parsed (#1048). The parser refuses
+    empty parentheses, so a flow without parameters prints none.
+    """
+    params = getattr(stmt, "params", None) or []
+    if not params:
+        return ""
+    return "(" + ", ".join(format_param(param) for param in params) + ")"
 
 
 def maybe_paren(text: str, prec: int, parent_prec: int) -> str:
