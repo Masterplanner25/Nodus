@@ -8,12 +8,14 @@ phase cost.
 
 The comparison is exact. Tokens must agree on kind, value, line and column.
 The AST is compared as nested lists, `[NodeName, field, ...]`, with fields in
-dataclass order and private fields (`_tok`, `_comments`) left out. The Nodus
-parser builds that shape directly.
+dataclass order and the private fields (`_comments`, `_module`) left out. A
+node the parser marked with a token (`_tok`) ends with its position,
+`{line, col}`. The Nodus parser builds that shape directly.
 
 The bytecode is what `Compiler.compile_program` returns before the optimizer
 runs, driven as the module loader drives it: the instructions, every
-function's `FunctionInfo` fields, and the resets the optimizer may drop. It is
+function's `FunctionInfo` fields, the resets the optimizer may drop, and each
+instruction's source position (`code_locs`). It is
 compared type for type, so a float constant `0.0` and an int `0` differ. A
 program using a construct the Nodus compiler does not handle yet is reported
 as unsupported, naming the construct, and is not counted as a disagreement.
@@ -90,11 +92,11 @@ _PROGRAMS = {
     "base": _IMPORTS + "let src = host_source()\n",
     "lex": _IMPORTS + "let toks = lexer.tokenize(host_source())\n",
     "parse": _IMPORTS + "let ast = parser.parse_source(host_source())\n",
-    "compile": _IMPORTS + "let out = compiler.compile_program(parser.parse_source(host_source()))\n",
+    "compile": _IMPORTS + "let out = compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\")\n",
     "bytecode": (
         _IMPORTS
         + _TAG
-        + "host_emit(tag(compiler.compile_program(parser.parse_source(host_source()))))\n"
+        + "host_emit(tag(compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\")))\n"
     ),
     "tokens": (
         _IMPORTS
@@ -120,13 +122,22 @@ def python_tokens(src: str) -> list:
 
 
 def to_lists(value):
-    """A Python AST as `[NodeName, field, ...]`, the shape the Nodus parser builds."""
+    """A Python AST as `[NodeName, field, ...]`, the shape the Nodus parser builds.
+
+    A node the parser marked with a token (`_tok`) ends with its position,
+    `{"line": ..., "col": ...}`, after its fields; parser.nd's `mark` appends
+    the same thing as a record. An unmarked node has none.
+    """
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return [type(value).__name__] + [
+        out = [type(value).__name__] + [
             to_lists(getattr(value, f.name))
             for f in dataclasses.fields(value)
             if not f.name.startswith("_")
         ]
+        tok = getattr(value, "_tok", None)
+        if tok is not None:
+            out.append({"line": tok.line, "col": tok.col})
+        return out
     if isinstance(value, (list, tuple)):
         return [to_lists(v) for v in value]
     return value
@@ -137,7 +148,7 @@ def python_ast(src: str) -> list:
 
 
 def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
-    """`[code, functions, uncaptured_resets]` from the Python compiler, unoptimized.
+    """`[code, functions, uncaptured_resets, code_locs]` from the Python compiler, unoptimized.
 
     Driven as `ModuleLoader._compile_module` drives it: the tree carries its
     module, `qualified` maps each definition to itself, and the builtin names are
@@ -151,7 +162,7 @@ def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
     info.qualified = {name: name for name in info.defs}
     compiler = Compiler(module_infos={module_id: info}, module_defs_index={},
                         builtin_names=set(BUILTIN_NAMES))
-    code, functions, _code_locs = compiler.compile_program(ast)
+    code, functions, code_locs = compiler.compile_program(ast)
     return [
         [list(instr) for instr in code],
         {
@@ -161,6 +172,7 @@ def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
             for name, f in functions.items()
         },
         sorted(compiler.uncaptured_resets),
+        [list(loc) for loc in code_locs],
     ]
 
 
@@ -330,8 +342,8 @@ def check_file(
 def _normalized(emitted) -> list:
     """The Nodus compiler's result in `python_bytecode`'s order. The reset
     indices are a set in Python; Nodus lists them as it found them."""
-    if isinstance(emitted, list) and len(emitted) == 3 and isinstance(emitted[2], list):
-        return [emitted[0], emitted[1], sorted(emitted[2])]
+    if isinstance(emitted, list) and len(emitted) == 4 and isinstance(emitted[2], list):
+        return [emitted[0], emitted[1], sorted(emitted[2]), emitted[3]]
     return emitted
 
 

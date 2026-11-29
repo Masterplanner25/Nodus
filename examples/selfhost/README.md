@@ -7,41 +7,54 @@ what would it cost for Nodus to compile itself?
 
 ## Nodus compiling itself
 
-Measured 2026-11-28 on the development machine, CPython 3.11, nodus-lang 6.0.1,
-with 2.1 GB of memory free. The three files here are lexed, parsed and compiled
-to bytecode by themselves, and the bytecode is identical to the Python
-compiler's:
+The three files here are lexed, parsed and compiled to bytecode by themselves,
+and the bytecode is identical to the Python compiler's, source positions
+included. On the development machine, CPython 3.11, nodus-lang 6.0.1, 2026-11-28:
 
-| | Lex | Parse | Compile | Total | Time |
-|---|---|---|---|---|---|
-| `lexer.nd` + `parser.nd` + `compiler.nd`, 2,858 lines | 3.65M | 2.18M | 1.31M | 7.14M instructions | **2.70 s** |
-| The same, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | | | | 7.14M | 5.75 s |
-| The Python frontend and compiler | | | | | 0.28 s |
+| | Lines | Lex | Parse | Compile | Total | Time |
+|---|---|---|---|---|---|---|
+| Self-hosted, with source positions | 2,952 | 3.83M | 2.42M | 1.83M | **8.08M** instructions | **4.54 s** |
+| The same files on `main`'s pipeline, which tracked none | 2,952 | | | | 7.49M | 3.88 s |
+| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 2,952 | | | | 8.08M | 13.1 s |
+| The Python frontend and compiler | 2,952 | | | | | 0.27 s |
+| *Earlier the same day, before positions, 2.1 GB free:* self-hosted | 2,858 | 3.65M | 2.18M | 1.31M | 7.14M | 2.70 s |
+| *the same, interpreted* | 2,858 | | | | 7.14M | 5.75 s |
 
-The two Nodus rows ran alternately in one window, best of 3. The ratio between
-them holds, but the times themselves depend on the machine's load. So:
-- **Self-hosted compilation runs about 10× slower than the Python compiler**,
-  on CPython.
-- **Compile-to-Python makes it 2.1× faster** than the interpreter.
-- **Compiling is the cheapest phase**, at 18% of the instructions over the
-  corpus. Lexing is 52% and parsing 30%.
+The first two rows ran alternately in one window, best of 3, with 1.6 GB of
+memory free. So did the last two. The times in this table depend on the
+machine's load, and load does not slow every run alike. Between the two windows,
+the Python compiler took the same time, while the self-hosted runs managed 1.4×
+(compiled) and 2.0× (interpreted) fewer instructions per second; they hold far
+more memory. What holds across windows:
+- **Self-hosted compilation runs 10-17× slower than the Python compiler** on
+  CPython, depending on load.
+- **Compile-to-Python makes it 2-3× faster** than the interpreter.
+- **Source positions cost 8% more instructions and 17% more time**, against
+  the same input in one window. The parser marks each node, and the compiler
+  reads each node's position.
+- **Compiling is the cheapest phase**, at 22% of the instructions over the 86
+  files it compiles. Lexing is 48% and parsing 30%.
 
 Not yet ported: the optimizer, which the loader runs after the compiler; the
-`workflow` and `goal` lowerings; the annotations; source positions; and the
-compile errors (see `compiler.nd`). Their Python is about 2,200 lines, mostly
+`workflow` and `goal` lowerings; the annotations; and the compile errors (see
+`compiler.nd`). Their Python is about 2,200 lines, mostly
 the lowering (1,638) and the optimizer (555). `compiler.nd` is about two-thirds
 the length of `compiler.py`, so ported at that density they would add roughly
-1,500 lines, about 4,400 in all. At the rate above, a complete self-hosted
-compiler compiling itself would take about 4 s on CPython. That is an
-estimate, built on the measurement above. It replaces the projection further
-down, made before any code generation existed: 12-21M instructions, 11-19 s.
+1,500 lines, about 4,400 in all. At 2,700 instructions a line, as above, that
+is about 12M instructions. A complete self-hosted compiler compiling itself
+would then take about 5 s on CPython on a quiet machine, and about 7 s at the
+load of the first row. That is an estimate, built on the measurement above. It
+replaces the projection further down, made before any code generation existed:
+12-21M instructions, 11-19 s.
 
 ## The compiler
 
 `compiler.nd` takes the tree `parser.nd` builds and returns what
 `Compiler.compile_program` returns before the optimizer runs: the instructions,
-each function's `FunctionInfo` fields, and the resets the optimizer may remove.
-`python -m tools.selfhost_check` holds all three to the Python compiler's over
+each function's `FunctionInfo` fields, the resets the optimizer may remove, and
+each instruction's source position (`code_locs`, which error messages,
+tracebacks and coverage read). `python -m tools.selfhost_check` holds all four
+to the Python compiler's over
 every tracked file, **type for type**. A float constant `0.0` and an int `0` are
 different bytecode, and the AST comparison cannot tell them apart: it trusts the
 node name (`Int` or `Num`), and JSON writes `0.0` as `0`. So the harness tags
@@ -52,7 +65,7 @@ Over the corpus on 2026-11-28:
 
 | Result | Files |
 |---|---|
-| Bytecode identical | 84 |
+| Bytecode identical, positions included | 86 |
 | Different | 0 |
 | Unsupported: `workflow`, not ported yet | 4 |
 | The Python compiler itself rejects it | 7 |
@@ -60,26 +73,42 @@ Over the corpus on 2026-11-28:
 The 7 are error fixtures: six formatter fixtures that export undefined names,
 and `tests/fixtures/selfhost/constructs.nd`, whose workflow is refused at
 lowering. `tests/fixtures/selfhost/compile_constructs.nd` reaches every branch
-the compiler has. Six deliberate defects in `compiler.nd` were each caught by it,
-by the line where the bytecode first differs:
+the compiler has. Ten deliberate defects in `compiler.nd` were each caught by it,
+at the first value that differs:
 - a float index emitted as an int;
 - #949's parameter rule dropped;
 - a chained upvalue marked local;
 - `||` pushing false;
 - a `break` leaving its iterator on the stack;
-- the removable resets never recorded.
+- the removable resets never recorded;
+- a statement's location not put back after it (#1018);
+- a call's location left at its last argument (#921);
+- the closing `HALT` keeping a line (#1018);
+- a function's implicit `return nil` at its body's last line (#1018).
 
 `tests/test_selfhost_compiler.py` runs a sample in the suite.
 
-Compiling costs about 61 instructions per token, or 115 per instruction
-emitted, against 102 per token for parsing.
+Compiling costs about 82 instructions per token, or 153 per instruction
+emitted, against 109 per token for parsing. Before positions, it was 61 and 115.
+
+### Positions
+
+The Python parser marks a node with a token (`mark(node, tok)` sets `_tok`),
+and the compiler reads it back to give each instruction a location. `parser.nd`
+marks the same nodes with the same tokens, in 76 calls to Python's 83, because
+it merges branches Python writes twice (`return` with `yield`, say). A marked
+node ends with its position, a
+`record {line, col}`, after its fields. No field of any node is a record, so
+the position cannot be mistaken for one, and no field moves. The AST comparison
+includes positions, so all 97 tracked files hold `parser.nd` to the Python
+parser's marks, and three deliberate mismarkings were each caught.
 
 ## The frontend
 
 `python -m tools.selfhost_check` runs both over every tracked `.nd` file. It
 checks the results against the Python frontend, token for token and node for
 node, and reports the VM instructions each phase took. Its result is exact
-agreement on all of them, including the two files here and
+agreement on all of them, including the three files here and
 `tests/fixtures/selfhost/constructs.nd`, which uses every construct the parser
 has a branch for. `tests/test_selfhost_frontend.py` holds a sample of that in
 the suite.

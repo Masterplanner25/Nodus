@@ -5,7 +5,7 @@
 // parser.nd builds and returns what the Python compiler returns before the
 // optimizer runs:
 //
-//   [code, functions, uncaptured_resets]
+//   [code, functions, uncaptured_resets, code_locs]
 //
 // - `code` is a list of instructions, each a list: ["PUSH_CONST", 1i].
 // - `functions` maps an internal name to
@@ -14,15 +14,16 @@
 //   [name, is_local, index].
 // - `uncaptured_resets` lists the RESET_LOCAL_IDX instructions no closure
 //   needs, which the loader hands to the optimizer.
+// - `code_locs` holds each instruction's source position, [path, line, col],
+//   which error messages, tracebacks and coverage read.
 //
-// tools/selfhost_check.py holds all three to the Python compiler's, value for
+// tools/selfhost_check.py holds all four to the Python compiler's, value for
 // value and type for type, over every tracked .nd file.
 //
 // Not ported yet, so a program using them is reported as unsupported rather
 // than compiled differently:
 // - the lowerings: `workflow`, `goal` and the `@retry`/`@exactly_once`
 //   annotations;
-// - source positions (`code_locs`), which need positions in parser.nd's tree;
 // - the compile errors (undefined names, reserved names, a misplaced
 //   `break`/`continue`/`import`/`yield`, a duplicate function).
 //
@@ -181,12 +182,58 @@ fn resolve(st, name) {
 
 // --- the compiler state -------------------------------------------------------
 fn new_compiler() {
-    return record {code: [], functions: {}, symbols: new_symtab(), fn_counter: 0i, temp_counter: 0i, loops: [], try_depth: 0i, reset_frames: [], uncaptured: []}
+    return record {code: [], locs: [], loc: [nil, nil, nil], module: nil, functions: {}, symbols: new_symtab(), fn_counter: 0i, temp_counter: 0i, loops: [], try_depth: 0i, reset_frames: [], uncaptured: []}
 }
 
+// Every instruction records `c.loc`, the position of the node being compiled.
+// `c.loc` is only ever replaced, never changed in place, so instructions can
+// share one.
 fn emit(c, instr) {
     push(c.code, instr)
+    push(c.locs, c.loc)
     return len(c.code) - 1i
+}
+
+// --- source positions ---------------------------------------------------------
+// parser.nd ends a node it marked with its position, a record; an unmarked
+// node, such as one the compiler builds itself, has none.
+fn node_pos(node) {
+    let last = node[len(node) - 1i]
+    if (type(last) == "record") {
+        return last
+    }
+    return nil
+}
+
+// `set_current_loc`: a node with a position moves the location, and one
+// without leaves it where it was. It runs for every node compiled, so it reads
+// the position itself rather than calling `node_pos`.
+fn set_loc(c, node) {
+    let pos = node[len(node) - 1i]
+    if (type(pos) == "record") {
+        c.loc = [c.module, pos.line, pos.col]
+    }
+}
+
+// `set_call_loc` (#921): a call points at the start of what is called, found by
+// walking left through `a.b`, `a[i]` and `f()`.
+fn set_call_loc(c, call) {
+    let node = call[1i]
+    while (node[0i] == "Attr" || node[0i] == "Index" || node[0i] == "Call") {
+        node = node[1i]
+    }
+    if (node_pos(node) != nil) {
+        set_loc(c, node)
+    } else {
+        set_loc(c, call)
+    }
+}
+
+fn with_pos(node, pos) {
+    if (pos != nil) {
+        push(node, pos)
+    }
+    return node
 }
 
 fn patch(c, index, instr) {
@@ -334,9 +381,15 @@ fn predeclare(c, stmts) {
     }
 }
 
-fn compile_program(stmts) {
+// `module` names the file in every position, as the loader's module id does in
+// Python's. The first instruction is emitted before any node has been seen, so
+// it has no position at all.
+fn compile_program(stmts, module) {
     let c = new_compiler()
     let jump_to_main = emit(c, ["JUMP", nil])
+    if (len(stmts) > 0i) {
+        c.module = module
+    }
     predeclare(c, stmts)
     for stmt in stmts {
         if (stmt[0i] == "FnDef") {
@@ -349,8 +402,10 @@ fn compile_program(stmts) {
             compile_stmt(c, stmt)
         }
     }
+    // #1018: the closing HALT is no statement's, so it has no line.
+    c.loc = [c.loc[0i], nil, nil]
     emit(c, ["HALT"])
-    return [c.code, c.functions, c.uncaptured]
+    return [c.code, c.functions, c.uncaptured, c.locs]
 }
 
 fn param_names(params) {
@@ -377,6 +432,7 @@ fn compile_fn_def(c, stmt, is_nested) {
     for p in stmt[2i] {
         push(types, p[2i])
     }
+    set_loc(c, stmt)
     let info = [fn_name, params, here(c), [], name, {}, stmt[7i], types, stmt[4i]]
     c.functions[fn_name] = info
     let st = c.symbols
@@ -414,6 +470,8 @@ fn compile_fn_def(c, stmt, is_nested) {
     info[5i] = slots
     patch(c, frame_size_idx, ["FRAME_SIZE", fs.counter])
     exit_scope(st)
+    // #1018: the implicit `return nil` is the function's, at its `fn` line.
+    set_loc(c, stmt)
     emit(c, ["PUSH_CONST", nil])
     emit(c, ["RETURN"])
     return fn_name
@@ -428,7 +486,17 @@ fn compile_block(c, stmts) {
     exit_scope(c.symbols)
 }
 
+// #1018: what the enclosing statement emits next -- a loop's jump back, an
+// `if`'s jump past its `else` -- belongs to that statement, so the location is
+// put back after each one.
 fn compile_stmt(c, stmt) {
+    set_loc(c, stmt)
+    let loc = c.loc
+    compile_stmt_body(c, stmt)
+    c.loc = loc
+}
+
+fn compile_stmt_body(c, stmt) {
     let kind = stmt[0i]
     if (kind == "ExprStmt") {
         compile_expr(c, stmt[1i])
@@ -489,6 +557,7 @@ fn compile_stmt(c, stmt) {
     }
     if (kind == "Print") {
         compile_expr(c, stmt[1i])
+        set_loc(c, stmt)
         emit(c, ["CALL", "print", 1i])
         emit(c, ["POP"])
         return nil
@@ -523,6 +592,7 @@ fn compile_stmt(c, stmt) {
         let jump_over = emit(c, ["JUMP", nil])
         let internal = compile_fn_def(c, stmt, true)
         patch(c, jump_over, ["JUMP", here(c)])
+        set_loc(c, stmt)
         emit(c, ["MAKE_CLOSURE", internal])
         store_name(c, stmt[1i])
         return nil
@@ -538,6 +608,7 @@ fn compile_stmt(c, stmt) {
     }
     if (kind == "CheckpointStmt") {
         compile_expr(c, stmt[1i])
+        set_loc(c, stmt)
         emit(c, ["CALL", "__workflow_checkpoint", 1i])
         emit(c, ["POP"])
         return nil
@@ -640,7 +711,8 @@ fn compile_try(c, stmt) {
     let finally_block = stmt[4i]
     if (catch_block == nil) {
         catch_var = "__finally_rethrow"
-        catch_block = ["Block", [["Throw", ["Var", catch_var]]]]
+        let pos = node_pos(stmt)
+        catch_block = with_pos(["Block", [with_pos(["Throw", with_pos(["Var", catch_var], pos)], pos)]], pos)
     }
     let has_finally = finally_block != nil
     c.try_depth = c.try_depth + 1i
@@ -727,6 +799,7 @@ fn destructure_from_stack(c, pattern) {
 let BINARY_OPS = {"+": "ADD", "-": "SUB", "*": "MUL", "/": "DIV", "%": "MOD", "==": "EQ", "!=": "NE", "<": "LT", ">": "GT", "<=": "LE", ">=": "GE"}
 
 fn compile_expr(c, e) {
+    set_loc(c, e)
     let kind = e[0i]
     if (kind == "Var") {
         compile_var(c, e[1i])
@@ -926,6 +999,7 @@ fn compile_call(c, e) {
                 for arg in args {
                     compile_expr(c, arg)
                 }
+                set_call_loc(c, e)
                 emit(c, ["CALL_VALUE", len(args)])
                 return nil
             }
@@ -933,6 +1007,7 @@ fn compile_call(c, e) {
         for arg in args {
             compile_expr(c, arg)
         }
+        set_call_loc(c, e)
         emit(c, ["CALL", callee[1i], len(args)])
         return nil
     }
@@ -941,6 +1016,7 @@ fn compile_call(c, e) {
         for arg in args {
             compile_expr(c, arg)
         }
+        set_call_loc(c, e)
         emit(c, ["CALL_METHOD", callee[2i], len(args)])
         return nil
     }
@@ -948,6 +1024,7 @@ fn compile_call(c, e) {
     for arg in args {
         compile_expr(c, arg)
     }
+    set_call_loc(c, e)
     emit(c, ["CALL_VALUE", len(args)])
 }
 

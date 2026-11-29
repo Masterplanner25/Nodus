@@ -177,6 +177,14 @@ fn take_pending(p) {
     return taken
 }
 
+// A node's position: the Python parser's `mark(node, tok)`, which sets
+// `node._tok`. It goes after the node's fields, as a record, so no field moves
+// and nothing mistakes it for one: no field of any node is a record.
+fn mark(node, t) {
+    push(node, record {line: t.line, col: t.col})
+    return node
+}
+
 fn bind(p, node) {
     if (p.last_tok != nil) {
         p.has_last_stmt = true
@@ -245,9 +253,9 @@ fn stmt(p) {
             eat(p, "}")
             if (at(p, "FROM")) {
                 eat(p, "FROM")
-                return ["ExportFrom", names, eat(p, "STR").val]
+                return mark(["ExportFrom", names, eat(p, "STR").val], export_tok)
             }
-            return ["ExportList", names]
+            return mark(["ExportList", names], export_tok)
         }
         fail("Expected 'let', 'fn', or '{' after export", export_tok)
     }
@@ -255,20 +263,20 @@ fn stmt(p) {
         return let_stmt(p, false, eat(p, "LET"))
     }
     if (kind == "PRINT") {
-        eat(p, "PRINT")
+        let print_tok = eat(p, "PRINT")
         eat(p, "(")
         let printed = expr(p)
         eat(p, ")")
-        return ["Print", printed]
+        return mark(["Print", printed], print_tok)
     }
     if (kind == "IMPORT") {
-        eat(p, "IMPORT")
+        let import_tok = eat(p, "IMPORT")
         if (at(p, "{")) {
             eat(p, "{")
             let names = name_list(p)
             eat(p, "}")
             eat(p, "FROM")
-            return ["Import", eat(p, "STR").val, nil, names]
+            return mark(["Import", eat(p, "STR").val, nil, names], import_tok)
         }
         let path = eat(p, "STR").val
         let alias = nil
@@ -276,7 +284,7 @@ fn stmt(p) {
             eat(p, "AS")
             alias = eat(p, "ID").val
         }
-        return ["Import", path, alias, nil]
+        return mark(["Import", path, alias, nil], import_tok)
     }
     if (kind == "IF") {
         return if_stmt(p)
@@ -303,22 +311,22 @@ fn stmt(p) {
         return goal_def(p)
     }
     if (kind == "RETURN" || kind == "YIELD") {
-        eat(p, kind)
+        let start = eat(p, kind)
         let tag = "Return"
         if (kind == "YIELD") {
             tag = "Yield"
         }
         if (ends_statement(p)) {
-            return [tag, nil]
+            return mark([tag, nil], start)
         }
-        return [tag, expr(p)]
+        return mark([tag, expr(p)], start)
     }
     if (kind == "TRY") {
         return try_stmt(p)
     }
     if (kind == "THROW") {
-        eat(p, "THROW")
-        return ["Throw", expr(p)]
+        let throw_tok = eat(p, "THROW")
+        return mark(["Throw", expr(p)], throw_tok)
     }
     if (kind == "ID" && t.val == "checkpoint") {
         if (p.step_depth > 0i) {
@@ -326,7 +334,8 @@ fn stmt(p) {
             if (!at(p, "STR")) {
                 fail("checkpoint label must be a string", cp)
             }
-            return ["CheckpointStmt", ["Str", eat(p, "STR").val]]
+            let label_tok = eat(p, "STR")
+            return mark(["CheckpointStmt", mark(["Str", label_tok.val], label_tok)], cp)
         }
         let following = peek_ahead(p, 1i).kind
         if (following == "STR" || following == "STRING_START") {
@@ -337,18 +346,19 @@ fn stmt(p) {
             if (following != "STR") {
                 fail("checkpoint label must be a string", cp)
             }
-            return ["CheckpointStmt", ["Str", eat(p, "STR").val]]
+            let label_tok = eat(p, "STR")
+            return mark(["CheckpointStmt", mark(["Str", label_tok.val], label_tok)], cp)
         }
     }
     if (kind == "{") {
         return block(p)
     }
     if (kind == "ID" && (t.val == "break" || t.val == "continue")) {
-        eat(p, "ID")
+        let word = eat(p, "ID")
         if (t.val == "break") {
-            return ["Break"]
+            return mark(["Break"], word)
         }
-        return ["Continue"]
+        return mark(["Continue"], word)
     }
     return ["ExprStmt", expr(p)]
 }
@@ -379,11 +389,11 @@ fn try_stmt(p) {
     if (catch_block == nil && finally_block == nil) {
         fail("try needs a 'catch', a 'finally', or both", try_tok)
     }
-    return ["TryCatch", try_block, catch_var, catch_block, finally_block]
+    return mark(["TryCatch", try_block, catch_var, catch_block, finally_block], try_tok)
 }
 
 fn block(p) {
-    eat(p, "{")
+    let start = eat(p, "{")
     let stmts = []
     skip_seps(p)
     p.block_depth = p.block_depth + 1i
@@ -398,11 +408,11 @@ fn block(p) {
     flush_comments(p, stmts)
     p.block_depth = p.block_depth - 1i
     eat(p, "}")
-    return ["Block", stmts]
+    return mark(["Block", stmts], start)
 }
 
 fn if_stmt(p) {
-    eat(p, "IF")
+    let start = eat(p, "IF")
     eat(p, "(")
     let cond = expr(p)
     eat(p, ")")
@@ -418,7 +428,7 @@ fn if_stmt(p) {
             else_branch = block(p)
         }
     }
-    return ["If", cond, then_branch, else_branch]
+    return mark(["If", cond, then_branch, else_branch], start)
 }
 
 fn while_stmt(p) {
@@ -429,11 +439,11 @@ fn while_stmt(p) {
     eat(p, "(")
     let cond = expr(p)
     eat(p, ")")
-    return ["While", cond, block(p)]
+    return mark(["While", cond, block(p)], while_tok)
 }
 
 fn for_stmt(p) {
-    eat(p, "FOR")
+    let start = eat(p, "FOR")
     eat(p, "(")
     let init = nil
     if (!at(p, "SEP")) {
@@ -456,15 +466,15 @@ fn for_stmt(p) {
         inc = expr(p)
     }
     eat(p, ")")
-    return ["For", init, cond, inc, block(p)]
+    return mark(["For", init, cond, inc, block(p)], start)
 }
 
 fn for_each_stmt(p) {
-    eat(p, "FOR")
+    let start = eat(p, "FOR")
     let name = eat(p, "ID").val
     eat(p, "IN")
     let iterable = expr(p)
-    return ["ForEach", name, iterable, block(p)]
+    return mark(["ForEach", name, iterable, block(p)], start)
 }
 
 fn let_stmt(p, exported, let_tok) {
@@ -475,7 +485,7 @@ fn let_stmt(p, exported, let_tok) {
         if (exported) {
             fail("Destructuring cannot be exported", let_tok)
         }
-        return ["DestructureLet", pattern, value]
+        return mark(["DestructureLet", pattern, value], let_tok)
     }
     let name = eat(p, "ID").val
     let type_hint = nil
@@ -484,13 +494,13 @@ fn let_stmt(p, exported, let_tok) {
         type_hint = parse_type_name(p)
     }
     eat(p, "=")
-    return ["Let", name, expr(p), type_hint, exported]
+    return mark(["Let", name, expr(p), type_hint, exported], let_tok)
 }
 
 fn annotated_fn_def(p, exported) {
     let annotations = []
     while (at(p, "@")) {
-        eat(p, "@")
+        let at_tok = eat(p, "@")
         let name = eat(p, "ID").val
         let args = nil
         if (at(p, "(")) {
@@ -509,7 +519,7 @@ fn annotated_fn_def(p, exported) {
             }
             eat(p, ")")
         }
-        push(annotations, ["Annotation", name, args])
+        push(annotations, mark(["Annotation", name, args], at_tok))
         skip_seps(p)
     }
     let def = fn_def(p, exported)
@@ -537,7 +547,7 @@ fn function_body(p) {
 }
 
 fn fn_def(p, exported) {
-    eat(p, "FN")
+    let start = eat(p, "FN")
     let name = eat(p, "ID").val
     eat(p, "(")
     let params = param_list(p)
@@ -548,7 +558,7 @@ fn fn_def(p, exported) {
         return_type = parse_type_name(p)
     }
     let body = function_body(p)
-    return ["FnDef", name, params, body, return_type, exported, [], nil]
+    return mark(["FnDef", name, params, body, return_type, exported, [], nil], start)
 }
 
 fn goal_def(p) {
@@ -602,7 +612,8 @@ fn goal_pursuit(p, goal_tok) {
             if (!at(p, "STR")) {
                 fail("retry from label must be a string", peek(p))
             }
-            retry_from = ["Str", eat(p, "STR").val]
+            let label_tok = eat(p, "STR")
+            retry_from = mark(["Str", label_tok.val], label_tok)
         } else {
             fail("Unsupported goal clause: \(clause)", clause_tok)
         }
@@ -616,7 +627,7 @@ fn goal_pursuit(p, goal_tok) {
         fail("goal '\(name)' has no `budget`", goal_tok)
     }
     take_pending(p)
-    return ["GoalPursuit", name, workflow_name, until, budget, retry_from]
+    return mark(["GoalPursuit", name, workflow_name, until, budget, retry_from], goal_tok)
 }
 
 fn goal_budget(p, budget_tok) {
@@ -634,7 +645,7 @@ fn goal_budget(p, budget_tok) {
             for field in limits[1i] {
                 push(items, [["Str", field[0i]], field[1i]])
             }
-            limits = ["MapLit", items]
+            limits = mark(["MapLit", items], budget_tok)
         }
         if (limits[0i] != "MapLit") {
             fail("goal budget `limits` must be a map of meter names to numbers", budget_tok)
@@ -654,15 +665,15 @@ fn goal_budget(p, budget_tok) {
     if (max_iterations == nil && deadline_ms == nil && limits == nil) {
         fail("goal budget must set at least one of `max_iterations`, `deadline_ms` or `limits`", budget_tok)
     }
-    return ["GoalBudget", max_iterations, deadline_ms, limits]
+    return mark(["GoalBudget", max_iterations, deadline_ms, limits], budget_tok)
 }
 
 // --- the `until` / `when` predicate ----------------------------------------
 fn goal_predicate(p, clause) {
     let node = goal_predicate_and(p, clause)
     while (at(p, "||")) {
-        eat(p, "||")
-        node = ["PredicateOr", node, goal_predicate_and(p, clause)]
+        let op = eat(p, "||")
+        node = mark(["PredicateOr", node, goal_predicate_and(p, clause)], op)
     }
     return node
 }
@@ -670,16 +681,16 @@ fn goal_predicate(p, clause) {
 fn goal_predicate_and(p, clause) {
     let node = goal_predicate_unary(p, clause)
     while (at(p, "&&")) {
-        eat(p, "&&")
-        node = ["PredicateAnd", node, goal_predicate_unary(p, clause)]
+        let op = eat(p, "&&")
+        node = mark(["PredicateAnd", node, goal_predicate_unary(p, clause)], op)
     }
     return node
 }
 
 fn goal_predicate_unary(p, clause) {
     if (at(p, "!")) {
-        eat(p, "!")
-        return ["PredicateNot", goal_predicate_unary(p, clause)]
+        let op = eat(p, "!")
+        return mark(["PredicateNot", goal_predicate_unary(p, clause)], op)
     }
     return goal_predicate_primary(p, clause)
 }
@@ -692,14 +703,14 @@ fn goal_predicate_primary(p, clause) {
         return inner
     }
     if (at_word(p, "reached")) {
-        eat(p, "ID")
+        let word = eat(p, "ID")
         eat(p, "(")
         if (!at(p, "STR")) {
             fail("reached() takes a string literal checkpoint label", peek(p))
         }
-        let label = eat(p, "STR").val
+        let label_tok = eat(p, "STR")
         eat(p, ")")
-        return ["Reached", ["Str", label]]
+        return mark(["Reached", mark(["Str", label_tok.val], label_tok)], word)
     }
     fail("\(clause) supports reached(\"label\"), &&, || ,! and parentheses", peek(p))
 }
@@ -787,7 +798,7 @@ fn flow_def(p, flow_tok, def_tag, step_tag, label) {
             }
         }
     }
-    return [def_tag, name, states, steps, params]
+    return mark([def_tag, name, states, steps, params], flow_tok)
 }
 
 fn flow_state_decl(p, label) {
@@ -803,7 +814,7 @@ fn flow_state_decl(p, label) {
         eat(p, "WITH")
         options = parse_named_map_literal(p, STATE_OPTION_KEYS, "Unsupported workflow state option")
     }
-    return ["WorkflowStateDecl", name, value, options]
+    return mark(["WorkflowStateDecl", name, value, options], state_tok)
 }
 
 fn flow_step(p, step_tag) {
@@ -866,7 +877,7 @@ fn flow_step(p, step_tag) {
         }
         deps = [compensates]
     }
-    return [step_tag, name, deps, body, options, when, each_var, each_source, compensates]
+    return mark([step_tag, name, deps, body, options, when, each_var, each_source, compensates], step_tok)
 }
 
 fn extern_decl(p) {
@@ -904,7 +915,7 @@ fn extern_decl(p) {
         eat(p, "->")
         return_type = known_type_name(p, "extern '\(name)'")
     }
-    return ["ExternDecl", name, params, return_type]
+    return mark(["ExternDecl", name, params, return_type], extern_tok)
 }
 
 fn known_type_name(p, owner) {
@@ -951,13 +962,13 @@ fn parse_assignment(p) {
         let rhs = parse_assignment(p)
         let tag = target[0i]
         if (tag == "Var") {
-            return ["Assign", target[1i], rhs]
+            return mark(["Assign", target[1i], rhs], eq_tok)
         }
         if (tag == "Index") {
-            return ["IndexAssign", target[1i], target[2i], rhs]
+            return mark(["IndexAssign", target[1i], target[2i], rhs], eq_tok)
         }
         if (tag == "Attr") {
-            return ["FieldAssign", target[1i], target[2i], rhs]
+            return mark(["FieldAssign", target[1i], target[2i], rhs], eq_tok)
         }
         fail("Invalid assignment target", eq_tok)
     }
@@ -969,13 +980,13 @@ fn parse_assignment(p) {
     let op = COMPOUND_OPS[k]
     let tag = target[0i]
     if (tag == "Var") {
-        return ["CompoundAssign", target[1i], op, rhs]
+        return mark(["CompoundAssign", target[1i], op, rhs], op_tok)
     }
     if (tag == "Index") {
-        return ["IndexAssign", target[1i], target[2i], ["Bin", op, target, rhs]]
+        return mark(["IndexAssign", target[1i], target[2i], mark(["Bin", op, target, rhs], op_tok)], op_tok)
     }
     if (tag == "Attr") {
-        return ["FieldAssign", target[1i], target[2i], ["Bin", op, target, rhs]]
+        return mark(["FieldAssign", target[1i], target[2i], mark(["Bin", op, target, rhs], op_tok)], op_tok)
     }
     fail("Invalid left-hand side for '\(k)'", op_tok)
 }
@@ -994,20 +1005,21 @@ fn parse_binary(p, min_prec) {
         if (prec < min_prec) {
             return node
         }
+        let op_tok = p.tok
         if (prec <= 2i) {
             eat(p, op)
         } else {
             advance(p)
         }
-        node = ["Bin", op, node, parse_binary(p, prec + 1i)]
+        node = mark(["Bin", op, node, parse_binary(p, prec + 1i)], op_tok)
     }
 }
 
 fn parse_unary(p) {
     let k = p.tok.kind
     if (k == "!" || k == "-") {
-        eat(p, k)
-        return ["Unary", k, parse_unary(p)]
+        let op_tok = eat(p, k)
+        return mark(["Unary", k, parse_unary(p)], op_tok)
     }
     return parse_postfix(p)
 }
@@ -1017,7 +1029,7 @@ fn parse_postfix(p) {
     while (true) {
         let k = p.tok.kind
         if (k == "(") {
-            eat(p, "(")
+            let open = eat(p, "(")
             let args = []
             if (p.tok.kind != ")") {
                 push(args, expr(p))
@@ -1031,15 +1043,15 @@ fn parse_postfix(p) {
                 }
             }
             eat(p, ")")
-            node = ["Call", node, args]
+            node = mark(["Call", node, args], open)
         } else if (k == "[") {
-            eat(p, "[")
+            let open = eat(p, "[")
             let index = expr(p)
             eat(p, "]")
-            node = ["Index", node, index]
+            node = mark(["Index", node, index], open)
         } else if (k == ".") {
-            eat(p, ".")
-            node = ["Attr", node, eat(p, "ID").val]
+            let dot = eat(p, ".")
+            node = mark(["Attr", node, eat(p, "ID").val], dot)
         } else {
             return node
         }
@@ -1047,7 +1059,7 @@ fn parse_postfix(p) {
 }
 
 fn parse_map_literal(p) {
-    eat(p, "{")
+    let open = eat(p, "{")
     let items = []
     skip_seps(p)
     if (!at(p, "}")) {
@@ -1073,11 +1085,11 @@ fn parse_map_literal(p) {
         }
     }
     eat(p, "}")
-    return ["MapLit", items]
+    return mark(["MapLit", items], open)
 }
 
 fn parse_record_literal(p) {
-    eat(p, "{")
+    let open = eat(p, "{")
     let fields = []
     skip_seps(p)
     if (!at(p, "}")) {
@@ -1102,12 +1114,12 @@ fn parse_record_literal(p) {
         }
     }
     eat(p, "}")
-    return ["RecordLiteral", fields]
+    return mark(["RecordLiteral", fields], open)
 }
 
 fn parse_pattern(p) {
     if (at(p, "[")) {
-        eat(p, "[")
+        let open = eat(p, "[")
         let elements = []
         if (!at(p, "]")) {
             push(elements, parse_pattern(p))
@@ -1120,19 +1132,22 @@ fn parse_pattern(p) {
             }
         }
         eat(p, "]")
-        return ["ListPattern", elements]
+        return mark(["ListPattern", elements], open)
     }
     if (at(p, "{")) {
-        eat(p, "{")
+        let open = eat(p, "{")
         let fields = []
         skip_seps(p)
         if (!at(p, "}")) {
             while (true) {
-                let key = eat(p, "ID").val
-                let value = ["VarPattern", key]
+                let key_tok = eat(p, "ID")
+                let key = key_tok.val
+                let value = nil
                 if (at(p, ":")) {
                     eat(p, ":")
                     value = parse_pattern(p)
+                } else {
+                    value = mark(["VarPattern", key], key_tok)
                 }
                 push(fields, [key, value])
                 skip_seps(p)
@@ -1148,10 +1163,11 @@ fn parse_pattern(p) {
             }
         }
         eat(p, "}")
-        return ["RecordPattern", fields]
+        return mark(["RecordPattern", fields], open)
     }
     if (at(p, "ID")) {
-        return ["VarPattern", eat(p, "ID").val]
+        let name_tok = eat(p, "ID")
+        return mark(["VarPattern", name_tok.val], name_tok)
     }
     fail("Expected a destructuring pattern ('[', '{', or identifier)", peek(p))
 }
@@ -1184,7 +1200,7 @@ fn parse_primary(p) {
             return parse_match(p)
         }
         eat(p, "ID")
-        return ["Var", t.val]
+        return mark(["Var", t.val], t)
     }
     if (kind == "ACTION") {
         if (p.step_depth <= 0i) {
@@ -1194,34 +1210,34 @@ fn parse_primary(p) {
     }
     if (kind == "NUM_INT") {
         eat(p, "NUM_INT")
-        return ["Int", math_parse_int(t.val), t.val + "i"]
+        return mark(["Int", math_parse_int(t.val), t.val + "i"], t)
     }
     if (kind == "NUM") {
         eat(p, "NUM")
-        return ["Num", parse_float(t.val), t.val]
+        return mark(["Num", parse_float(t.val), t.val], t)
     }
     if (kind == "TRUE") {
         eat(p, "TRUE")
-        return ["Bool", true]
+        return mark(["Bool", true], t)
     }
     if (kind == "FALSE") {
         eat(p, "FALSE")
-        return ["Bool", false]
+        return mark(["Bool", false], t)
     }
     if (kind == "NIL") {
         eat(p, "NIL")
-        return ["Nil"]
+        return mark(["Nil"], t)
     }
     if (kind == "STR") {
         eat(p, "STR")
-        return ["Str", t.val]
+        return mark(["Str", t.val], t)
     }
     if (kind == "STRING_START") {
         return parse_interpolated_string(p)
     }
     if (kind == "PRINT") {
         eat(p, "PRINT")
-        return ["Var", "print"]
+        return mark(["Var", "print"], t)
     }
     if (kind == "FN") {
         eat(p, "FN")
@@ -1234,7 +1250,7 @@ fn parse_primary(p) {
             return_type = parse_type_name(p)
         }
         let body = function_body(p)
-        return ["FnExpr", params, body, return_type, nil]
+        return mark(["FnExpr", params, body, return_type, nil], t)
     }
     if (kind == "[") {
         eat(p, "[")
@@ -1251,7 +1267,7 @@ fn parse_primary(p) {
             }
         }
         eat(p, "]")
-        return ["ListLit", items]
+        return mark(["ListLit", items], t)
     }
     if (kind == "{") {
         // `{ID :` opens a record literal; anything else, a map.
@@ -1317,14 +1333,14 @@ fn parse_match(p) {
         if (at(p, "{")) {
             body = block(p)
         } else if (at(p, "THROW")) {
-            eat(p, "THROW")
-            body = ["Throw", expr(p)]
+            let throw_tok = eat(p, "THROW")
+            body = mark(["Throw", expr(p)], throw_tok)
         } else if (at(p, "RETURN")) {
-            eat(p, "RETURN")
+            let ret_tok = eat(p, "RETURN")
             if (at(p, "SEP") || at(p, "}") || at(p, ",") || at(p, "EOF")) {
-                body = ["Return", nil]
+                body = mark(["Return", nil], ret_tok)
             } else {
-                body = ["Return", expr(p)]
+                body = mark(["Return", expr(p)], ret_tok)
             }
         } else {
             body = expr(p)
@@ -1340,24 +1356,24 @@ fn parse_match(p) {
     if (len(arms) == 0i) {
         fail("match must have at least one arm", match_tok)
     }
-    return ["Match", scrutinee, arms]
+    return mark(["Match", scrutinee, arms], match_tok)
 }
 
 fn parse_action_expr(p) {
-    eat(p, "ACTION")
+    let start = eat(p, "ACTION")
     let kind_tok = eat(p, "ID")
     let action_kind = kind_tok.val
     if (action_kind == "tool" || action_kind == "agent" || action_kind == "emit") {
         let target = eat(p, "STR").val
         eat(p, "WITH")
-        return ["ActionStmt", action_kind, target, parse_named_map_literal(p, nil, nil)]
+        return mark(["ActionStmt", action_kind, target, parse_named_map_literal(p, nil, nil)], start)
     }
     if (action_kind == "memory_put") {
         let target = eat(p, "STR").val
-        return ["ActionStmt", action_kind, target, expr(p)]
+        return mark(["ActionStmt", action_kind, target, expr(p)], start)
     }
     if (action_kind == "memory_get") {
-        return ["ActionStmt", action_kind, eat(p, "STR").val, nil]
+        return mark(["ActionStmt", action_kind, eat(p, "STR").val, nil], start)
     }
     fail("Unsupported action kind: \(action_kind)", kind_tok)
 }
@@ -1385,13 +1401,13 @@ fn parse_interpolated_string(p) {
         }
     }
     eat(p, "STRING_END")
-    return ["InterpolatedString", parts]
+    return mark(["InterpolatedString", parts], start_tok)
 }
 
 // `{ key: value, ... }` with bare keys, as a MapLit of Str keys. `allowed` is
 // a map of the permitted keys, or nil for any.
 fn parse_named_map_literal(p, allowed, refusal) {
-    eat(p, "{")
+    let open = eat(p, "{")
     let items = []
     skip_seps(p)
     if (!at(p, "}")) {
@@ -1416,7 +1432,7 @@ fn parse_named_map_literal(p, allowed, refusal) {
         }
     }
     eat(p, "}")
-    return ["MapLit", items]
+    return mark(["MapLit", items], open)
 }
 
 // `record` and `nil` are keywords, so they arrive as their own kinds.
@@ -1431,13 +1447,14 @@ fn parse_type_name(p) {
 }
 
 fn parse_param(p) {
-    let name = eat(p, "ID").val
+    let name_tok = eat(p, "ID")
+    let name = name_tok.val
     let type_hint = nil
     if (at(p, ":")) {
         eat(p, ":")
         type_hint = parse_type_name(p)
     }
-    return ["Param", name, type_hint]
+    return mark(["Param", name, type_hint], name_tok)
 }
 
 export fn parse_tokens(toks) {
