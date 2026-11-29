@@ -2,7 +2,8 @@
 
 `lexer.nd` and `parser.nd` are ports of `src/nodus/frontend/lexer.py` and
 `src/nodus/frontend/parser.py`. `compiler.nd` ports the bytecode compiler,
-`src/nodus/compiler/compiler.py`, and the workflow and goal lowering it calls.
+`src/nodus/compiler/compiler.py`, with the annotation, workflow and goal
+lowerings it calls.
 They exist to answer one question for #173: what would it cost for Nodus to
 compile itself?
 
@@ -35,10 +36,10 @@ windows do not. So:
 - **Compiling is the cheapest phase**, at 23% of the instructions. Lexing is
   47% and parsing 30%.
 
-Not yet ported: the optimizer, which the loader runs after the compiler; the
-`@retry` and `@exactly_once` annotations; and the compile errors (see
-`compiler.nd`). The optimizer is the large one, at 555 lines of Python. Ported,
-they would bring the files to roughly 4,300 lines. At the 2,800 instructions a
+Not yet ported: the optimizer, which the loader runs after the compiler, and
+the compile errors (see `compiler.nd`). The annotations came after the table
+was measured and add 72 lines. The optimizer is the large one, at 555 lines of
+Python. Ported, the rest would bring the files to roughly 4,300 lines. At the 2,800 instructions a
 line measured above, that is about 12M instructions. A complete self-hosted
 compiler compiling itself would then take 5-8 s on CPython, depending on load.
 That is an estimate, built on the measurement above. It replaces the
@@ -127,6 +128,29 @@ the compiler before the lowering is 3.7%.
 
 Writing the lowering's fixture also found #1048: `nodus fmt` dropped a
 workflow's parameters, which turned the fixture into a different program.
+
+### The annotations
+
+`@retry(...)` and `@exactly_once` rewrite the function before it compiles, as
+`Compiler._lower_annotations` does. `@retry` wraps the body in a function
+literal passed to `retry_call` with the arguments as a map. `@exactly_once`
+resolves an action id from the function's name and arguments, returns the
+cached result when that action is done, and otherwise runs the body and records
+what it returned. Stacked annotations apply in the order written. An unknown
+annotation is refused with Python's message, the one compile error ported so
+far.
+
+`tests/fixtures/selfhost/annotation_constructs.nd` reaches every branch. Eight
+deliberate defects were each caught by it:
+- the rewritten function losing its position;
+- `@retry`'s arguments dropped, or reordered;
+- a trailing expression popped instead of returned;
+- the action id built without the arguments, or under the wrong scope;
+- the cached-result check dropped;
+- stacked annotations applied in reverse.
+
+Writing that fixture found #1052: `nodus fmt` deleted every annotation, so the
+format hook would have deleted the constructs the fixture exists to test.
 
 ### Positions
 

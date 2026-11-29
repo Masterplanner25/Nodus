@@ -1,0 +1,65 @@
+// Every branch of the annotation lowering in examples/selfhost/compiler.nd,
+// for tests/test_selfhost_compiler.py. It is compiled, not run.
+@retry
+fn bare_retry() {
+    return 1i
+}
+
+@retry()
+fn empty_retry() {
+    return 2i
+}
+
+@retry(attempts: 3i, delay_ms: 10i, backoff: 2.0)
+fn tuned_retry(x) {
+    let y = x + 1i
+    return y
+}
+
+@exactly_once
+fn charge(account, amount) {
+    print(account)
+    amount * 2i
+}
+
+@exactly_once
+fn no_params() {
+    return "done"
+}
+
+@exactly_once
+fn empty_body() {
+}
+
+@exactly_once
+fn ends_in_statement(n) {
+    let m = n
+    if (m > 1i) {
+        print(m)
+    }
+}
+
+@retry(attempts: 2i)
+@exactly_once
+fn retried_once(key) {
+    key
+}
+
+@exactly_once
+@retry(attempts: 2i)
+fn once_retried(key) {
+    return key
+}
+
+export fn wrapper() {
+    @exactly_once
+    fn nested(v) {
+        v + 1i
+    }
+    return nested(1i)
+}
+
+export @retry(attempts: 2i)
+fn exported_retry() {
+    return 3i
+}

@@ -1,14 +1,15 @@
 """The Nodus compiler written in Nodus agrees with the Python one (#173).
 
-`examples/selfhost/compiler.nd` ports `Compiler.compile_program` and its symbol
-table, and `lowering.nd` the workflow and goal lowering. They exist to measure
-what compiling Nodus in Nodus costs, and a measurement of a port that has
-drifted would describe some other program. So this holds them to the Python
+`examples/selfhost/compiler.nd` ports `Compiler.compile_program`, its symbol
+table, the annotation lowering, and the workflow and goal lowering. It exists
+to measure what compiling Nodus in Nodus costs, and a measurement of a port
+that has drifted would describe some other program. So this holds it to the Python
 compiler, instruction and position for position, on a sample:
 - every branch the compiler has, in
-  `tests/fixtures/selfhost/compile_constructs.nd`, and every branch the
-  lowering has, in `lower_constructs.nd`, because the tracked corpus never
-  reaches some of them;
+  `tests/fixtures/selfhost/compile_constructs.nd`, every branch the
+  lowering has, in `lower_constructs.nd`, and every branch of the annotations,
+  in `annotation_constructs.nd`, because the tracked corpus never reaches some
+  of them;
 - the expression compiler example;
 - a stdlib module;
 - the compiler itself.
@@ -32,6 +33,7 @@ from tools.selfhost_check import SelfHosted, check_file, exact_difference  # noq
 _SAMPLE = (
     "tests/fixtures/selfhost/compile_constructs.nd",
     "tests/fixtures/selfhost/lower_constructs.nd",
+    "tests/fixtures/selfhost/annotation_constructs.nd",
     "examples/expr_compiler.nd",
     "src/nodus/stdlib/loop.nd",
     "examples/selfhost/compiler.nd",
@@ -54,13 +56,30 @@ class TheSelfHostedCompilerAgrees(unittest.TestCase):
                 self.assertEqual({k: row[k] for k in _PROBLEMS if k in row}, {}, relative)
                 self.assertGreater(row["instructions_emitted"], 10)
 
-    def test_a_construct_it_does_not_handle_is_reported_as_unsupported(self):
-        # Reported, so coverage is a number rather than a silent difference.
-        # `check_file` turns this error into the row's `compile_unsupported`.
-        source = "@retry(attempts: 2i)\nfn flaky() {\n    return 1i\n}\n"
+    def test_an_unknown_annotation_is_refused_as_python_refuses_it(self):
+        source = "@cached\nfn f() {\n    return 1i\n}\n"
         _, _, emitted, error = self.sh.run("bytecode", source)
         self.assertIsNone(emitted)
-        self.assertEqual(error, "unsupported: annotation @retry")
+        self.assertEqual(error, "Unknown annotation: @cached")
+        with self.assertRaisesRegex(Exception, "Unknown annotation: @cached"):
+            selfhost_check.python_bytecode(source)
+
+    def test_a_construct_it_does_not_handle_is_reported_as_unsupported(self):
+        # Reported, so coverage is a number rather than a silent difference.
+        # No source reaches `unsupported` now that every construct is ported,
+        # so the Nodus side is made to throw it.
+        real = self.sh.run
+
+        def refuses(phase, src):
+            if phase == "bytecode":
+                return 0, 0.0, None, "unsupported: something new"
+            return real(phase, src)
+
+        path = _REPO / "examples" / "expr_compiler.nd"
+        with mock.patch.object(self.sh, "run", refuses):
+            row = check_file(self.sh, path, _PHASES, measure=False)
+        self.assertEqual(row.get("compile_unsupported"), "something new")
+        self.assertNotIn("compile_error", row)
 
     def test_a_difference_reaches_the_row(self):
         """The harness is only evidence if a disagreement shows up in its output:

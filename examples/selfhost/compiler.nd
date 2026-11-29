@@ -24,12 +24,13 @@
 // file: a port of the compile-time half of
 // src/nodus/orchestration/workflow_lowering.py.
 //
-// Not ported yet:
-// - the `@retry` and `@exactly_once` annotations, so a program using one is
-//   reported as unsupported rather than compiled differently;
-// - the compile errors (undefined names, reserved names, a misplaced
-//   `break`/`continue`/`import`/`yield`, a duplicate function), so a program
-//   the Python compiler refuses compiles here.
+// The `@retry` and `@exactly_once` annotations are lowered as
+// `Compiler._lower_annotations` does, before the function compiles. An unknown
+// annotation is refused, with Python's message.
+//
+// Not ported yet: the other compile errors (undefined names, reserved names, a
+// misplaced `break`/`continue`/`import`/`yield`, a duplicate function), so a
+// program the Python compiler refuses compiles here.
 //
 // Names are not qualified: the module loader gives the compiler identity maps
 // for `imports` and `qualified`, so a name always compiles to itself.
@@ -420,10 +421,81 @@ fn param_names(params) {
     return names
 }
 
+// --- annotations ---------------------------------------------------------------
+// `_lower_annotations`: each annotation rewrites the function in turn, in the
+// order written. The result keeps the function's position but, as in Python,
+// no annotations and no step owner. The nodes it adds carry no position.
+fn lowered_fn_def(stmt, body) {
+    return mark_from(["FnDef", stmt[1i], stmt[2i], body, stmt[4i], stmt[5i], [], nil], stmt)
+}
+
+// `@retry(k: v, ...)`: `return retry_call(fn() { body }, {"k": v, ...})`.
+fn lower_retry(stmt, ann) {
+    let items = []
+    if (ann[2i] != nil) {
+        for pair in ann[2i] {
+            push(items, [str_node(pair[0i]), pair[1i]])
+        }
+    }
+    let inner = ["FnExpr", [], stmt[3i], nil, nil]
+    let call = builtin_call("retry_call", [inner, map_lit(items)])
+    return lowered_fn_def(stmt, ["Block", [["Return", call]]])
+}
+
+// `@exactly_once`: resolve an action id from the name and the arguments,
+// return the cached result if that action is done, and otherwise run the body
+// and record its result.
+fn lower_exactly_once(stmt) {
+    let payload = []
+    for p in stmt[2i] {
+        push(payload, [str_node(p[1i]), ["Var", p[1i]]])
+    }
+    let aid_call = builtin_call("effect_action_id", [str_node(stmt[1i]), map_lit(payload), str_node("default")])
+    let aid = ["Var", "__nodus_aid"]
+    let st = ["Var", "__nodus_st"]
+    let res = ["Var", "__nodus_res"]
+    let done_guard = ["If", ["Attr", st, "done"], ["Block", [["Return", ["Attr", ["Attr", st, "cached"], "result"]]]], nil]
+    // A trailing expression statement becomes a return, so the inner function
+    // hands its value back rather than popping it.
+    let body_stmts = []
+    for s in stmt[3i][1i] {
+        push(body_stmts, s)
+    }
+    let n = len(body_stmts)
+    if (n > 0i && body_stmts[n - 1i][0i] == "ExprStmt") {
+        body_stmts[n - 1i] = ["Return", body_stmts[n - 1i][1i]]
+    }
+    let inner_call = ["Call", ["FnExpr", [], ["Block", body_stmts], nil, nil], []]
+    let out = []
+    push(out, ["Let", "__nodus_aid", aid_call, nil, false])
+    push(out, ["Let", "__nodus_st", builtin_call("effect_resolve", [aid]), nil, false])
+    push(out, done_guard)
+    push(out, ["ExprStmt", builtin_call("effect_pending", [aid, str_node("")])])
+    push(out, ["Let", "__nodus_res", inner_call, nil, false])
+    let record_result = map_lit([[str_node("result"), res]])
+    push(out, ["ExprStmt", builtin_call("effect_complete", [aid, str_node("success"), record_result])])
+    push(out, ["Return", res])
+    return lowered_fn_def(stmt, ["Block", out])
+}
+
+fn lower_annotations(stmt) {
+    let annotations = stmt[6i]
+    for ann in annotations {
+        if (ann[1i] == "retry") {
+            stmt = lower_retry(stmt, ann)
+        } else if (ann[1i] == "exactly_once") {
+            stmt = lower_exactly_once(stmt)
+        } else {
+            throw "Unknown annotation: @\(ann[1i])"
+        }
+    }
+    return lowered_fn_def(stmt, stmt[3i])
+}
+
 // FnDef: [name, params, body, return_type, exported, annotations, step_owner]
 fn compile_fn_def(c, stmt, is_nested) {
     if (stmt[6i] != nil && len(stmt[6i]) > 0i) {
-        unsupported("annotation @\(stmt[6i][0i][1i])")
+        stmt = lower_annotations(stmt)
     }
     let name = stmt[1i]
     let fn_name = name
