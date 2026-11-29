@@ -36,6 +36,22 @@
     because the store held a run #1043 had left `running`, and it failed once
     that stopped.
 
+
+### Performance
+
+- **#1050: a library function that takes a callback or calls another module
+  runs compiled when another module calls it.** Compile-to-Python ran such a
+  function (one that can reach a call through a value or a module call)
+  compiled only outside any coroutine. A module call, a builtin's callback and
+  a graph task run inside the temporary coroutine `run_closure` makes, so it
+  never compiled there, nor did anything calling it. A loop with one callback
+  at the end ran 10× slower than it needed to (2.02 s against 0.21 s). Nothing
+  can suspend in that coroutine either: a `sleep`, `recv` or `yield` there is
+  the error "Task yielded during graph execution". Compiled code now raises
+  that same error, with the same location and stack, and a `try` in the same
+  call still does not catch it. Present since dynamic functions began
+  compiling, opt-in in 5.17.0 and on by default since 5.19.0.
+
 ## [6.0.1] - 2026-11-28
 
 Fixes found after 6.0.0. Nothing changes behaviour a program relies on: the one

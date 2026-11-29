@@ -927,7 +927,9 @@ Workers are considered dead if they stop heartbeating for longer than the heartb
   functions that make them. Functions that can suspend or use `try` stay
   interpreted: a call to a builtin that can suspend (`MAY_SUSPEND_BUILTINS`,
   such as `sleep` or `http_get_async`) keeps a function interpreted, and a
-  function that calls a value (`f(x)`) runs compiled only outside a coroutine.
+  function that calls a value (`f(x)`) or another module runs compiled only
+  where nothing can suspend: outside a coroutine, or in the temporary one a
+  module call or a builtin's callback runs in (#1050).
   Design: `docs/design/throughput/01-compile-to-python.md`.
 - Service mode: `nodus serve [--port <n>] [--trace]` exposes HTTP endpoints for executing code.
   - `--worker-sweep-interval-ms <ms>` sets the background worker expiry sweep interval.

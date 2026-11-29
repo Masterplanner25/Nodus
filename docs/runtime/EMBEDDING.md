@@ -174,7 +174,9 @@ Remaining parameters:
   that make them. Functions that can suspend (including by calling a builtin in
   `MAY_SUSPEND_BUILTINS`, such as `http_get_async`) or use `try` stay
   interpreted, as does everything under a debugger, profiler or trace. A
-  function that calls a value (`f(x)`) runs compiled only outside a coroutine.
+  function that calls a value (`f(x)`) or another module runs compiled only
+  where nothing can suspend: outside a coroutine, or in the temporary one a
+  module call or a builtin's callback runs in (#1050).
   Design: `docs/design/throughput/01-compile-to-python.md`.
 - `persist_workflow_source` (bool, default `True`): whether a workflow run writes a
   verbatim copy of the whole module source into `.nodus/graphs/`
