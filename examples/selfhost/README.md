@@ -108,7 +108,7 @@ parser's marks, and three deliberate mismarkings were each caught.
 `python -m tools.selfhost_check` runs both over every tracked `.nd` file. It
 checks the results against the Python frontend, token for token and node for
 node, and reports the VM instructions each phase took. Its result is exact
-agreement on all of them, including the two files here and
+agreement on all of them, including the three files here and
 `tests/fixtures/selfhost/constructs.nd`, which uses every construct the parser
 has a branch for. `tests/test_selfhost_frontend.py` holds a sample of that in
 the suite.
