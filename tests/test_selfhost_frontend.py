@@ -75,12 +75,25 @@ class TheComparisonCanFail(unittest.TestCase):
         self.assertEqual(first_difference([1.0], [1]), "")
         self.assertNotEqual(first_difference([1], [True]), "")
 
-    def test_private_fields_are_left_out_of_the_python_tree(self):
+    def test_private_fields_are_left_out_and_the_position_goes_last(self):
+        # `_tok` becomes the node's position, after its fields, because the
+        # compiler reads positions from the tree (`code_locs`). The other private
+        # fields (`_comments`, `_module`) stay out.
         from nodus.frontend.lexer import tokenize
         from nodus.frontend.parser import Parser
 
         tree = to_lists(Parser(tokenize("let x = 1i\n")).parse())
-        self.assertEqual(tree, [["Let", "x", ["Int", 1, "1i"], None, False]])
+        self.assertEqual(tree, [["Let", "x", ["Int", 1, "1i", {"line": 1, "col": 9}], None, False,
+                                 {"line": 1, "col": 1}]])
+
+    def test_an_unmarked_node_has_no_position(self):
+        # The Python parser never marks an ExprStmt, so neither may parser.nd.
+        from nodus.frontend.lexer import tokenize
+        from nodus.frontend.parser import Parser
+
+        tree = to_lists(Parser(tokenize("f()\n")).parse())
+        self.assertEqual(tree[0][0], "ExprStmt")
+        self.assertEqual(len(tree[0]), 2)
 
 
 if __name__ == "__main__":
