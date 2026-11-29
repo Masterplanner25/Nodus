@@ -188,6 +188,7 @@ fast: **is this symptom a release, or is it my change?**
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.0.1 | an error with an underscored kind prints `Workflow error at ...`, not `Workflow_error error at ...` | intended; only the text. Match on `error["kind"]` (unchanged, `"workflow_error"`), never on the rendered prefix. Every other prefix (`Type error`, `Syntax error`, ...) reads as before |
 | 6.0.0 | with no backend configured, workflow runs go to SQLite, and if the JSON store holds runs SQLite lacks, opening the default store fails with `StrandedRunsError` (every `nodus workflow` command, `nodus run` of a workflow, `nodus serve`, embedded `run_workflow()`) (#797) | intended, and the one row about *state*. `nodus workflow migrate-store --to sqlite` (non-destructive; the refusal does not stop it), or `NODUS_WORKFLOW_STORE_BACKEND=local` to keep the JSON store. An explicit `sqlite` keeps its 5.x path and only warns. **On this box the release probes run from `%TEMP%`: move stale JSON runs there aside first** (EXP-014) |
 | 6.0.0 | an unrecognised type name is a syntax error (`fn f(a: itn)`) (#609) | fix the spelling; the error names the near miss and the known types |
 | 6.0.0 | two distinct records with equal fields are `==` (#545) | intended; only `false` becomes `true`. Code using `==` as an identity test compares a unique field. `Record` is unhashable on the Python side; use `id(record)` |
@@ -262,7 +263,13 @@ is not even a row in the table.)
 - **#521 changed `run_source` against every prior release**, not just 5.0.x. Full
   account in the embedding section below.
 
-**`[Unreleased]` is empty — 6.0.0 took its eight entries** (seven flips and
+**`[Unreleased]` is empty — 6.0.1 took its five entries** (three fixes, two
+tooling), all found after 6.0.0: the SQLite store recovering from a deleted file
+(#1035), the background sweep reporting a failure, the error prefix, the
+register targeting 7.0.0, and the dependent-suite gate isolating run state. It
+has one row above, the prefix text.
+
+6.0.0 took its eight entries (seven flips and
 one removal entry, all under Changed). It is the major the 5.x staged warnings
 were for, and it adds no features, so it is all rows: eight above, one per
 entry. The staged-flip register is empty after it (0 staged, 7 landed).

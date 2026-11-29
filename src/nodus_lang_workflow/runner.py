@@ -85,13 +85,20 @@ def _auto_sweep_once(runner_ref: "WorkflowFrameworkRunner", state: dict) -> None
         if state.get("warned"):
             return
         state["warned"] = True
-        warnings.warn(
-            f"the workflow auto-sweep failed ({type(exc).__name__}: {exc}); wait "
-            f"deadlines will be settled late until it succeeds. It keeps retrying "
-            f"every {_DEFAULT_SWEEP_INTERVAL_S:g}s; later failures are not reported.",
-            AutoSweepWarning,
-            stacklevel=2,
-        )
+        try:
+            warnings.warn(
+                f"the workflow auto-sweep failed ({type(exc).__name__}: {exc}); wait "
+                f"deadlines will be settled late until it succeeds. It keeps retrying "
+                f"every {_DEFAULT_SWEEP_INTERVAL_S:g}s; later failures are not reported.",
+                AutoSweepWarning,
+                stacklevel=2,
+            )
+        except Warning:
+            # Under `-W error` (pytest's `filterwarnings = error` among them) the
+            # warning is raised as an exception. On this thread there is no
+            # caller to raise it to, and raising would end the thread: the
+            # failure this function exists to prevent. So it is dropped here.
+            pass
 
 
 def _auto_sweep_loop(runner_ref: "WorkflowFrameworkRunner", stop_event: threading.Event) -> None:

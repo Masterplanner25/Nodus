@@ -86,6 +86,16 @@ class StoreSurvivesItsFileBeingDeleted(unittest.TestCase):
             self.assertEqual(store.list_runs(), [])
         self.assertTrue([w for w in caught if "recreated empty" in str(w.message)])
 
+    def test_recovery_holds_with_warnings_as_errors(self):
+        """`-W error` raised the notice inside `_connect`, with the connection
+        open: the operation that had just recovered failed, and the connection
+        leaked. The store recovers and the operation succeeds."""
+        store = SQLiteWorkflowStore(path=self.path)
+        _remove_store_files(self.path)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            self.assertEqual(store.list_runs(), [])
+
     def test_a_new_store_does_not_warn(self):
         """Creating the file is the ordinary first use, not a loss."""
         with warnings.catch_warnings(record=True) as caught:
