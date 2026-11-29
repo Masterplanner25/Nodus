@@ -150,6 +150,18 @@ def legacy_error_dict(err: Exception, *, filename: str | None = None) -> dict:
     return out
 
 
+def _error_label(name: str) -> str:
+    """The words a human reads for an error kind: `workflow_error` is
+    "Workflow error", not "Workflow_error error"; `circuit_open` is "Circuit
+    open error". Only the text changes: `error["kind"]` is the contract
+    embedders match on, and it is untouched.
+    """
+    words = name.replace("_", " ").strip()
+    if words.lower() == "error" or words.lower().endswith(" error"):
+        return words[:1].upper() + words[1:]
+    return f"{words[:1].upper()}{words[1:]} error"
+
+
 def format_error_payload(payload: dict) -> str:
     err_type = payload.get("type")
     kind = payload.get("kind")
@@ -172,14 +184,11 @@ def format_error_payload(payload: dict) -> str:
     elif err_type == "sandbox":
         prefix = "Sandbox error"
     elif err_type == "runtime":
-        if kind:
-            prefix = f"{kind.capitalize()} error"
-        else:
-            prefix = "Runtime error"
+        prefix = _error_label(kind) if kind else "Runtime error"
     elif err_type == "error":
         prefix = "Error"
     else:
-        prefix = f"{str(err_type).capitalize()} error" if err_type else "Error"
+        prefix = _error_label(str(err_type)) if err_type else "Error"
 
     if location:
         text = f"{prefix} at {location}: {message}"
