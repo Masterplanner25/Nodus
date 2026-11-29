@@ -3,53 +3,60 @@
 `lexer.nd` and `parser.nd` are ports of `src/nodus/frontend/lexer.py` and
 `src/nodus/frontend/parser.py`. `compiler.nd` ports the bytecode compiler,
 `src/nodus/compiler/compiler.py`, with the annotation, workflow and goal
-lowerings it calls.
+lowerings it calls, and `optimizer.nd` the optimizer the module loader runs
+after it, `src/nodus/compiler/optimizer.py`.
 They exist to answer one question for #173: what would it cost for Nodus to
 compile itself?
 
 ## Nodus compiling itself
 
-The three files here are lexed, parsed and compiled to bytecode by themselves.
-The bytecode is identical to the Python compiler's, positions included. On the
-development machine, CPython 3.11, nodus-lang 6.0.1:
+The four files here are lexed, parsed, compiled and optimized by themselves.
+The bytecode is identical to what the module loader gets from Python, positions
+included. On the development machine, CPython 3.11, nodus-lang 6.0.1:
 
-| | Lines | Lex | Parse | Compile | Total | Time |
-|---|---|---|---|---|---|---|
-| Self-hosted, everything but the optimizer, 2026-11-29 | 4,178 | 5.47M | 3.44M | 2.66M | **11.6M** instructions | **7.81 s** |
-| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 4,178 | | | | 11.6M | 19.6 s |
-| The Python frontend and compiler | 4,178 | | | | | 0.40 s |
-| *Before the annotations and compile errors, 2026-11-28* | 3,761 | 4.94M | 3.11M | 2.36M | 10.4M | 6.53 s |
-| *the same, interpreted* | 3,761 | | | | 10.4M | 16.8 s |
-| *the same, the Python frontend and compiler* | 3,761 | | | | | 0.35 s |
-| *Before the lowering:* self-hosted, with positions | 2,952 | 3.83M | 2.42M | 1.83M | 8.08M | 4.54 s |
-| *the same files, before positions* | 2,952 | | | | 7.49M | 3.88 s |
-| *Before positions, 2.1 GB free* | 2,858 | 3.65M | 2.18M | 1.31M | 7.14M | 2.70 s |
+| | Lines | Lex | Parse | Compile | Optimize | Total | Time |
+|---|---|---|---|---|---|---|---|
+| **Self-hosted, complete, 2026-11-29** | 4,817 | 6.25M | 3.91M | 3.05M | 12.95M | **26.2M** instructions | **9.75 s** |
+| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 4,817 | | | | | 26.2M | 27.1 s |
+| The Python frontend, compiler and optimizer | 4,817 | | | | | | 0.81 s |
+| The same, without the optimizer | 4,817 | | | | | | 0.60 s |
+| *Everything but the optimizer, earlier the same day* | 4,178 | 5.47M | 3.44M | 2.66M | | 11.6M | 7.81 s |
+| *the same, interpreted* | 4,178 | | | | | 11.6M | 19.6 s |
+| *the same, the Python frontend and compiler* | 4,178 | | | | | | 0.40 s |
+| *Before the annotations and compile errors, 2026-11-28* | 3,761 | 4.94M | 3.11M | 2.36M | | 10.4M | 6.53 s |
+| *Before the lowering:* self-hosted, with positions | 2,952 | 3.83M | 2.42M | 1.83M | | 8.08M | 4.54 s |
+| *the same files, before positions* | 2,952 | | | | | 7.49M | 3.88 s |
+| *Before positions, 2.1 GB free* | 2,858 | 3.65M | 2.18M | 1.31M | | 7.14M | 2.70 s |
 
-Each window's Nodus rows ran alternately, best of 3, with 1.6-2.2 GB of memory
+Each window's Nodus rows ran alternately, best of 3, with 1.6-2.5 GB of memory
 free. Load does not slow every run alike. The Python compiler's time barely
 moves, while the self-hosted runs hold far more memory and swing 1.4-2×
-between windows. Ratios measured within one window hold; absolute times between
+between windows, and within one: the complete run's three times were 9.75,
+11.8 and 11.8 s. Ratios measured within one window hold; absolute times between
 windows do not. So:
-- **Self-hosted compilation runs 10-19× slower than the Python compiler** on
-  CPython, depending on load.
-- **Compile-to-Python makes it 2.5-2.6× faster** than the interpreter.
+- **Self-hosted compilation runs 10-19× slower than Python's** on CPython,
+  depending on load: 12× for the complete pipeline.
+- **Compile-to-Python makes it 2.5-2.8× faster** than the interpreter.
 - **Source positions cost 8% more instructions and 17% more time**, against
   the same input in one window. The parser marks each node, and the compiler
   reads each node's position.
-- **Compiling is the cheapest phase**, at 23% of the instructions. Lexing is
-  47% and parsing 30%.
+- **The optimizer is half the instructions and a quarter of the time**: 50%,
+  against lexing 24%, parsing 15% and compiling 12%. Its passes compile to
+  Python well, so its share of the time is smaller (2.8 of 10.2 s in one
+  `selfhost_check` run). Python's own optimizer adds a third to Python's
+  time (0.60 to 0.81 s).
 
-Not yet ported: the optimizer, which the loader runs after the compiler, at
-555 lines of Python. If its port is about as long, the files come to roughly
-4,700 lines. At the 2,770 instructions a line measured above, that is about
-13M instructions. A complete self-hosted compiler compiling itself would then
-take about 9 s in this window on CPython. That is an estimate, built on the
-measurement above. The previous estimate, 5-8 s for about 12M instructions,
-assumed fewer lines and the faster window of 2026-11-28; both were optimistic.
-Before that, the projection further down, made before any code generation
-existed, said 12-21M instructions and 11-19 s.
+**The estimate was half the instructions and close on time.** Before the
+optimizer was ported, this README projected about 13M instructions and about
+9 s. The result is 26.2M instructions and 9.75-11.8 s. The instruction count
+was wrong because the projection assumed the optimizer costs what the rest
+does per line, and it costs far more: about 680 instructions for every
+instruction it reads, over about a dozen passes, each a full walk of the code. The time was close
+because those passes run compiled. The estimates before that said 5-8 s, and
+before any code generation existed, 12-21M instructions and 11-19 s.
 
 ## The compiler
+
 
 `compiler.nd` takes the tree `parser.nd` builds and returns what
 `Compiler.compile_program` returns before the optimizer runs: the instructions,
@@ -208,6 +215,65 @@ node ends with its position, a
 the position cannot be mistaken for one, and no field moves. The AST comparison
 includes positions, so every tracked file holds `parser.nd` to the Python
 parser's marks, and three deliberate mismarkings were each caught.
+
+## The optimizer
+
+`optimizer.nd` takes `compile_program`'s result and returns what
+`optimize_bytecode` returns, which is what the module loader runs. The passes
+are Python's, in Python's order. First the resets no closure captures are
+dropped. Then four passes repeat until nothing changes: constants are folded,
+stack no-ops removed, jumps threaded and unreachable code removed. Last, three
+common sequences are fused into one instruction each (`JUMP_IF_LOCAL_NE_CONST`,
+`LOAD_LOCAL_FIELD`, `ENTER`). `python -m tools.selfhost_check` compares the
+result over every tracked file, as it compares the compiler's, and on
+2026-11-29 all 94 agreed.
+
+Three choices are worth knowing:
+- **A fold runs the operation itself.** Python folds by running the VM's
+  handler on a scratch VM, so a constant expression folds to exactly what the
+  VM computes, and one the VM rejects (`1i / 0i`, `"x" + 1i`) is left for run
+  time. `optimizer.nd` already runs on that VM, so it writes `a + b` inside a
+  `try`.
+- **The `try` stays out of the folding pass.** Compile-to-Python does not
+  compile a function with a `try`, and a function that calls one it does not
+  compile stays interpreted as well: it calls only builtins and other compiled
+  functions (`docs/design/throughput/01-compile-to-python.md`). With the `try`
+  called from the pass, the whole pass ran interpreted. So one compiled pass
+  lists every fold that could be tried, the driver evaluates them, and a
+  second compiled pass applies the results in Python's order. That cut the
+  pass's time by 58%.
+- **`canonicalize_constants` is left out.** It makes equal constants share one
+  Python object. That changes no value, and a round in which it alone changed
+  something leaves the code as it was.
+
+Floats now cross the host boundary as text, so `-0.0` keeps its sign, and the
+comparison checks a float's `repr`, since `0.0 == -0.0`.
+
+`tests/fixtures/selfhost/optimize_constructs.nd` reaches every pass. Folds the
+VM rejects or that make a NaN are left alone, and an infinity is folded. The
+`false` an `&&` pushes on failure sits at a jump target, so it is not folded
+with what follows, and one fold needs a second round. Twelve deliberate defects
+were each caught by it:
+- a fold across a jump target, a NaN folded, a failed fold folded to nil;
+- a fold keeping the wrong location;
+- `ENTER` listing parameters in `STORE_ARG` order;
+- removed addresses not mapped forward, or functions not treated as roots;
+- `LOAD_LOCAL_IDX; POP` dropped without its store;
+- the resets kept, jumps not threaded, `TO_BOOL` folded as `NOT`;
+- only one round.
+
+Three more guard shapes the compiler never emits, so no source reaches them:
+a `SETUP_TRY` whose `finally` is 0 or nil, a fusable pair whose second
+instruction is a jump target, and a list constant before a compare. Each
+survived the whole corpus. A test hands both optimizers built bytecode with
+those shapes, and catches all three.
+
+Making the passes cheaper without changing what they produce took the cost
+from 980 to 680 instructions per instruction read. A pass that will change
+nothing now returns before rebuilding anything, the address mapping is a
+list built as the pass goes, and an opcode is checked before a helper is
+called. What remains is the same linear work Python does, at what each step
+costs in Nodus.
 
 ## The frontend
 

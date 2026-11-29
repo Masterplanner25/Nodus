@@ -1,15 +1,17 @@
 """The Nodus compiler written in Nodus agrees with the Python one (#173).
 
 `examples/selfhost/compiler.nd` ports `Compiler.compile_program`, its symbol
-table, the annotation lowering, and the workflow and goal lowering. It exists
-to measure what compiling Nodus in Nodus costs, and a measurement of a port
-that has drifted would describe some other program. So this holds it to the Python
-compiler, instruction and position for position, on a sample:
+table, the annotation lowering, and the workflow and goal lowering, and
+`optimizer.nd` ports `optimize_bytecode`. They exist to measure what compiling
+Nodus in Nodus costs, and a measurement of a port that has drifted would
+describe some other program. So this holds them to the Python compiler and
+optimizer, instruction and position for position, on a sample:
 - every branch the compiler has, in
   `tests/fixtures/selfhost/compile_constructs.nd`, every branch the
   lowering has, in `lower_constructs.nd`, and every branch of the annotations,
-  in `annotation_constructs.nd`, because the tracked corpus never reaches some
-  of them;
+  in `annotation_constructs.nd`, and every branch of the optimizer, in
+  `optimize_constructs.nd`, because the tracked corpus never reaches some of
+  them;
 - every compile error, one program each, which must be refused with the
   Python compiler's message, line and column;
 - the expression compiler example;
@@ -30,20 +32,22 @@ sys.path.insert(0, str(_REPO / "src"))
 sys.path.insert(0, str(_REPO))
 
 import tools.selfhost_check as selfhost_check  # noqa: E402
+from nodus.compiler.optimizer import optimize_bytecode  # noqa: E402
 from nodus.runtime.diagnostics import LangSyntaxError  # noqa: E402
-from tools.selfhost_check import SelfHosted, check_file, compile_error_text, exact_difference  # noqa: E402
+from tools.selfhost_check import SelfHosted, check_file, compile_error_text, exact_difference, untag  # noqa: E402
 
 _SAMPLE = (
     "tests/fixtures/selfhost/compile_constructs.nd",
     "tests/fixtures/selfhost/lower_constructs.nd",
     "tests/fixtures/selfhost/annotation_constructs.nd",
+    "tests/fixtures/selfhost/optimize_constructs.nd",
     "examples/expr_compiler.nd",
     "src/nodus/stdlib/loop.nd",
     "examples/selfhost/compiler.nd",
 )
 
 _PHASES = ("lex", "parse", "compile")
-_PROBLEMS = ("compile_skipped", "compile_unsupported", "compile_error", "compile_diff",
+_PROBLEMS = ("compile_skipped", "compile_unsupported", "compile_error", "compile_diff", "optimize_diff",
              "parse_skipped", "parse_error", "parse_diff")
 
 
@@ -370,6 +374,52 @@ class TheSelfHostedCompilerAgrees(unittest.TestCase):
             row = check_file(self.sh, path, _PHASES, measure=False)
         self.assertIn("compile_diff", row)
 
+    def test_an_optimizer_difference_reaches_the_row(self):
+        real = selfhost_check.python_optimized
+
+        def one_more(src, *args, **kwargs):
+            out = real(src, *args, **kwargs)
+            out[0].append(["POP"])
+            return out
+
+        path = _REPO / "examples" / "expr_compiler.nd"
+        with mock.patch.object(selfhost_check, "python_optimized", one_more):
+            row = check_file(self.sh, path, _PHASES, measure=False)
+        self.assertNotIn("compile_diff", row)
+        self.assertIn("optimize_diff", row)
+
+    def test_hand_built_bytecode_optimizes_alike(self):
+        """Shapes the compiler never emits, so no source reaches them: a
+        `SETUP_TRY` whose `finally` is 0 or nil, a fusable pair whose second
+        instruction is a jump target, and a list constant before a compare."""
+        cases = {
+            "finally 0": [("JUMP", 1), ("SETUP_TRY", 4, 0), ("PUSH_CONST", 1), ("POP_TRY",), ("HALT",)],
+            "finally nil": [("JUMP", 1), ("SETUP_TRY", 4, None), ("PUSH_CONST", 1), ("POP_TRY",), ("HALT",)],
+            "field read at a jump target": [("LOAD_LOCAL_IDX", 0), ("LOAD_FIELD", "f"), ("JUMP_IF_FALSE", 1),
+                                            ("HALT",)],
+            "list constant": [("LOAD_LOCAL_IDX", 0), ("PUSH_CONST", [1]), ("EQ",), ("JUMP_IF_FALSE", 5),
+                              ("PUSH_CONST", 1), ("HALT",)],
+        }
+        program = (selfhost_check._IMPORTS + selfhost_check._TAG
+                   + "host_emit(tag(optimizer.optimize(host_bytecode())))\n")
+        given = {}
+        self.sh.rt.register_function("host_bytecode", lambda: given["value"], arity=0)
+        for label, code in cases.items():
+            with self.subTest(label):
+                locs = [(None, i + 1, 1) for i in range(len(code))]
+                expected = optimize_bytecode(list(code), {}, list(locs))
+                given["value"] = [[list(i) for i in code], {}, [], [list(loc) for loc in locs]]
+                self.sh.emitted = None
+                result = self.sh.rt.run_source(program, filename=str(selfhost_check._SELFHOST / "README.md"))
+                self.assertTrue(result.get("ok"), result.get("error"))
+                self.assertEqual(exact_difference(selfhost_check._listed(list(expected)),
+                                                  untag(self.sh.emitted)), "")
+
+    def test_the_optimizer_changes_the_fixture(self):
+        """Otherwise agreeing would prove nothing about the passes."""
+        row = check_file(self.sh, _REPO / "tests/fixtures/selfhost/optimize_constructs.nd", _PHASES, measure=False)
+        self.assertLess(row["instructions_optimized"], row["instructions_emitted"])
+
 
 class TheBytecodeComparisonIsExact(unittest.TestCase):
     """A constant's type is the only record of it, so the comparison cannot be
@@ -391,9 +441,21 @@ class TheBytecodeComparisonIsExact(unittest.TestCase):
         sh = SelfHosted()
         _, _, emitted, error = sh.run("bytecode", "let [a, b] = [1i, 2i]\n")
         self.assertIsNone(error)
-        constants = [i[1] for i in selfhost_check.untag(emitted)[0] if i[0] == "PUSH_CONST"]
+        raw, _optimized = selfhost_check.untag(emitted)
+        constants = [i[1] for i in raw[0] if i[0] == "PUSH_CONST"]
         self.assertIn(0.0, constants)
         self.assertIs(type(constants[constants.index(0.0)]), float)
+
+    def test_the_sign_of_zero_survives_and_is_compared(self):
+        # Floats cross as text, so the folded -0.0 arrives negative, and the
+        # comparison reads the sign that `==` ignores.
+        sh = SelfHosted()
+        _, _, emitted, error = sh.run("bytecode", "let z = -0.0\n")
+        self.assertIsNone(error)
+        _raw, optimized = selfhost_check.untag(emitted)
+        constants = [repr(i[1]) for i in optimized[0] if i[0] == "PUSH_CONST"]
+        self.assertIn("-0.0", constants)
+        self.assertNotEqual(exact_difference([0.0], [-0.0]), "")
 
 
 if __name__ == "__main__":
