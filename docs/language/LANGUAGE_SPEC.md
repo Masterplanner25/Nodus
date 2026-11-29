@@ -676,7 +676,7 @@ workflow is refused before any step runs (`kind: "workflow_error"`). Under
 `nodus run`, with the path shortened:
 
 ```
-Workflow_error error at w.nd:8:13: a step declares worker 'hardened-sandbox', but no worker dispatcher is registered, so it cannot run with the isolation it asked for. Run under `nodus serve` with a registered worker, pass `worker_dispatcher=` to NodusRuntime, or remove the declaration to run in-process.
+Workflow error at w.nd:8:13: a step declares worker 'hardened-sandbox', but no worker dispatcher is registered, so it cannot run with the isolation it asked for. Run under `nodus serve` with a registered worker, pass `worker_dispatcher=` to NodusRuntime, or remove the declaration to run in-process.
 ```
 
 Through 5.2.0 that case was silent, so a step declaring an isolation intent got

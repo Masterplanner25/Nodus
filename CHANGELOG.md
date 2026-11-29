@@ -26,6 +26,12 @@
   timeliness only: every resume, delivery and rehydration checks a wait's
   deadline itself, so an expired run is never resumed; it shows as `waiting`
   until a sweep succeeds.
+- **An error's prefix reads as words.** A kind with an underscore printed as
+  `Workflow_error error at w.nd:8:13: ...`, which users meet more since 6.0.0,
+  where #547 and #798 refuse with `kind: "workflow_error"`. It now prints
+  `Workflow error at ...`, and `circuit_open` prints `Circuit open error`. Only
+  the text changes. `error["kind"]`, which embedders match on, is untouched,
+  and every other prefix (`Type error`, `Syntax error`, ...) reads as before.
 
 ### Tooling
 
