@@ -1,0 +1,142 @@
+// Every branch examples/selfhost/lowering.nd has, for tests/test_selfhost_compiler.py.
+// It is compiled, not run, and the Python compiler must accept it.
+let shared = 1i
+workflow plain {
+    step only {
+        return 1i
+    }
+}
+workflow cells(mode, label) {
+    state count = 0i
+    state total = 0i with { merge: "sum" }
+    state items = [] with { merge: "append" }
+    state tags = [] with { merge: "union" }
+    state config = {"a": 1i} with { durable: false }
+    state seen = 0i with { barrier: true }
+    state log = record {entries: []}
+    step read_params {
+        let local = mode + label
+        print(local)
+        return count
+    }
+    step writes after read_params {
+        count = count + 1i
+        count += 2i
+        total += 5i
+        items += [1i]
+        tags += ["t"]
+        config["a"] = 2i
+        config["b"]["c"] = 3i
+        log.entries = [1i]
+        seen = 1i
+        return read_params
+    }
+    step reader after writes {
+        print(total)
+        print(seen)
+        return writes
+    }
+    step barrier_reader {
+        return seen
+    }
+    step shadows after reader {
+        let count = 100i
+        let [total, extra] = [1i, 2i]
+        for (let i = 0i; i < 2i; i = i + 1i) {
+            print(i)
+        }
+        for item in [count, shared] {
+            print(item)
+        }
+        while (count > 99i) {
+            count = count - 1i
+        }
+        try {
+            throw "x"
+        } catch err {
+            print(err)
+        } finally {
+            print(count)
+        }
+        try {
+            print(seen)
+        } finally {
+            print("done")
+        }
+        fn helper(x) {
+            return x + count
+        }
+        let f = fn(y) { return y }
+        let r = record {k: count, m: {"n": seen}}
+        let s = "interp \(count) and \(seen)"
+        let picked = match mode {
+            "a" => count,
+            _ => 0i,
+        }
+        if (count > 0i) {
+            print(r)
+        } else {
+            print(s)
+        }
+        return [helper(1i), f(2i), -count, !true, extra, picked, reader]
+    }
+}
+workflow fanout {
+    step source {
+        return [1i, 2i, 3i]
+    }
+    step each_item each item in source {
+        return item * 2i
+    }
+    step guarded after source when (reached("ready") && !reached("stop")) || reached("go") {
+        checkpoint "mid"
+        return source
+    }
+    step undo compensates source {
+        print("undo")
+    }
+    step ready_point after source {
+        checkpoint "ready"
+        checkpoint "stop"
+        checkpoint "go"
+        return 0i
+    }
+}
+workflow acting {
+    step tool_call {
+        action tool "search.web" with { q: "x" }
+    }
+    step agent_call {
+        action agent "helper" with { task: "y" }
+    }
+    step put {
+        action memory_put "k" 1i
+    }
+    step get {
+        action memory_get "k"
+    }
+    step emitting {
+        print("before")
+        action emit "event.done" with { ok: true }
+    }
+    step empty_body {
+    }
+}
+goal reach {
+    state progress = 0i
+    step work {
+        progress = progress + 1i
+        checkpoint "good_enough"
+        return progress
+    }
+}
+goal pursue over fanout {
+    until reached("ready") || !reached("stop")
+    budget { max_iterations: 3i, deadline_ms: 1000i, limits: { tokens: 10i } }
+    retry from "mid"
+}
+goal bounded over fanout {
+    until reached("ready")
+    budget { max_iterations: 2i }
+}
+print(plain)

@@ -1,51 +1,49 @@
 # A Nodus frontend and compiler written in Nodus
 
 `lexer.nd` and `parser.nd` are ports of `src/nodus/frontend/lexer.py` and
-`src/nodus/frontend/parser.py`, and `compiler.nd` of the bytecode compiler,
-`src/nodus/compiler/compiler.py`. They exist to answer one question for #173:
-what would it cost for Nodus to compile itself?
+`src/nodus/frontend/parser.py`. `compiler.nd` ports the bytecode compiler,
+`src/nodus/compiler/compiler.py`, and the workflow and goal lowering it calls.
+They exist to answer one question for #173: what would it cost for Nodus to
+compile itself?
 
 ## Nodus compiling itself
 
-The three files here are lexed, parsed and compiled to bytecode by themselves,
-and the bytecode is identical to the Python compiler's, source positions
-included. On the development machine, CPython 3.11, nodus-lang 6.0.1, 2026-11-28:
+The three files here are lexed, parsed and compiled to bytecode by themselves.
+The bytecode is identical to the Python compiler's, positions included. On the
+development machine, CPython 3.11, nodus-lang 6.0.1, 2026-11-28:
 
 | | Lines | Lex | Parse | Compile | Total | Time |
 |---|---|---|---|---|---|---|
-| Self-hosted, with source positions | 2,952 | 3.83M | 2.42M | 1.83M | **8.08M** instructions | **4.54 s** |
-| The same files on `main`'s pipeline, which tracked none | 2,952 | | | | 7.49M | 3.88 s |
-| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 2,952 | | | | 8.08M | 13.1 s |
-| The Python frontend and compiler | 2,952 | | | | | 0.27 s |
-| *Earlier the same day, before positions, 2.1 GB free:* self-hosted | 2,858 | 3.65M | 2.18M | 1.31M | 7.14M | 2.70 s |
-| *the same, interpreted* | 2,858 | | | | 7.14M | 5.75 s |
+| Self-hosted, with the lowering | 3,761 | 4.94M | 3.11M | 2.36M | **10.4M** instructions | **6.53 s** |
+| Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 3,761 | | | | 10.4M | 16.8 s |
+| The Python frontend and compiler | 3,761 | | | | | 0.35 s |
+| *Before the lowering:* self-hosted, with positions | 2,952 | 3.83M | 2.42M | 1.83M | 8.08M | 4.54 s |
+| *the same files, before positions* | 2,952 | | | | 7.49M | 3.88 s |
+| *Before positions, 2.1 GB free* | 2,858 | 3.65M | 2.18M | 1.31M | 7.14M | 2.70 s |
 
-The first two rows ran alternately in one window, best of 3, with 1.6 GB of
-memory free. So did the last two. The times in this table depend on the
-machine's load, and load does not slow every run alike. Between the two windows,
-the Python compiler took the same time, while the self-hosted runs managed 1.4×
-(compiled) and 2.0× (interpreted) fewer instructions per second; they hold far
-more memory. What holds across windows:
-- **Self-hosted compilation runs 10-17× slower than the Python compiler** on
+Each window's Nodus rows ran alternately, best of 3, with 1.6-2.2 GB of memory
+free. Load does not slow every run alike. The Python compiler's time barely
+moves, while the self-hosted runs hold far more memory and swing 1.4-2×
+between windows. Ratios measured within one window hold; absolute times between
+windows do not. So:
+- **Self-hosted compilation runs 10-18× slower than the Python compiler** on
   CPython, depending on load.
-- **Compile-to-Python makes it 2-3× faster** than the interpreter.
+- **Compile-to-Python makes it 2.6× faster** than the interpreter.
 - **Source positions cost 8% more instructions and 17% more time**, against
   the same input in one window. The parser marks each node, and the compiler
   reads each node's position.
-- **Compiling is the cheapest phase**, at 22% of the instructions over the 86
-  files it compiles. Lexing is 48% and parsing 30%.
+- **Compiling is the cheapest phase**, at 23% of the instructions. Lexing is
+  47% and parsing 30%.
 
 Not yet ported: the optimizer, which the loader runs after the compiler; the
-`workflow` and `goal` lowerings; the annotations; and the compile errors (see
-`compiler.nd`). Their Python is about 2,200 lines, mostly
-the lowering (1,638) and the optimizer (555). `compiler.nd` is about two-thirds
-the length of `compiler.py`, so ported at that density they would add roughly
-1,500 lines, about 4,400 in all. At 2,700 instructions a line, as above, that
-is about 12M instructions. A complete self-hosted compiler compiling itself
-would then take about 5 s on CPython on a quiet machine, and about 7 s at the
-load of the first row. That is an estimate, built on the measurement above. It
-replaces the projection further down, made before any code generation existed:
-12-21M instructions, 11-19 s.
+`@retry` and `@exactly_once` annotations; and the compile errors (see
+`compiler.nd`). The optimizer is the large one, at 555 lines of Python. Ported,
+they would bring the files to roughly 4,300 lines. At the 2,800 instructions a
+line measured above, that is about 12M instructions. A complete self-hosted
+compiler compiling itself would then take 5-8 s on CPython, depending on load.
+That is an estimate, built on the measurement above. It replaces the
+projection further down, made before any code generation existed: 12-21M
+instructions, 11-19 s.
 
 ## The compiler
 
@@ -65,15 +63,15 @@ Over the corpus on 2026-11-28:
 
 | Result | Files |
 |---|---|
-| Bytecode identical, positions included | 86 |
+| Bytecode identical, positions included | 91 |
 | Different | 0 |
-| Unsupported: `workflow`, not ported yet | 4 |
+| Unsupported | 0 |
 | The Python compiler itself rejects it | 7 |
 
 The 7 are error fixtures: six formatter fixtures that export undefined names,
 and `tests/fixtures/selfhost/constructs.nd`, whose workflow is refused at
 lowering. `tests/fixtures/selfhost/compile_constructs.nd` reaches every branch
-the compiler has. Ten deliberate defects in `compiler.nd` were each caught by it,
+the compiler has. Ten deliberate defects in the compiler were each caught by it,
 at the first value that differs:
 - a float index emitted as an int;
 - #949's parameter rule dropped;
@@ -88,8 +86,47 @@ at the first value that differs:
 
 `tests/test_selfhost_compiler.py` runs a sample in the suite.
 
-Compiling costs about 82 instructions per token, or 153 per instruction
+Compiling costs about 84 instructions per token, or 154 per instruction
 emitted, against 109 per token for parsing. Before positions, it was 61 and 115.
+
+### The lowering
+
+A `workflow` or `goal` compiles to an ordinary map literal. Each step body
+becomes a function literal whose state-cell reads and writes go through a
+map, so no opcode is special to workflows. The lowering is the port of the
+compile-time half of `workflow_lowering.py`. It covers:
+- the state rewriter, with shadowing locals, `merge:` folds that contribute
+  rather than read, and `state_open_for_write` for indexed and field writes
+  (#822);
+- `barrier:` cells, with the reader edges inferred from a learning pass;
+- `each`, `compensates`, `when`, flow parameters and actions;
+- goals and goal pursuits.
+
+Like the Python rewriter, it does not enter a `match` expression or a `yield`.
+Its compile errors are not ported, because they only ever refuse a program.
+
+`tests/fixtures/selfhost/lower_constructs.nd` reaches every branch. Eight
+deliberate defects were each caught by it:
+- a state read left unrewritten;
+- barrier edges dropped;
+- a fold's `+=` lowered as a read-modify-write;
+- the step prelude out of order;
+- a step owner missing its flow's name;
+- a trailing action not returned;
+- an indexed write that does not open the cell;
+- shadowing ignored.
+
+**It is a section of `compiler.nd`, not its own module, on purpose.** As
+`lowering.nd`, it was reached by one call in `compile_stmt_body`. A module call
+is a `CALL_METHOD`, and compile-to-Python treats every function that can reach
+one as dynamic: compiled only when no coroutine is current. Reached through a
+module call itself, `compiler.nd` always has one (#1050). So the compiler's
+whole recursive core ran interpreted, 23% slower, on input with no workflow in
+it. In one module, all 97 of its functions compile, and the difference against
+the compiler before the lowering is 3.7%.
+
+Writing the lowering's fixture also found #1048: `nodus fmt` dropped a
+workflow's parameters, which turned the fixture into a different program.
 
 ### Positions
 
@@ -100,7 +137,7 @@ it merges branches Python writes twice (`return` with `yield`, say). A marked
 node ends with its position, a
 `record {line, col}`, after its fields. No field of any node is a record, so
 the position cannot be mistaken for one, and no field moves. The AST comparison
-includes positions, so all 97 tracked files hold `parser.nd` to the Python
+includes positions, so every tracked file holds `parser.nd` to the Python
 parser's marks, and three deliberate mismarkings were each caught.
 
 ## The frontend
