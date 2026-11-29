@@ -1099,6 +1099,31 @@ class WorkflowFrameworkRunner:
             record.wait.registered_at = revived_at
         return self.store.save_run(record)
 
+    def _run_graph_recording_a_raise(self, vm, graph: TaskGraph, graph_id: str, **kwargs):
+        """Run the graph; if it raises, record the run as failed, then re-raise.
+
+        Both callers mark the run `running` before this, and record its outcome
+        from the *result* after it. A raise skips that second half, so the run
+        stayed `running`, with no error and no claim, for good: `cleanup`
+        removes terminal runs only (#1043). The refusal of an unhonoured
+        `worker:` (#798) raises before any step runs, and the cycle check beside
+        it returns an error value and was recorded `failed`. Deciding it here
+        covers every raise, not just that one. `failed` stays resumable, so
+        nothing is lost by recording it.
+        """
+        try:
+            return run_task_graph(vm, graph, **kwargs)
+        except Exception as exc:
+            try:
+                record = self.store.get_run(graph_id)
+                if record is not None and record.status == RUN_STATUS_RUNNING:
+                    record.status = RUN_STATUS_FAILED
+                    record.last_error = str(exc) or type(exc).__name__
+                    self.store.save_run(record)
+            except Exception:  # the graph's own error is the one to report
+                pass
+            raise
+
     def start_graph(self, vm, graph: TaskGraph):
         graph = register_graph(graph)
         _gid = graph.graph_id
@@ -1140,7 +1165,7 @@ class WorkflowFrameworkRunner:
         # not to undo. A bare `run_graph` never gets one and is unaffected.
         graph.cancel_check = lambda: self.run_is_cancelled(graph_id)
         try:
-            result = run_task_graph(vm, graph)
+            result = self._run_graph_recording_a_raise(vm, graph, graph_id)
             status, last_error = _result_status(result)
             record = self.store.get_run(graph_id)
             if record is not None:
@@ -1437,7 +1462,7 @@ class WorkflowFrameworkRunner:
                 if checkpoint is not None:
                     record.current_checkpoint = checkpoint
                 self.store.save_run(record)
-            result = run_task_graph(vm, graph, resume_state=state)
+            result = self._run_graph_recording_a_raise(vm, graph, graph_id, resume_state=state)
             # #497: drift is warned on stderr and emitted as an event, but a
             # program reacting to it needs it where the answer lands. Present
             # only when true -- an absent key means the pinned source still
