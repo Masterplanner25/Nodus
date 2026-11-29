@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1043: a workflow that raises is recorded as `failed`, not left `running`.**
+  The runner marks a run `running` and records its outcome from what the graph
+  returns. A raise skipped that step, so the run stayed `running`, with no error
+  and no claim. `nodus workflow cleanup` removes terminal runs only, so it was
+  never cleared. Every program refused for a `worker:` with no dispatcher
+  (#798, since 6.0.0) left one of these. Now any raise out of the graph, on
+  start or on resume, records the run `failed` with the error, and the error
+  still propagates as before. A run cancelled meanwhile stays `cancelled`.
+  Runs already left `running` by 6.0.0 or 6.0.1 are not changed by this.
+
 ## [6.0.1] - 2026-11-28
 
 Fixes found after 6.0.0. Nothing changes behaviour a program relies on: the one
