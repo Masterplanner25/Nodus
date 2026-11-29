@@ -75,7 +75,15 @@
 > [the migration note](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/v5.0-deny-by-default.md) and
 > [#405](https://github.com/Masterplanner25/Nodus/issues/405).
 
-**Recent:** 6.0.0 is the major the 5.x warnings were for: see the box above
+**Recent:** 6.0.1 fixes three things found after 6.0.0. A `nodus serve`
+sweeper no longer stops for good when its SQLite workflow store file is deleted.
+The store recreates its tables and warns once, and the sweeper records the error
+and keeps going. The default runner's background sweep warns once when it fails,
+where it used to hide every error. Error messages read `Workflow error at ...`
+rather than `Workflow_error error at ...`. `nodus check --staged` now says what
+is staged for 7.0.0, which is nothing yet.
+
+6.0.0 is the major the 5.x warnings were for: see the box above
 and the migration guide. Plain `nodus check` now reports what the old staged
 scans found, as an error where the scan is exact and a warning where the run
 decides. Durable coroutines need no setup now that SQLite is the default

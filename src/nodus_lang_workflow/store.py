@@ -1389,13 +1389,22 @@ class SQLiteWorkflowStore(WorkflowStore):
         self._warned_recreated = True
         import warnings
 
-        warnings.warn(
-            f"the workflow store file {self.path} was missing, so it was "
-            f"recreated empty: any runs it held are gone. Something removed it "
-            f"while this store was in use (#1035).",
-            RuntimeWarning,
-            stacklevel=4,
-        )
+        try:
+            warnings.warn(
+                f"the workflow store file {self.path} was missing, so it was "
+                f"recreated empty: any runs it held are gone. Something removed it "
+                f"while this store was in use (#1035).",
+                RuntimeWarning,
+                stacklevel=4,
+            )
+        except Warning:
+            # Under `-W error` the warning is raised as an exception, here inside
+            # `_connect` with the connection already open: raising would leak it
+            # (on Windows, a held file), and on a server's sweeper thread it is
+            # not the `sqlite3.Error` the sweep survives. The store has already
+            # recovered, so the notice is dropped rather than turned into a
+            # failure of the operation that recovered.
+            pass
 
     @contextmanager
     def _managed_conn(self):

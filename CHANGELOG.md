@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [6.0.1] - 2026-11-28
+
+Fixes found after 6.0.0. Nothing changes behaviour a program relies on: the one
+text change is the error prefix, and `error["kind"]` is unchanged.
+
 ### Fixes
 
 - **#1035: a server's sweeper no longer dies if its SQLite workflow store file
@@ -15,6 +20,9 @@
     (`RuntimeWarning`) that it was recreated empty, since the runs it held are
     gone. It checks for the table, not the file: in WAL mode, deleting the
     database and then its `-wal` can leave a file that exists with no table.
+    Under `-W error` the notice is dropped rather than raised, since raising it
+    inside the connect that had just recovered would fail that operation and
+    leak its connection.
   - **The server sweep records a SQLite error** in `GET /runtime`'s
     `workflow_sweep.error` and keeps running, as it already did for `OSError`.
     Any other error still raises.
@@ -25,7 +33,9 @@
   `warning: ...`), naming the error, and keeps sweeping. A failure costs
   timeliness only: every resume, delivery and rehydration checks a wait's
   deadline itself, so an expired run is never resumed; it shows as `waiting`
-  until a sweep succeeds.
+  until a sweep succeeds. Under `-W error` (pytest's `filterwarnings = error`
+  among them) the warning is dropped rather than raised, since raising on that
+  thread would end it.
 - **An error's prefix reads as words.** A kind with an underscore printed as
   `Workflow_error error at w.nd:8:13: ...`, which users meet more since 6.0.0,
   where #547 and #798 refuse with `kind: "workflow_error"`. It now prints

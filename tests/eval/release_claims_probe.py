@@ -4396,6 +4396,119 @@ def probe_no_stale_5_21_0_current(repo: Path):
     return "no document still calls 5.21.0 the current release"
 
 
+@probe("6.0.1: a SQLite store whose file is deleted recovers, warns once, and holds under -W error (#1035)")
+def probe_601_store_recovers():
+    import tempfile
+    import warnings as _warnings
+
+    from nodus_lang_workflow.store import SQLiteWorkflowStore
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        path = os.path.join(td, "store.sqlite3")
+        store = SQLiteWorkflowStore(path=path)
+        store.create_run(run_id="g1", graph_id="g1", workflow_name="w", execution_kind="workflow")
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(path + suffix):
+                os.remove(path + suffix)
+        with _warnings.catch_warnings(record=True) as caught:
+            _warnings.simplefilter("always")
+            assert store.list_runs() == [], "a deleted store did not come back empty"
+        assert [w for w in caught if "recreated empty" in str(w.message)], "no notice that runs were lost"
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(path + suffix):
+                os.remove(path + suffix)
+        fresh = SQLiteWorkflowStore(path=path)
+        for suffix in ("", "-wal", "-shm"):
+            if os.path.exists(path + suffix):
+                os.remove(path + suffix)
+        with _warnings.catch_warnings():
+            _warnings.simplefilter("error")
+            assert fresh.list_runs() == [], "-W error turned the recovery into a failure"
+    return "recreated with its schema, one notice, and -W error does not fail the recovery"
+
+
+@probe("6.0.1: the default runner's background sweep warns once on failure and never raises")
+def probe_601_autosweep_reports():
+    import warnings as _warnings
+
+    from nodus_lang_workflow import runner as runner_module
+    from nodus_lang_workflow.runner import AutoSweepWarning
+
+    class _Failing:
+        def expire_wait_timeouts(self):
+            raise OSError("store unreadable")
+
+    state: dict = {}
+    with _warnings.catch_warnings(record=True) as caught:
+        _warnings.simplefilter("always")
+        runner_module._auto_sweep_once(_Failing(), state)
+        runner_module._auto_sweep_once(_Failing(), state)
+    found = [w for w in caught if issubclass(w.category, AutoSweepWarning)]
+    assert len(found) == 1, [str(w.message) for w in found]
+    assert "OSError: store unreadable" in str(found[0].message), str(found[0].message)
+    with _warnings.catch_warnings():
+        _warnings.simplefilter("error")
+        runner_module._auto_sweep_once(_Failing(), {})
+    return "one warning naming the error; quiet after; no raise under -W error"
+
+
+@probe("6.0.1: an error's prefix reads as words, and error['kind'] is unchanged")
+def probe_601_error_prefix():
+    from nodus.runtime.errors import format_error_payload
+
+    text = format_error_payload({"type": "runtime", "kind": "workflow_error",
+                                 "message": "m", "path": "w.nd", "line": 1, "column": 2})
+    assert text.startswith("Workflow error at w.nd:1:2: m"), text
+    assert format_error_payload({"type": "runtime", "kind": "type", "message": "m"}) == "Type error: m"
+    result = run_nd('workflow w {\n    step a with { worker: "gpu" } { return 1i }\n}\nrun_workflow(w)\n')
+    assert not result.get("ok"), "an unhonoured worker: ran"
+    assert (result.get("error") or {}).get("kind") == "workflow_error", result.get("error")
+    return "'Workflow error at ...'; kind still workflow_error; Type error unchanged"
+
+
+@probe("6.0.1: the staged-flip register targets 7.0.0, with nothing staged")
+def probe_601_register_target():
+    import json
+
+    import nodus
+
+    data = json.loads((Path(nodus.__file__).parent / "support" / "staged_flips.json")
+                      .read_text(encoding="utf-8"))
+    assert data["target"] == "7.0.0", data["target"]
+    assert data["flips"] == {}, sorted(data["flips"])
+    return "target 7.0.0, 0 staged"
+
+
+@probe("README names the 6.0.1 surface")
+def probe_readme_names_601_surface(repo: Path):
+    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    missing = [n for n in ("6.0.1", "Workflow error at", "7.0.0") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.0.1 surface appears in the README"
+
+
+@probe("no stale '6.0.0 is current' claim survives")
+def probe_no_stale_6_0_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.0\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.0\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.0.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.0.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -4694,6 +4807,12 @@ def main() -> int:
     probe_600_migration_covers_landed(args.repo)
     probe_readme_names_600_surface(args.repo)
     probe_no_stale_5_21_0_current(args.repo)
+    probe_601_store_recovers()
+    probe_601_autosweep_reports()
+    probe_601_error_prefix()
+    probe_601_register_target()
+    probe_readme_names_601_surface(args.repo)
+    probe_no_stale_6_0_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

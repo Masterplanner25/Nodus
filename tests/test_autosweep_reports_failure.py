@@ -70,6 +70,13 @@ class OnePassTests(unittest.TestCase):
     def test_it_never_raises(self):
         runner_module._auto_sweep_once(_Runner(RuntimeError("x")), {"warned": True})
 
+    def test_it_never_raises_with_warnings_as_errors(self):
+        """`-W error` turns the warning into an exception; on the sweep thread
+        that would end the thread, so the pass must swallow it."""
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            runner_module._auto_sweep_once(_Runner(OSError("disk gone")), {})
+
 
 class TheThreadSurvives(unittest.TestCase):
     def test_a_failing_store_does_not_stop_the_loop(self):
