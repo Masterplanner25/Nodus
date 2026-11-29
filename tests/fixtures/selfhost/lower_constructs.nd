@@ -139,4 +139,22 @@ goal bounded over fanout {
     until reached("ready")
     budget { max_iterations: 2i }
 }
+// A cell both folded and a barrier: the inferred edges satisfy the fold's
+// readers. And a nested write to a barrier cell still writes it on every pass.
+workflow composed {
+    state total = 0i with { merge: "sum", barrier: true }
+    state table = {} with { barrier: true }
+    step one {
+        total += 1i
+        table["k"]["j"] = 1i
+        return 1i
+    }
+    step two {
+        total += 2i
+        return 2i
+    }
+    step reader {
+        return [total, table]
+    }
+}
 print(plain)

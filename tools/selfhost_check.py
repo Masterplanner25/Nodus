@@ -17,8 +17,11 @@ runs, driven as the module loader drives it: the instructions, every
 function's `FunctionInfo` fields, the resets the optimizer may drop, and each
 instruction's source position (`code_locs`). It is
 compared type for type, so a float constant `0.0` and an int `0` differ. A
-program using a construct the Nodus compiler does not handle yet is reported
-as unsupported, naming the construct, and is not counted as a disagreement.
+program the Python compiler refuses must be refused by the Nodus one with the
+same message, line and column. One the module loader refuses before compiling
+is skipped. A program using a construct the Nodus compiler does not handle yet
+is reported as unsupported, naming the construct, and is not counted as a
+disagreement.
 
     python -m tools.selfhost_check                  # every tracked .nd file
     python -m tools.selfhost_check FILE ...         # just these
@@ -92,11 +95,15 @@ _PROGRAMS = {
     "base": _IMPORTS + "let src = host_source()\n",
     "lex": _IMPORTS + "let toks = lexer.tokenize(host_source())\n",
     "parse": _IMPORTS + "let ast = parser.parse_source(host_source())\n",
-    "compile": _IMPORTS + "let out = compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\")\n",
+    "compile": (
+        _IMPORTS
+        + "let out = compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\", host_builtins())\n"
+    ),
     "bytecode": (
         _IMPORTS
         + _TAG
-        + "host_emit(tag(compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\")))\n"
+        + "host_emit(tag(compiler.compile_program(parser.parse_source(host_source()), \"<selfhost>\", "
+        + "host_builtins())))\n"
     ),
     "tokens": (
         _IMPORTS
@@ -147,17 +154,35 @@ def python_ast(src: str) -> list:
     return to_lists(Parser(tokenize(src)).parse())
 
 
+class LoaderRejects(Exception):
+    """The module loader refused the program before the compiler saw it."""
+
+
+def compile_error_text(exc: LangSyntaxError) -> str:
+    """A compile error as compiler.nd throws it: `compile error at LINE:COL: MESSAGE`."""
+    def part(v):
+        return "nil" if v is None else str(v)
+    return f"compile error at {part(exc.line)}:{part(exc.col)}: {exc.msg}"
+
+
 def python_bytecode(src: str, module_id: str = "<selfhost>") -> list:
     """`[code, functions, uncaptured_resets, code_locs]` from the Python compiler, unoptimized.
 
     Driven as `ModuleLoader._compile_module` drives it: the tree carries its
     module, `qualified` maps each definition to itself, and the builtin names are
-    the default set. `imports` only feeds the compiler's errors (it cannot change
-    the code of a program that compiles), so it is left empty.
+    the default set. `imports` is left empty, which only matters to the
+    compiler's errors: an imported name is never reported as undefined. The
+    Nodus compiler is given the same, so the two refuse the same programs.
+
+    Raises `LoaderRejects` when `collect_module_info` refuses the program, which
+    is the loader's check rather than the compiler's.
     """
     ast = Parser(tokenize(src)).parse()
     set_module_on_tree(ast, module_id)
-    info = collect_module_info(ast, module_id, "")
+    try:
+        info = collect_module_info(ast, module_id, "")
+    except LangSyntaxError as exc:
+        raise LoaderRejects(str(exc)) from exc
     info.imports = {}
     info.qualified = {name: name for name in info.defs}
     compiler = Compiler(module_infos={module_id: info}, module_defs_index={},
@@ -226,6 +251,10 @@ class SelfHosted:
         self.rt = NodusRuntime(max_steps=None, timeout_ms=None)
         self.rt.register_function("host_source", lambda: self.source, arity=0)
         self.rt.register_function("host_emit", self._emit, arity=1)
+        # A map from each builtin name to true, the set compiler.nd takes. Built
+        # here so building it is not counted as compiling.
+        builtins = {name: True for name in sorted(BUILTIN_NAMES)}
+        self.rt.register_function("host_builtins", lambda: dict(builtins), arity=0)
 
     def _emit(self, text):
         self.emitted = text
@@ -306,7 +335,21 @@ def check_file(
     if "compile" in phases and not any(k in row for k in ("parse_skipped", "parse_error", "parse_diff")):
         try:
             expected_code = python_bytecode(src)
-        except Exception as exc:  # the Python compiler refusing is a fact about the file
+        except LoaderRejects as exc:
+            row["compile_skipped"] = f"the module loader rejects it: {exc}"
+        except LangSyntaxError as exc:
+            # The compiler's refusal is part of what it does, so it is compared.
+            expected_error = compile_error_text(exc)
+            _, _, emitted, error = sh.run("bytecode", src)
+            if error is not None and error.startswith("unsupported: "):
+                row["compile_unsupported"] = error.removeprefix("unsupported: ")
+            elif error == expected_error:
+                row["compile_refused"] = exc.msg
+            elif error is None:
+                row["compile_diff"] = f"the Python compiler refuses it ({expected_error}), the Nodus compiler does not"
+            else:
+                row["compile_diff"] = f"expected {expected_error!r}, got {error!r}"
+        except Exception as exc:  # anything else is a fact about the file
             row["compile_skipped"] = f"Python compiler rejects it: {type(exc).__name__}: {exc}"
         else:
             row["instructions_emitted"] = len(expected_code[0])
@@ -393,7 +436,8 @@ def main(argv: list[str] | None = None) -> int:
         if "compile" in phases:
             compiled = [r for r in checked if "compile_instructions" in r]
             unsupported = [r for r in checked if "compile_unsupported" in r]
-            refused = [r for r in checked if "compile_skipped" in r]
+            refused = [r for r in checked if "compile_refused" in r]
+            skipped = [r for r in checked if "compile_skipped" in r]
             if compiled:
                 com_i = sum(r["compile_instructions"] for r in compiled)
                 com_s = sum(r["compile_seconds"] for r in compiled)
@@ -403,8 +447,8 @@ def main(argv: list[str] | None = None) -> int:
                       f"{com_i / max(emitted, 1):.1f} per instruction emitted) over "
                       f"{len(compiled)} files, {com_s:.2f}s")
             same = len([r for r in compiled if "compile_diff" not in r])
-            print(f"bytecode: {same} identical, {len(unsupported)} unsupported, "
-                  f"{len(refused)} the Python compiler rejects")
+            print(f"bytecode: {same} identical, {len(refused)} refused with the same error, "
+                  f"{len(unsupported)} unsupported, {len(skipped)} refused by the module loader")
         print(f"{len(failures)} file(s) disagree")
     return 1 if failures else 0
 
