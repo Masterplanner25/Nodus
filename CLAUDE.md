@@ -737,6 +737,11 @@ If they disagree, fix that before anything else.
 Patch releases for bug fixes and stability graduations; a minor bump requires a
 substantive feature addition. **Never bump without a corresponding PyPI publish.**
 
+**One exception, which wins: a release with a "not additive" row is a minor, even with no
+feature.** A patch reads as safe to take blindly, and a row says something can stop
+working. Decided by the maintainer at 5.15.0 and reaffirmed 2026-11-29. Details in
+`.claude/commands/release-sequence.md`, SemVer policy.
+
 What each release added is in `CHANGELOG.md`. If a working setup broke and you need to know
 whether the cause is a release or your change, see "What is *not* additive" in
 `.claude/commands/release-sequence.md`.
