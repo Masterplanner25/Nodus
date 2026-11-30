@@ -1,6 +1,6 @@
 # Debugging
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-11-29, against 6.0.2
 
 Nodus exposes two debugging entrypoints built on the same runtime debugger:
 
@@ -17,7 +17,8 @@ Run:
 nodus debug script.nd
 ```
 
-The interactive debugger starts paused before the first instruction.
+The interactive debugger starts paused before the first instruction, at a
+`(nodusdb)` prompt.
 
 Supported commands:
 
@@ -84,7 +85,13 @@ Execution starts paused at entry so the client can register breakpoints before c
 - Variables expose function arguments and locals as name/value pairs.
 - Script stdout and stderr are forwarded as DAP `output` events.
 
-### VS Code Example
+### VS Code
+
+The [Nodus extension](https://marketplace.visualstudio.com/items?itemName=MasterplanInfiniteWeave.nodus-lang)
+registers the `nodus` debug type and starts `nodus dap` itself, using the
+`nodus.executablePath` setting (default `nodus`, which must be on `PATH`). Its
+**Nodus: Debug File** command debugs the open file with no configuration. For a
+`launch.json` entry:
 
 ```json
 {
@@ -93,15 +100,17 @@ Execution starts paused at entry so the client can register breakpoints before c
     {
       "type": "nodus",
       "request": "launch",
-      "name": "Debug Nodus Script",
-      "debugServer": 0,
+      "name": "Debug Nodus File",
       "program": "${file}"
     }
   ]
 }
 ```
 
-If your client supports direct stdio adapter commands:
+Add `"projectRoot"` when imports should resolve from a directory other than the
+program's.
+
+For another client that starts a stdio adapter from a command:
 
 ```json
 {
@@ -113,5 +122,9 @@ If your client supports direct stdio adapter commands:
 ## Current Limitations
 
 - The adapter is single-session and single-threaded.
+- Any request not listed under Supported Requests, `threads` and
+  `configurationDone` included, gets an error response reading
+  `Unsupported command: <name>`. `initialize` reports
+  `supportsConfigurationDoneRequest: false`.
 - Variable inspection is shallow; values are rendered to strings and are not yet expandable.
 - Exception stop events and richer launch/attach flows are not implemented yet.

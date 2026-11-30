@@ -1,8 +1,18 @@
 # Nodus REPL
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-11-29, against 6.0.2
 
 The Nodus REPL is an interactive shell for quick experiments, bytecode inspection, and small development loops.
+
+> [!WARNING]
+> **From 5.4.0 to 6.0.2 the REPL runs only the first snippet of a session.**
+> Every later input whose text differs fails with `Compile error at <repl>:
+> module '<repl>' was already compiled from different source by this loader`,
+> so a function defined at the prompt cannot then be called
+> ([#1063](https://github.com/Masterplanner25/Nodus/issues/1063)). The
+> inspection commands below (`:ast`, `:dis`, `:type`, `:modules`) are not
+> affected. Until it is fixed, put multi-line experiments in a file and use
+> `nodus run`.
 
 Start it with:
 
@@ -26,10 +36,11 @@ The primary prompt is `nodus> `. Inside a project — a directory containing
 `nodus.toml` — it includes the project name: `nodus (myproject)> `. Continued
 input uses `... `.
 
-The REPL prints a banner on start:
+The REPL prints a banner on start, with the installed version in place of
+`X.Y.Z`:
 
 ```text
-4.1.1 REPL (type 'exit', 'quit', or ':quit' to quit)
+X.Y.Z REPL (type 'exit', 'quit', or ':quit' to quit)
 ```
 
 That version comes from the **installed** distribution (`importlib.metadata`),

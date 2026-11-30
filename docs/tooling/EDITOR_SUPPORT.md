@@ -1,19 +1,34 @@
 # Editor Support
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-11-29, against 6.0.2
 
-Nodus ships a small TextMate grammar and VS Code language configuration so `.nd` files get baseline syntax highlighting and file association.
+Editor support lives in the Nodus VS Code extension, not in this repository. It
+provides syntax highlighting, snippets and language configuration for `.nd`
+files, and it starts the language server (`nodus lsp`) and the debug adapter
+(`nodus dap`) that nodus-lang ships.
 
 ## VS Code
 
-The Nodus VS Code extension (`nodus-vscode`) is published on the VS Code Marketplace
+The Nodus VS Code extension (`nodus-vscode`) is published on the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MasterplanInfiniteWeave.nodus-lang)
 under publisher `MasterplanInfiniteWeave`. Install it by searching for "Nodus" in the
-VS Code Extensions panel, or find it at the Marketplace under `MasterplanInfiniteWeave`.
+VS Code Extensions panel.
+
+It adds three commands, **Nodus: Run File**, **Nodus: Format File** and
+**Nodus: Debug File**, and three settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `nodus.executablePath` | `"nodus"` | The `nodus` it runs for every command, the language server and the debugger. Must be on `PATH` unless absolute |
+| `nodus.lspCommand` | `[]` | Overrides the language-server command, e.g. `["python", "/path/to/nodus.py", "lsp"]` |
+| `nodus.reuseTerminal` | `false` | Reuses one "Nodus Run" terminal instead of opening a new one per run |
+
+The extension runs the **installed** `nodus`, so editor-side changes in a
+nodus-lang release reach VS Code when that release is installed.
 
 The extension source lives in its own repository,
-[`Masterplanner25/nodus-vscode`](https://github.com/Masterplanner25/nodus-vscode)
-(local checkout: `C:\dev
-odus-vscode`). To install from source:
+[`Masterplanner25/nodus-vscode`](https://github.com/Masterplanner25/nodus-vscode).
+To install from source:
 
 1. Clone that repository and open it in VS Code.
 2. Command palette: `Developer: Install Extension from Location...` and select the folder.
@@ -56,9 +71,14 @@ Sample file:
 ## Snippets
 
 VS Code snippets include common constructs for:
-- imports (plain, alias, named)
-- functions (plain/export)
-- loops (`for`, `while`) and `if/else`
+- functions (with and without a return type), `let`, and records
+- imports (module and named)
+- control flow: `if`, `if/else`, `while`, a counting `while`, and `for … in`
+- `try/catch` and `try/catch/finally`
+- workflows: `workflow` blocks, `step` (plain, with a dependency, with options),
+  running a workflow, `goal` blocks and `goal … over`
+- coroutines and channels: a `spawn` and a channel pattern
+- `print` and a `check` helper
 
 ## Language Configuration
 
@@ -66,13 +86,17 @@ The VS Code configuration sets:
 - line comment: `//`
 - brackets: `{}`, `[]`, `()`
 - auto-closing pairs: braces, brackets, parentheses, double quotes
+- indentation after `{`, folding on braces, and `// ` continued on Enter inside a
+  line comment
 
 ## Language Server
 
-For diagnostics, completion, hover, and go-to-definition support, use the Nodus LSP server:
+Diagnostics, completion, hover and go-to-definition come from the Nodus language
+server, which the extension starts when a `.nd` file opens. Another editor can
+run it directly:
 
 - Start it with `nodus lsp`
-- Documentation: `docs/tooling/LSP.md`
+- Documentation: [LSP.md](LSP.md)
 
 The current implementation uses stdio JSON-RPC and reuses the existing parser/compiler/tooling pipeline for diagnostics.
 
@@ -87,10 +111,11 @@ Diagnostics clear automatically after fixes when the server republishes an empty
 
 ## IDE Debugging
 
-For IDE debugging support, use the Nodus debug adapter:
+The extension registers the `nodus` debug type and starts the Nodus debug
+adapter itself. Another client can run it directly:
 
 - Start it with `nodus dap`
-- Documentation: `docs/tooling/DEBUGGING.md`
+- Documentation: [DEBUGGING.md](DEBUGGING.md)
 
 The adapter reuses the existing runtime debugger for breakpoints, stepping, stack traces, and variable inspection.
 
@@ -101,4 +126,4 @@ The adapter reuses the existing runtime debugger for breakpoints, stepping, stac
 
 ## Future Ideas
 
-- Expand the LSP with richer semantic analysis and editor-specific packaging.
+- Expand the LSP with richer semantic analysis.

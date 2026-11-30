@@ -14,6 +14,17 @@
   piling up again. The release probes that required the README to name every
   past release's features now check `CHANGELOG.md` and that record for earlier
   releases, and still the README alone for the release being cut.
+- **`docs/tooling/` checked against 6.0.2, by running each command.**
+  `PACKAGE_MANAGER.md` documented two `nodus add` forms that do not exist: a
+  version constraint (ignored) and `--path` for a local dependency (`--path`
+  names the project). `LSP.md` and `DEBUGGING.md` showed VS Code settings and
+  a launch configuration the extension does not use; it starts both servers
+  itself. CI has six jobs, not three. `docs/README.md` no longer names a
+  version (it said v4.0.7). Three defects found on the way are filed and
+  marked in the docs where a reader would hit them: the REPL runs only the
+  first snippet of a session, since 5.4.0 (#1063); `nodus add` ignores a
+  constraint and pins the latest version, even outside it (#1064); and a path
+  dependency with no `nodus.toml` fails with a bare `[Errno 2]` (#1065).
 
 ## [6.0.2] - 2026-11-29
 

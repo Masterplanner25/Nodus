@@ -1,6 +1,6 @@
 ﻿# Testing Nodus
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-11-29, against 6.0.2
 
 This document describes testing philosophy and how to run and write tests for the Nodus language.
 
@@ -13,22 +13,26 @@ This document describes testing philosophy and how to run and write tests for th
 
 ## Running Tests
 
+Run these from the repository root. `PYTHONPATH=src` makes Python load the
+working tree rather than an installed `nodus-lang`; on Windows PowerShell, set
+`$env:PYTHONPATH = "src"` first.
+
 Run the full suite (preferred — matches CI):
 
 ```bash
-PYTHONPATH="C:/dev/Coding Language/src" python -m pytest tests/ -q
+PYTHONPATH=src python -m pytest tests/ -q
 ```
 
 Run a single test module:
 
 ```bash
-PYTHONPATH="C:/dev/Coding Language/src" python -m pytest tests/test_task_graph.py -v
+PYTHONPATH=src python -m pytest tests/test_task_graph.py -v
 ```
 
 Run a single test case:
 
 ```bash
-PYTHONPATH="C:/dev/Coding Language/src" python -m pytest tests/test_task_graph.py::TaskGraphTests::test_task_retry_success -v
+PYTHONPATH=src python -m pytest tests/test_task_graph.py::TaskGraphTests::test_task_retry_success -v
 ```
 
 The suite also supports `python -m unittest discover -s tests -v` — CI runs both runners. Use pytest for coverage reporting and selective deselection of timing-sensitive tests.
@@ -115,7 +119,7 @@ the first instruction of the program itself is at index 1.
 
 Note: `compile_source()` is fully removed as of v1.0 (public re-export in v0.9.0,
 function body in v1.0). New tests must use `ModuleLoader` or `NodusRuntime`. See
-`DEPRECATIONS.md` for the migration guide.
+`docs/governance/DEPRECATIONS.md` for the migration guide.
 
 Keep compiler tests focused on specific lowering behavior (e.g., short-circuiting, destructuring, closures).
 
@@ -165,7 +169,8 @@ Guidelines:
 
 ## CI Pipeline
 
-`ci.yml` runs **three** parallel jobs: `security`, `probes` and `test`.
+`ci.yml` runs **six** parallel jobs: `security`, `probes`, `py310-floor`,
+`pypy`, `compiled` and `test`.
 
 **Security job** — the sandbox and path-traversal files only:
 
@@ -181,7 +186,17 @@ builds, from a temp directory, with `--require-installed`. About 18s, and off
 the `test` job's critical path. It does not replace Gate 10b at release time; it
 removes the window where a probe could go stale unnoticed.
 
-**Test job** — fifteen steps, in order:
+**py310-floor job** — installs the built wheel into a clean Python 3.10 venv and
+imports and runs it there, so the declared 3.10 floor is tested rather than
+asserted.
+
+**pypy job** — the full `pytest` suite under PyPy, then times the self-hosted
+frontend (`python -m tools.selfhost_check`).
+
+**compiled job** — the full `pytest` suite with every eligible function
+compiled to Python, then the same self-hosted timing.
+
+**Test job** — sixteen steps, in order:
 
 1. Set up Python
 2. Install dependencies
@@ -193,11 +208,12 @@ removes the window where a probe could go stale unnoticed.
 8. **Doc-vs-code gate** — `python -m tools.nodus_gate.cli --all`
 9. **Unit tests** — `python -m unittest discover -s tests -v`
 10. **Pytest** — `python -m pytest -q`
-11. **Coverage** — `--cov=src/nodus --cov-fail-under=70`, timing-sensitive tests deselected
-12. Install build tooling
-13. **Build wheel** — `python -m build --wheel`
-14. **Installed wheel smoke test** — `python -m unittest tests.test_distribution_smoke -v`
-15. **Example suite** — `python nodus.py test-examples`
+11. **Time the self-hosted frontend on CPython** — `python -m tools.selfhost_check`
+12. **Coverage** — `--cov=src/nodus --cov-fail-under=70`, with one timing-sensitive test deselected
+13. Install build tooling
+14. **Build wheel** — `python -m build --wheel`
+15. **Installed wheel smoke test** — `python -m unittest tests.test_distribution_smoke -v`
+16. **Example suite** — `python nodus.py test-examples`
 
 Steps 9 and 10 are not redundant: the two runners have caught different
 failures. During the #411 work CI's unittest step failed on two tests pytest
@@ -232,7 +248,9 @@ python nodus.py fmt --check <file>
 ```
 
 **Always `python nodus.py fmt`, never `nodus.exe fmt`.** CI loads the formatter
-from `src/`; `nodus.exe` in `.venv` is whatever release was last installed there.
+from `src/`. A `nodus.exe` runs whatever tree its venv was given: an editable
+install runs `src/`, but a regular install is whatever release was last
+installed there, and nothing reinstalls it.
 Using the wrong one writes a format that diverges from what CI checks, which is
 the writer-vs-checker split that broke the format gate repeatedly.
 
@@ -309,12 +327,16 @@ or `test_workflow_dsl.py` — those were fixed separately and are not on this li
 
 ### A local full-suite run is not a gate
 
-This box's timing has been intermittently bad in ways that have never been fully
-explained: subprocess tests with 10s timeouts failing intermittently with a
-different test named each run, and wall-clock drifting from ~7 to ~18 minutes
-with nothing else running, while CI on a clean runner passed every PR in 5–6
-minutes. It comes and goes within a single day, so **one clean measurement does
-not clear it.**
+A development machine's timing is not reliable enough to judge a run by. On
+the maintainer's machine, subprocess tests with 10s timeouts failed
+intermittently with a different test named each run, and wall-clock drifted
+from ~7 to ~18 minutes, while CI on a clean runner passed every PR in 5–6
+minutes. The cause, established on 2026-09-08, is running out of physical
+memory: a subprocess spawn touches cold pages, and under memory pressure each
+one is a blocking disk read, so the tests with subprocess timeouts are the ones
+that break. It comes and goes within a single day, so **one clean measurement
+does not clear it.** `tests/CLAUDE.md` has the measurements and how to check
+free memory.
 
 Prefer targeted runs over the areas you touched, then push and let CI arbitrate.
 If you see failures that move between runs and a suite that is suddenly twice as
