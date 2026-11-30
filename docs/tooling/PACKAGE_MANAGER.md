@@ -1,6 +1,6 @@
 ﻿# Package Manager
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-11-29, against 6.0.2
 
 Nodus includes a minimal, local-first package manager intended for small automation projects.
 
@@ -35,7 +35,12 @@ utils = "1.0.0"
 
 Supported sources:
 - version requirements resolved from a registry (local or remote HTTP)
-- `{ path = "./relative/path" }` for local dependencies
+- `{ path = "./relative/path" }` for local dependencies. **The directory must be
+  a Nodus project**, with its own `nodus.toml` giving `[package]` `name` and
+  `version`; the lockfile records that version. A directory of `.nd` files with
+  no manifest currently fails `install` with a bare
+  `[Errno 2] No such file or directory: '.../nodus.toml'`
+  ([#1065](https://github.com/Masterplanner25/Nodus/issues/1065)).
 
 ### Semver constraint syntax
 
@@ -64,18 +69,30 @@ Resolution is tooling-only. Runtime execution never contacts the network.
 
 ## Commands
 
-- `nodus init` initializes `nodus.toml`, `src/main.nd`, and `.nodus/modules/`
-- `nodus install` installs dependencies from the manifest
-- `nodus install --registry <url>` installs using the specified HTTP registry URL
-- `nodus add <package> "<constraint>"` adds a registry dependency to `nodus.toml` (e.g. `nodus add mypackage "^1.0.0"`), installs it, and updates `nodus.lock`
-- `nodus add <package> --path <rel-path>` adds a local path dependency
+- `nodus init` initializes `nodus.toml`, `src/main.nd`, `.nodus/cache/` and `.nodus/modules/`
+- `nodus install` installs dependencies from the manifest, honouring `nodus.lock`
+- `nodus install --registry <url> [--registry-token <token>]` installs using the specified HTTP registry
+- `nodus update` re-resolves every dependency to the latest version the manifest allows, and rewrites `nodus.lock`
+- `nodus add <package>` adds the **latest version in the local registry** (`.nodus/registry.toml`) to `nodus.toml` as an exact pin, installs it, and updates `nodus.lock`. It does not read an HTTP registry
 - `nodus remove <package>` removes a dependency from `nodus.toml`, prunes the local install, and updates `nodus.lock`
-- `nodus package-list` lists resolved dependencies and lockfile status
-- `nodus login [--registry <url>]` stores a registry token interactively in `~/.nodus/config.toml`
-- `nodus logout [--registry <url>]` removes a stored registry token
+- `nodus login [--registry <url>]` stores a registry token, read from a hidden prompt, in `~/.nodus/config.toml`
+- `nodus logout [--registry <url>]` removes a stored registry token, with no confirmation
 - `nodus publish [--registry <url>] [--registry-token <token>]` publishes the current project to a registry
 
-`nodus deps` is reserved for the runtime module dependency graph used by incremental compilation.
+Every project command takes `--project-root PATH` (alias `--path`) to act on a
+project other than the current directory. **`--path` names the project, not a
+dependency.**
+
+To depend on a version range or on a local path, write it into `[dependencies]`
+by hand and run `nodus install`. `nodus add` takes neither: a second argument
+such as `nodus add mypackage "^1.0.0"` is currently ignored, and the latest
+version is pinned even when the range excludes it
+([#1064](https://github.com/Masterplanner25/Nodus/issues/1064)).
+
+`nodus deps` prints the runtime module dependency graph used by incremental
+compilation (`.nodus/deps.json`) as JSON. It does not list packages: the hidden
+legacy command `nodus package-list` does, one `name: source` line per
+dependency (`registry`, `path:<dir>` or `not installed`).
 
 ## Lockfile
 `nodus.lock` records the resolved dependency set in a deterministic array-of-tables format.
@@ -344,5 +361,5 @@ package authors fine-grained control over what is included.
 ## Notes
 - The package manager is local-first and keeps runtime execution separate from manifest parsing and dependency resolution.
 - Legacy manifests that place `name` and `version` at the top level still load, but new projects should use `[package]`.
-- Module resolution checks project modules first, then `.nodus/modules`, then stdlib.
+- A bare import name is resolved against the project root, then `.nodus/modules`, then the stdlib, then pip-installed packages; a `package:module` import goes to `.nodus/modules/<package>/` and then pip-installed packages. The full rules are in [PROJECTS.md](PROJECTS.md#resolution-order).
 - Published versions are immutable. The registry returns 409 Conflict if you attempt to publish an existing version. Use a new version number in `nodus.toml` for each publish.

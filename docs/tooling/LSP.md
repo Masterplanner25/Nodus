@@ -1,6 +1,6 @@
 # Nodus Language Server
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-11-29, against 6.0.2
 
 Nodus includes a Language Server Protocol implementation for editor integration.
 
@@ -9,6 +9,7 @@ Nodus includes a Language Server Protocol implementation for editor integration.
 The server supports:
 
 - `initialize`
+- `initialized` (accepted, no action)
 - `shutdown`
 - `exit`
 - `textDocument/didOpen`
@@ -105,18 +106,28 @@ nodus lsp
 
 The server speaks standard JSON-RPC with `Content-Length` framing on stdin/stdout.
 
-## VS Code Example
+## VS Code
 
-You can wire the server into VS Code with a local language client extension or a generic LSP client. A minimal `settings.json` example for clients that support direct stdio configuration looks like this:
+The [Nodus extension](https://marketplace.visualstudio.com/items?itemName=MasterplanInfiniteWeave.nodus-lang)
+starts the server itself when a `.nd` file opens. Two settings control which
+server it starts:
 
 ```json
 {
-  "nodus.languageServer.command": "nodus",
-  "nodus.languageServer.args": ["lsp"]
+  "nodus.executablePath": "nodus",
+  "nodus.lspCommand": []
 }
 ```
 
-If you are using `tasks.json` or a custom client launcher, the equivalent command is:
+With `nodus.lspCommand` empty, the extension runs `nodus.executablePath` with the
+argument `lsp`. Set `nodus.lspCommand` to run something else, for example a
+development checkout: `["python", "/path/to/nodus.py", "lsp"]`.
+
+The extension starts the **installed** `nodus`, so a change to this server
+reaches VS Code only through a nodus-lang release or an `lspCommand` pointing at
+a checkout.
+
+For another editor's generic LSP client, the command is:
 
 ```json
 {
@@ -130,7 +141,10 @@ If you are using `tasks.json` or a custom client launcher, the equivalent comman
 - The implementation reuses the existing lexer, parser, compiler, import resolver, and lightweight type analysis helpers.
 - The server keeps open documents in memory and reparses on each `didOpen` and `didChange`.
 - Workspace diagnostics are computed in tooling/runtime analysis code; the LSP server only coordinates affected modules and publishes results.
-- Text synchronization is currently full-document sync.
+- Text synchronization is currently full-document sync (`textDocumentSync: 1`).
+- `textDocument/didClose` is not handled, so a closed document stays in the
+  server's memory for the rest of the session. Any other request gets an error
+  response; other notifications are ignored.
 
 ## Current Limitations
 

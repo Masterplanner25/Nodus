@@ -1,6 +1,6 @@
 # Nodus Documentation
 
-**Current stable version:** v4.0.7 · [CHANGELOG](../CHANGELOG.md) · [PyPI](https://pypi.org/project/nodus-lang/)
+[CHANGELOG](../CHANGELOG.md) · [PyPI](https://pypi.org/project/nodus-lang/)
 
 This directory contains all technical documentation for Nodus. Start with the
 [Getting Started guide](guide/getting-started.md) if you are new.
@@ -85,11 +85,10 @@ and bytecode. Required reading for contributors and embedders.
 | File | Contents |
 |---|---|
 | `LSP.md` | Language Server Protocol implementation |
-| `DAP.md` | Debug Adapter Protocol implementation |
-| `DEBUGGER.md` | Interactive debugger commands |
-| `DEBUGGING.md` | Full debugging guide |
+| `DEBUGGING.md` | `nodus debug` and the `nodus dap` adapter: commands, DAP requests, launch arguments |
+| `DAP.md`, `DEBUGGER.md` | Pointers to `DEBUGGING.md`, kept so old links resolve |
 | `EDITOR_SUPPORT.md` | VS Code extension and editor setup |
-| `TESTING.md` | `nodus test` runner reference |
+| `TESTING.md` | Running and writing tests for Nodus itself, and what CI runs. For testing your own `.nd` code with `nodus test`, see [the testing guide](guide/testing.md) |
 | `REPL.md` | `nodus repl` reference |
 | `PACKAGE_MANAGER.md` | `nodus.toml`, `nodus install`, registry protocol |
 | `PROJECTS.md` | `nodus init` and project layout |
