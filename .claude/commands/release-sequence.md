@@ -22,6 +22,8 @@ Release order — the whole sequence, not just the publish half:
    refreshed `tools/issue_states.json` in the release PR. At 5.16.0, before the
    phase existed, four `[Unreleased]` entries still called #180 open
 2. Bump both version files — **and finish every `README.md` edit now, before step 6.**
+   **Pick the number first: a release that adds a "not additive" row is a minor**, even
+   with no feature (SemVer policy below; 6.0.1 and 6.0.2 broke this).
    `pyproject.toml` sets `readme = "README.md"`, so the README *is* the PyPI long
    description: whatever it says at tag time is what the project page shows forever, and
    release immutability means no re-upload. This was missed at 5.0.1 — the banner fix
@@ -179,6 +181,19 @@ Full release checklist: `docs/release.md`.
 **What each release added is in `CHANGELOG.md`, not here.** A narrative per release
 lived in this section and duplicated the changelog it was copied from. What follows
 is only what the changelog cannot tell you at a glance.
+
+### A release with a row below is a minor
+
+**Decide the version from this table, not only from "is there a feature".** If the
+release adds a row to "What is *not* additive", it is a **minor**, even when it adds no
+feature and every row is a fix. A patch reads as *safe to take blindly*, and a row says
+something that worked can stop. Decided by the maintainer at 5.15.0, which went out as a
+minor where the feature rule pointed at a patch. Reaffirmed on 2026-11-29.
+
+The rule was recorded only in a session handoff until then, and two releases broke it:
+**6.0.1** (the error-prefix row) and **6.0.2** (the `sweep` mode row) each shipped as a
+patch. Both are published and immutable; the rows stand as they are. Check this before
+step 2's bump: write the release's rows first, then pick the number.
 
 ### What is *not* additive, 5.3.0 onward
 
