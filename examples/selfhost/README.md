@@ -7,7 +7,10 @@ lowerings it calls, and `optimizer.nd` the optimizer the module loader runs
 after it, `src/nodus/compiler/optimizer.py`.
 They exist to answer one question for #173: what would it cost for Nodus to
 compile itself? About 8 s on CPython, 10× the Python pipeline, and #173 closed
-on that answer (2026-11-29).
+on that answer (2026-11-29). The same day it was decided that this pipeline does
+not become the default compiler; it stays a proof and a check against the Python
+one. The VM stays in Python too: a VM written in Nodus would be one interpreter
+inside another.
 
 ## Nodus compiling itself
 

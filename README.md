@@ -715,29 +715,23 @@ available, no import needed.
 
 ## Where This Is Going
 
-Nodus will bootstrap itself — compile itself in itself. The lexer, parser, AST
-lowering, bytecode generation and VM evaluation get rewritten in Nodus.
+Nodus compiles itself in itself. [`examples/selfhost/`](https://github.com/Masterplanner25/Nodus/tree/main/examples/selfhost)
+holds a lexer, parser, compiler and optimizer written in Nodus, 4,817 lines, and
+they produce the same bytecode as the Python pipeline, positions included. The
+goal constrains design: a feature that would stop Nodus compiling itself, or need
+a separate "systems" subset to work around, is treated as evidence the
+abstraction level is wrong.
 
-It is a long-term goal rather than a near-term one, but it is a decided
-direction, and it constrains design now: a feature that would make bootstrapping
-impossible, or need a separate "systems" subset to work around, is treated as
-evidence the abstraction level is wrong.
-
-The proof-of-concept exists — [`examples/expr_compiler.nd`](https://github.com/Masterplanner25/Nodus/blob/main/examples/expr_compiler.nd)
-is a lexer, recursive-descent parser and evaluator written entirely in Nodus. The
-semantics are there, and the opcode set has been frozen since v1.0; 5.17.0
-added three fused instructions through the post-freeze extension process, and
-all 52 are stable. Runtime throughput is the honest blocker: on the order of **1M
-instructions/sec** on CPython, a little less on a compiler workload. Compiling
-hot functions to Python (Experimental, opt-in since 5.17.0) runs the parser
-written in Nodus about 2.3× faster. Nodus runs on **PyPy** unmodified,
-and once its JIT is warm that is roughly **16× on both** a hot loop and
-`expr_compiler.nd` — though PyPy is slower to start and no faster for short
-programs, so it suits a long run like a compiler compiling itself rather than
-`nodus run`. Measured 2026-11-11
-([#173](https://github.com/Masterplanner25/Nodus/issues/173)); re-derive with
-`python -m tools.benchmark_runtime` rather than quoting these. See
-[Language Vision §Bootstrapping](https://github.com/Masterplanner25/Nodus/blob/main/docs/language/LANGUAGE_VISION.md#bootstrapping-long-term-goal).
+Two things are decided (2026-11-29). **The Python compiler stays the default**:
+the self-hosted one takes about 7.7 s to compile its own source on CPython,
+roughly 10× the Python pipeline's 0.81 s, so it is a proof and a check rather
+than what `nodus run` uses. **The VM stays in the host**: a VM written in Nodus
+would run on the Python VM, one interpreter inside another. Throughput no longer
+blocks the compiler half, which is why
+[#173](https://github.com/Masterplanner25/Nodus/issues/173) is closed.
+Re-derive the figures with `python -m tools.selfhost_check` rather than quoting
+them. See
+[Language Vision §Bootstrapping](https://github.com/Masterplanner25/Nodus/blob/main/docs/language/LANGUAGE_VISION.md#bootstrapping).
 
 ## Documentation
 

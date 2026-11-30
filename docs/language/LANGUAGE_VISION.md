@@ -128,26 +128,31 @@ runtime libraries. 10 deferred items tracked on the v5.0 milestone. See
 `docs/governance/LIBRARY_ECOSYSTEM.md` for the three-tier library
 ecosystem architecture.
 
-## Bootstrapping (long-term goal)
+## Bootstrapping
 
-Nodus is going to bootstrap itself — to compile itself in itself. The compiler
-and core runtime get rewritten in Nodus: lexer, parser, AST lowering, bytecode
-generation, and VM evaluation.
+Nodus compiles itself in itself. `examples/selfhost/` holds a lexer, parser,
+compiler (with the workflow, goal and annotation lowerings) and optimizer
+written in Nodus, 4,817 lines. They compile themselves to the bytecode the
+Python pipeline produces, positions included, and the `selfhost_check` tool
+compares the two on every tracked `.nd` file.
 
-This is a long-term goal, not a near-term one, and the distinction matters in
-only one direction: it is far off, not undecided. It is a direction the language
-is being built toward, and it already constrains design today. A feature that
-would make bootstrapping impossible, or that would need a separate "systems"
-subset to work around, is treated as a signal that the abstraction level is
-wrong — that is a rule with teeth, not a preference.
+The goal shapes design, and that part has teeth. A feature that would stop
+Nodus compiling itself, or that would need a separate "systems" subset to work
+around, is treated as a signal that the abstraction level is wrong.
 
-**Where it stands.** The compiler half is written. `examples/selfhost/` holds
-a lexer, parser, compiler (with the workflow, goal and annotation lowerings)
-and optimizer written in Nodus, 4,817 lines. They compile themselves to the
-bytecode the Python pipeline produces, positions included, and the
-`selfhost_check` tool compares the two on every tracked `.nd` file.
+**Decided 2026-11-29, with the measurement below:**
 
-**Throughput no longer blocks the compiler half** ([#173](https://github.com/Masterplanner25/Nodus/issues/173),
+- **The Python compiler stays the default.** The self-hosted pipeline is a
+  proof and a check: it shows the language can express its own compiler, and
+  `selfhost_check` holds it to the Python pipeline's output. It is not shipped
+  as the compiler `nodus run` uses, because it costs about 10× the time.
+- **The VM stays in the host.** Bootstrapping is the compiler pipeline: lexer,
+  parser, lowering, bytecode generation and optimization. VM evaluation
+  written in Nodus would run on the Python VM, one interpreter inside another,
+  and no compiler-side work removes that cost. This section used to list "VM
+  evaluation" among the parts to be rewritten in Nodus; it no longer does.
+
+**Throughput no longer blocks it** ([#173](https://github.com/Masterplanner25/Nodus/issues/173),
 closed 2026-11-29). The pipeline compiling its own four files, measured
 2026-11-29 in one window, best of two, 26.15M instructions in every run:
 
@@ -159,16 +164,9 @@ closed 2026-11-29). The pipeline compiling its own four files, measured
 | PyPy 7.3 (3.11), compile-to-Python on | 11.7 s |
 | The Python frontend, compiler and optimizer | 0.81 s |
 
-That is about 10× the Python pipeline, roughly 1.6 ms per line, paid once per
-changed file, because the bytecode cache reuses a module's bytecode until the
-file's modification time changes. Whether the
-self-hosted compiler should replace the Python one is a decision about that
-latency, not a throughput limit. Re-derive these figures rather than quoting
-them; `examples/selfhost/README.md` has the history.
-
-**What is not yet in place is the VM half.** The vision includes VM evaluation
-written in Nodus. Run on the Python VM, that is one interpreter inside another,
-a cost no compiler-side work removes; it has not been attempted.
+That is about 10× the Python pipeline, roughly 1.6 ms per line. Re-derive these
+figures rather than quoting them; `examples/selfhost/README.md` has the
+history.
 
 The rest of this section is the throughput record that led there.
 
