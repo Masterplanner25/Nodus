@@ -315,3 +315,15 @@ the suite passes on the pure-Python fallback.
 - **Status:** Verified.
 - **Applies when:** Gate 10a reports `nodus-native-memory-engine` failing only
   `TestNativeExtensionLoaded`.
+
+## EXP-016: a Bash loop over `path:item` pairs finds no file at a path that exists
+
+Every iteration reports the checkout missing, though the directory is there.
+
+- **Cause:** splitting a `"C:\dev\x:item"` pair on `:` cuts at the drive letter's colon
+  first, so the path becomes `C` and the rest shifts into the item.
+- **Resolution:** use a separator that cannot appear in a Windows path, such as `|`
+  (`"C:/dev/x|item"`, then `${pair%%|*}` and `${pair#*|}`).
+- **Evidence:** the 5.17.0 cycle, 2026-11-22, in a loop over companion checkouts.
+- **Status:** Verified.
+- **Applies when:** a shell loop splits pairs that include a Windows path.

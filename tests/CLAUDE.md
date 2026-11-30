@@ -114,6 +114,11 @@ attributed instead of puzzled over.
 If you see failures that move between runs and a suite that is suddenly 2× slower,
 check free memory, then re-run the failing test alone, then push.
 
+**A test that fails on a PR that cannot have caused it, such as a docs-only PR, is not
+that PR's failure.** Check the other CI run of the same commit first. Then diagnose the
+test before re-running it: a re-run without a diagnosis is "re-run until green". At
+#942 the diagnosis found a real test flaw (#943).
+
 **Flaky test fix pattern — timing headroom:**
 Tests that race a sleep against a timeout need **5–10x headroom**, not 2x. Under full-suite parallel
 load, a 20ms sleep takes longer than 20ms wall-clock. Rule: if the test sleeps N ms and the code
@@ -169,7 +174,11 @@ a green test that checked nothing.
    text**. The source scanners (step guards, `# v6-flip` markers, door lists) catch what
    behavioural runs miss;
 2. `nodus_gate --all`. A `6.0.0` in a comment fails `--flips`;
-3. the release probes (`tests/eval/release_claims_probe.py`), a harness no gate phase runs;
+3. the release probes (`tests/eval/release_claims_probe.py`), a harness no gate phase runs.
+   `main()` calls probes from an explicit list, so a new `@probe` that is not added there
+   never runs and the total stays put. **Check that the count moved.** At 6.0.2, six new
+   probes ran only on the second try. And a probe must not need an optional extra:
+   CI's probes job has no `nodus-lang[retry]`, so an `@retry` program fails there;
 4. `python -m unittest` over the new test file plus its alphabetical neighbours. CI runs
    single-process `unittest discover`, and per-file `pytest` cannot see cross-file
    pollution.
