@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### Security
+
+- **A capability flag set after a VM is built now withholds its builtins.**
+  `allow_subprocess`, `allow_network` and `allow_env` withheld their builtins
+  only when the VM was constructed; assigning one afterwards changed the flag
+  and left the real builtins installed. Two places confine a VM that way:
+  - **`nodus serve`.** A default server refused `import "std:subprocess"`,
+    `std:http` and `std:env`, and ran the same capabilities called directly:
+    `subprocess_run`, the `http_*` builtins and `env_get` all worked for
+    submitted code, with no `--allow-*` flag. Present since 5.10.0, which
+    introduced the server's denials (#754). That release's tests used only the
+    module forms.
+  - **A workflow resume under a confined `NodusRuntime`.** When a resume can't
+    reuse the registered VM, it runs on a derived child, and the child held the
+    real builtins whatever the runtime denied.
+
+  The three flags are properties now, and setting one re-applies its gate
+  through `BuiltinRegistry.register_gated_group`, the same call construction
+  makes. `tests/test_gated_builtins_follow_the_flag.py` covers every gated
+  builtin in both directions, a derived VM, the resume child and the direct
+  form over the server. `nodus run` is unchanged: it was permissive, and still
+  is.
+
 ### Tooling
 
 - **The README describes Nodus again, instead of logging releases.** It is also

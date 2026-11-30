@@ -4,6 +4,14 @@ from nodus.builtins.nodus_builtins import BuiltinInfo
 from nodus.runtime.capability import GATED_BUILTINS, GatedBuiltinGroup
 
 
+#: The module that registers each gated group's real builtins.
+_GATED_MODULES: dict[str, str] = {
+    "allow_env": "env",
+    "allow_network": "http_module",
+    "allow_subprocess": "subprocess_module",
+}
+
+
 def _denied_reason(what: str, grant: str) -> str:
     """Say how to grant the capability, not merely that it is absent.
 
@@ -81,6 +89,24 @@ class BuiltinRegistry:
     def entries(self) -> dict[str, BuiltinInfo]:
         return self._entries
 
+    def register_gated_group(self, vm, flag: str) -> None:
+        """Install the real builtins for *flag*'s group, or its refusing stubs.
+
+        The one place that decision is made. `register_all` calls it at
+        construction, and the VM's `allow_*` setters call it whenever a flag
+        changes afterwards. Before that second caller existed, a flag assigned
+        after construction changed the attribute and left the other group
+        installed, which is how `nodus serve` came to run `subprocess_run(...)`
+        for submitted code while refusing `import "std:subprocess"`.
+        """
+        if getattr(vm, flag, True):
+            import importlib
+
+            module = importlib.import_module(f"nodus.builtins.{_GATED_MODULES[flag]}")
+            module.register(vm, self)
+        else:
+            self.block_group(vm, GATED_BUILTINS[flag])
+
     def register_all(self, vm) -> None:
         """Register all extracted builtin category groups onto this registry.
 
@@ -99,11 +125,7 @@ class BuiltinRegistry:
         _coroutine.register(vm, self)
         from nodus.builtins import collections as _collections
         _collections.register(vm, self)
-        if getattr(vm, "allow_env", True):
-            from nodus.builtins import env as _env
-            _env.register(vm, self)
-        else:
-            self.block_group(vm, GATED_BUILTINS["allow_env"])
+        self.register_gated_group(vm, "allow_env")
         from nodus.builtins import time_module as _time
         _time.register(vm, self)
         from nodus.builtins import hash_module as _hash
@@ -112,16 +134,8 @@ class BuiltinRegistry:
         _encoding.register(vm, self)
         from nodus.builtins import secrets_module as _secrets
         _secrets.register(vm, self)
-        if getattr(vm, "allow_network", True):
-            from nodus.builtins import http_module as _http
-            _http.register(vm, self)
-        else:
-            self.block_group(vm, GATED_BUILTINS["allow_network"])
-        if getattr(vm, "allow_subprocess", True):
-            from nodus.builtins import subprocess_module as _subprocess
-            _subprocess.register(vm, self)
-        else:
-            self.block_group(vm, GATED_BUILTINS["allow_subprocess"])
+        self.register_gated_group(vm, "allow_network")
+        self.register_gated_group(vm, "allow_subprocess")
         from nodus.builtins import tool_module as _tool
         _tool.register(vm, self)
         from nodus.builtins import test_module as _test
