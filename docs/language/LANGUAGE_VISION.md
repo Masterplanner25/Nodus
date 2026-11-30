@@ -128,24 +128,49 @@ runtime libraries. 10 deferred items tracked on the v5.0 milestone. See
 `docs/governance/LIBRARY_ECOSYSTEM.md` for the three-tier library
 ecosystem architecture.
 
-## Bootstrapping (long-term goal)
+## Bootstrapping
 
-Nodus is going to bootstrap itself — to compile itself in itself. The compiler
-and core runtime get rewritten in Nodus: lexer, parser, AST lowering, bytecode
-generation, and VM evaluation.
+Nodus compiles itself in itself. `examples/selfhost/` holds a lexer, parser,
+compiler (with the workflow, goal and annotation lowerings) and optimizer
+written in Nodus, 4,817 lines. They compile themselves to the bytecode the
+Python pipeline produces, positions included, and the `selfhost_check` tool
+compares the two on every tracked `.nd` file.
 
-This is a long-term goal, not a near-term one, and the distinction matters in
-only one direction: it is far off, not undecided. It is a direction the language
-is being built toward, and it already constrains design today. A feature that
-would make bootstrapping impossible, or that would need a separate "systems"
-subset to work around, is treated as a signal that the abstraction level is
-wrong — that is a rule with teeth, not a preference.
+The goal shapes design, and that part has teeth. A feature that would stop
+Nodus compiling itself, or that would need a separate "systems" subset to work
+around, is treated as a signal that the abstraction level is wrong.
 
-**Where it stands.** `examples/expr_compiler.nd` is a working lexer,
-recursive-descent parser and evaluator written entirely in Nodus, so the shape
-of the task is already expressible. What is not yet in place:
+**Decided 2026-11-29, with the measurement below:**
 
-- **Throughput.** Self-hosting means the compiler compiling itself, and the
+- **The Python compiler stays the default.** The self-hosted pipeline is a
+  proof and a check: it shows the language can express its own compiler, and
+  `selfhost_check` holds it to the Python pipeline's output. It is not shipped
+  as the compiler `nodus run` uses, because it costs about 10× the time.
+- **The VM stays in the host.** Bootstrapping is the compiler pipeline: lexer,
+  parser, lowering, bytecode generation and optimization. VM evaluation
+  written in Nodus would run on the Python VM, one interpreter inside another,
+  and no compiler-side work removes that cost. This section used to list "VM
+  evaluation" among the parts to be rewritten in Nodus; it no longer does.
+
+**Throughput no longer blocks it** ([#173](https://github.com/Masterplanner25/Nodus/issues/173),
+closed 2026-11-29). The pipeline compiling its own four files, measured
+2026-11-29 in one window, best of two, 26.15M instructions in every run:
+
+| | Time |
+|---|---:|
+| CPython 3.11, compile-to-Python on (the default) | **7.7 s** |
+| CPython 3.11, interpreted | 20.8 s |
+| PyPy 7.3 (3.11), interpreted | 8.5 s |
+| PyPy 7.3 (3.11), compile-to-Python on | 11.7 s |
+| The Python frontend, compiler and optimizer | 0.81 s |
+
+That is about 10× the Python pipeline, roughly 1.6 ms per line. Re-derive these
+figures rather than quoting them; `examples/selfhost/README.md` has the
+history.
+
+The rest of this section is the throughput record that led there.
+
+- **Throughput (the record).** Self-hosting means the compiler compiling itself, and the
   pipeline is ~2,300 lines of lexer/parser/AST plus ~1,900 lines of compiler.
   Measured 2026-11-11 on CPython 3.11 and PyPy 7.3 (3.11), best of three, with
   instruction counts from the VM's own counter:
@@ -191,9 +216,12 @@ of the task is already expressible. What is not yet in place:
   runners, so the ratio is approximate. That workload is 190 short runs: each
   of 95 files is lexed in one and parsed in another, averaging about 57k
   instructions apiece. Most of them end before the JIT pays off. The ~16× above
-  is one run of 13M instructions. A compiler compiling itself is one long run,
-  so it should sit nearer the second figure than the first; that has not been
-  measured, because the compiler does not exist yet.
+  is one run of 13M instructions. A compiler compiling itself was expected to
+  sit nearer the second figure than the first. **Measured on 2026-11-29, it does
+  not:** PyPy compiled the self-hosted pipeline 2.4× faster than interpreted
+  CPython, and slower than CPython with compile-to-Python (table above). Each
+  of the four files is its own run of about 6.5M instructions, and the code
+  compile-to-Python generates runs slower on PyPy than PyPy's interpretation.
 
   Two things already recovered on CPython: the VM no longer retains an event
   per call and return that nothing read, which was a third of throughput and
@@ -201,10 +229,9 @@ of the task is already expressible. What is not yet in place:
   ([#522](https://github.com/Masterplanner25/Nodus/issues/522)), and the CLI no
   longer imports a web server on every command (#777). CPython 3.14 is within
   noise of 3.11; upgrading is not a free win.
-- **String slicing.** `std:strings` has no substring or slice, so a lexer must
-  index character by character. `expr_compiler.nd` does exactly that and says so.
-
-Two gaps this list used to name are closed. **Closure mutation** of an outer
+Three gaps this list used to name are closed. **String slicing**: `substring`,
+`str_span` and `str_span_until` are builtins (#961, #962), and the self-hosted
+lexer uses them in place of indexing character by character. **Closure mutation** of an outer
 `let` works, at function scope always and at module scope since 5.8.0
 ([#671](https://github.com/Masterplanner25/Nodus/issues/671); #156 had claimed
 otherwise). **Module privacy** exists: `export { … }` restricts what a module

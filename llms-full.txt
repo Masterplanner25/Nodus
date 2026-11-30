@@ -41,23 +41,17 @@ limits, and wire tool registries.
 
 ## Where Nodus Is Going
 
-Nodus will bootstrap itself — compile itself in itself. The lexer, parser, AST lowering,
-bytecode generation and VM evaluation get rewritten in Nodus. This is a decided long-term
-direction rather than an open question, and it constrains design today: a feature that would
-make bootstrapping impossible, or need a separate "systems" subset to work around, is treated
-as evidence the abstraction level is wrong.
+Nodus compiles itself in itself: `examples/selfhost/` holds a lexer, parser, compiler and
+optimizer written in Nodus (4,817 lines) that produce the same bytecode as the Python pipeline,
+positions included. The goal constrains design: a feature that would stop Nodus compiling itself,
+or need a separate "systems" subset to work around, is treated as evidence the abstraction level
+is wrong.
 
-Status: `examples/expr_compiler.nd` is a character-level lexer, recursive-descent parser and
-evaluator written entirely in Nodus, so the shape of the task is already expressible. The
-semantics are stable and the opcode set has been frozen since v1.0; 5.17.0 added three fused
-instructions through the post-freeze extension process (#969, `BYTECODE_VERSION` 5), and all 52 are stable.
-Compiling hot functions to Python (on by default since 5.19.0; `--no-compile` turns it off) runs the parser written
-in Nodus about 2.3× faster. The blocker is runtime throughput — on the order of 1M instructions/sec on CPython
-(measured 2026-11-11; re-derive with `tools/benchmark_runtime.py` rather than quoting it). PyPy
-runs Nodus with no changes and, once its JIT is warm, is ~16x on both a hot loop and the
-compiler workload; it starts slower and does not help short programs, so it fits a long run
-such as a compiler compiling itself rather than `nodus run` — plus one expressiveness gap: no
-string slice. (Closure mutation and module privacy, once listed here, both work.) See
+Decided 2026-11-29: the Python compiler stays the default (the self-hosted one compiles its own
+source in about 7.7 s on CPython, roughly 10x the Python pipeline), and the VM stays in the host
+(a VM written in Nodus would be one interpreter inside another). Throughput no longer blocks the
+compiler half, so #173 is closed. PyPy does not speed up the self-compile much: each file is a
+run too short for its JIT. Re-derive figures with `python -m tools.selfhost_check`. See
 `docs/language/LANGUAGE_VISION.md`.
 
 ---
