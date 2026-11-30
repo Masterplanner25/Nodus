@@ -288,3 +288,30 @@ record(s) in the file-backed JSON store at ...workflow_framework are not in it, 
   against empty run state of its own, so that case no longer arises there.
 - **Status:** Verified.
 - **Applies when:** working in a checkout, or a project, that ran workflows under 5.x.
+
+## EXP-015: Gate 10a fails nodus-native-memory-engine on its native-extension tests
+
+```
+ImportError: DLL load failed while importing _core: An Application Control policy has blocked this file.
+AssertionError: Rust extension not loaded — run maturin develop first
+```
+
+Three tests fail (`tests/test_invariants.py::TestNativeExtensionLoaded`), and the rest of
+the suite passes on the pure-Python fallback.
+
+- **Cause:** Windows Application Control on this machine refused the engine's compiled
+  `_core.cp311-win_amd64.pyd`. Unlike EXP-003, the file was neither new nor rebuilt: it
+  dated from June and had loaded the day before. The policy's verdict on an unchanged
+  file can change, so "already allowed" is not permanent.
+- **Resolution:** confirm it has nothing to do with nodus-lang before acting on the
+  gate's exit 1. From the engine checkout,
+  `python -I -c "import nodus_native_memory_engine._core"` imports no nodus-lang; if
+  it fails the same way, the failure is the machine's. Record it in the release's
+  `CREATOR_VALIDATION.md` and let the user decide whether to publish; the gate's
+  verdict is not overridden silently. Allowing the file in Windows Security, or a
+  build the policy accepts, clears it.
+- **Evidence:** the 6.0.2 cut, 2026-11-29. 6.0.1's Gate 10a, on 2026-11-28, passed the
+  same suite with 76 tests and the same `.pyd`. The user chose to proceed.
+- **Status:** Verified.
+- **Applies when:** Gate 10a reports `nodus-native-memory-engine` failing only
+  `TestNativeExtensionLoaded`.
