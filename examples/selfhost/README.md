@@ -6,7 +6,8 @@
 lowerings it calls, and `optimizer.nd` the optimizer the module loader runs
 after it, `src/nodus/compiler/optimizer.py`.
 They exist to answer one question for #173: what would it cost for Nodus to
-compile itself?
+compile itself? About 8 s on CPython, 10× the Python pipeline, and #173 closed
+on that answer (2026-11-29).
 
 ## Nodus compiling itself
 
@@ -20,6 +21,10 @@ included. On the development machine, CPython 3.11, nodus-lang 6.0.1:
 | Self-hosted, interpreted (`NODUS_COMPILE_FUNCTIONS=0`) | 4,817 | | | | | 26.2M | 27.1 s |
 | The Python frontend, compiler and optimizer | 4,817 | | | | | | 0.81 s |
 | The same, without the optimizer | 4,817 | | | | | | 0.60 s |
+| *Remeasured 2026-11-29, 1.3 GB free, best of 2:* self-hosted, compiled | 4,817 | | | | | 26.15M | 7.72 s |
+| *the same, interpreted* | 4,817 | | | | | 26.15M | 20.8 s |
+| *the same, PyPy 7.3, interpreted* | 4,817 | | | | | 26.15M | 8.48 s |
+| *the same, PyPy 7.3, compile-to-Python on* | 4,817 | | | | | 26.15M | 11.7 s |
 | *Everything but the optimizer, earlier the same day* | 4,178 | 5.47M | 3.44M | 2.66M | | 11.6M | 7.81 s |
 | *the same, interpreted* | 4,178 | | | | | 11.6M | 19.6 s |
 | *the same, the Python frontend and compiler* | 4,178 | | | | | | 0.40 s |
@@ -336,8 +341,12 @@ so the table's times are not a measurement of that difference.
   in two runs. The jobs run on different runners, so the ratio is approximate.
   PyPy's usual ~16× (`docs/language/LANGUAGE_VISION.md`) is for one long run.
   This check is 190 short ones, averaging about 57k instructions each, and most
-  end before the JIT pays off. Application Control on the development machine
-  blocks the local PyPy interpreter, so CI is where this is measured.
+  end before the JIT pays off. This README said Application Control blocked
+  the local PyPy interpreter; on 2026-11-29 `.venv-pypy` ran the complete
+  self-compile (table at the top). **PyPy does not reach its ~16× there
+  either:** 2.4× over interpreted CPython, and slower than CPython with
+  compile-to-Python, because each file is its own run of about 6.5M
+  instructions and compile-to-Python's generated code runs slower on PyPy.
 
 *(Superseded 2026-11-28 by the measurement at the top of this file. This
 projection was made before `compiler.nd` existed, and before compile-to-Python.)*

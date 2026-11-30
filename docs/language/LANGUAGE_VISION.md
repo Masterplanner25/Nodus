@@ -141,11 +141,38 @@ would make bootstrapping impossible, or that would need a separate "systems"
 subset to work around, is treated as a signal that the abstraction level is
 wrong — that is a rule with teeth, not a preference.
 
-**Where it stands.** `examples/expr_compiler.nd` is a working lexer,
-recursive-descent parser and evaluator written entirely in Nodus, so the shape
-of the task is already expressible. What is not yet in place:
+**Where it stands.** The compiler half is written. `examples/selfhost/` holds
+a lexer, parser, compiler (with the workflow, goal and annotation lowerings)
+and optimizer written in Nodus, 4,817 lines. They compile themselves to the
+bytecode the Python pipeline produces, positions included, and the
+`selfhost_check` tool compares the two on every tracked `.nd` file.
 
-- **Throughput.** Self-hosting means the compiler compiling itself, and the
+**Throughput no longer blocks the compiler half** ([#173](https://github.com/Masterplanner25/Nodus/issues/173),
+closed 2026-11-29). The pipeline compiling its own four files, measured
+2026-11-29 in one window, best of two, 26.15M instructions in every run:
+
+| | Time |
+|---|---:|
+| CPython 3.11, compile-to-Python on (the default) | **7.7 s** |
+| CPython 3.11, interpreted | 20.8 s |
+| PyPy 7.3 (3.11), interpreted | 8.5 s |
+| PyPy 7.3 (3.11), compile-to-Python on | 11.7 s |
+| The Python frontend, compiler and optimizer | 0.81 s |
+
+That is about 10× the Python pipeline, roughly 1.6 ms per line, paid once per
+changed file, because the bytecode cache reuses a module's bytecode until the
+file's modification time changes. Whether the
+self-hosted compiler should replace the Python one is a decision about that
+latency, not a throughput limit. Re-derive these figures rather than quoting
+them; `examples/selfhost/README.md` has the history.
+
+**What is not yet in place is the VM half.** The vision includes VM evaluation
+written in Nodus. Run on the Python VM, that is one interpreter inside another,
+a cost no compiler-side work removes; it has not been attempted.
+
+The rest of this section is the throughput record that led there.
+
+- **Throughput (the record).** Self-hosting means the compiler compiling itself, and the
   pipeline is ~2,300 lines of lexer/parser/AST plus ~1,900 lines of compiler.
   Measured 2026-11-11 on CPython 3.11 and PyPy 7.3 (3.11), best of three, with
   instruction counts from the VM's own counter:
@@ -191,9 +218,12 @@ of the task is already expressible. What is not yet in place:
   runners, so the ratio is approximate. That workload is 190 short runs: each
   of 95 files is lexed in one and parsed in another, averaging about 57k
   instructions apiece. Most of them end before the JIT pays off. The ~16× above
-  is one run of 13M instructions. A compiler compiling itself is one long run,
-  so it should sit nearer the second figure than the first; that has not been
-  measured, because the compiler does not exist yet.
+  is one run of 13M instructions. A compiler compiling itself was expected to
+  sit nearer the second figure than the first. **Measured on 2026-11-29, it does
+  not:** PyPy compiled the self-hosted pipeline 2.4× faster than interpreted
+  CPython, and slower than CPython with compile-to-Python (table above). Each
+  of the four files is its own run of about 6.5M instructions, and the code
+  compile-to-Python generates runs slower on PyPy than PyPy's interpretation.
 
   Two things already recovered on CPython: the VM no longer retains an event
   per call and return that nothing read, which was a third of throughput and
@@ -201,10 +231,9 @@ of the task is already expressible. What is not yet in place:
   ([#522](https://github.com/Masterplanner25/Nodus/issues/522)), and the CLI no
   longer imports a web server on every command (#777). CPython 3.14 is within
   noise of 3.11; upgrading is not a free win.
-- **String slicing.** `std:strings` has no substring or slice, so a lexer must
-  index character by character. `expr_compiler.nd` does exactly that and says so.
-
-Two gaps this list used to name are closed. **Closure mutation** of an outer
+Three gaps this list used to name are closed. **String slicing**: `substring`,
+`str_span` and `str_span_until` are builtins (#961, #962), and the self-hosted
+lexer uses them in place of indexing character by character. **Closure mutation** of an outer
 `let` works, at function scope always and at module scope since 5.8.0
 ([#671](https://github.com/Masterplanner25/Nodus/issues/671); #156 had claimed
 otherwise). **Module privacy** exists: `export { … }` restricts what a module
