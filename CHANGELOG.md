@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [6.0.2] - 2026-11-29
+
+Fixes found after 6.0.1, two of them in `nodus fmt`, which rewrote valid
+programs into different ones. A file `fmt` already rewrote is not repaired by
+upgrading: restore its annotations and flow parameters by hand. Nothing changes
+behaviour a correct program relies on.
+
 ### Fixes
 
 - **#1052: `nodus fmt` keeps `@exactly_once` and `@retry` annotations.** It

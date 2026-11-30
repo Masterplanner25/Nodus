@@ -4509,6 +4509,147 @@ def probe_no_stale_6_0_0_current(repo: Path):
     return "no document still calls 6.0.0 the current release"
 
 
+@probe("6.0.2: nodus fmt keeps @exactly_once and @retry, and the formatted program runs its body once (#1052)")
+def probe_602_fmt_keeps_annotations():
+    from nodus.tooling.formatter import format_source
+
+    source = (
+        "let calls = []\n"
+        "@retry(attempts: 3i, delay_ms: 1i)\n"
+        "@exactly_once\n"
+        "fn charge(account) {\n"
+        "    push(calls, account)\n"
+        "    return account\n"
+        "}\n"
+        'charge("a")\n'
+        'charge("a")\n'
+        "print(len(calls))\n"
+    )
+    formatted = format_source(source)
+    assert "@retry(attempts: 3i, delay_ms: 1i)\n@exactly_once\nfn charge(account) {" in formatted, formatted
+    assert format_source(formatted) == formatted, "formatting is not stable"
+    result = run_nd(formatted)
+    assert result.get("ok"), result.get("error")
+    assert result.get("stdout", "").strip() == "1", result.get("stdout")
+    return "both annotations kept in order, stable, body ran once"
+
+
+@probe("6.0.2: nodus fmt keeps a workflow's and a goal's parameters (#1048)")
+def probe_602_fmt_keeps_flow_params():
+    from nodus.tooling.formatter import format_source
+
+    source = (
+        "workflow build(mode: string, label) {\n"
+        "    step a {\n"
+        "        return mode + label\n"
+        "    }\n"
+        "}\n"
+        'let r = run_workflow(build, {mode: "x", label: "y"})\n'
+        'print(r["steps"]["a"])\n'
+    )
+    formatted = format_source(source)
+    assert "workflow build(mode: string, label) {" in formatted, formatted
+    goal = format_source('goal reach(target) {\n    step a {\n        checkpoint "done"\n'
+                         '        return target\n    }\n}\n')
+    assert "goal reach(target) {" in goal, goal
+    result = run_nd(formatted)
+    assert result.get("ok"), result.get("error")
+    assert result.get("stdout", "").strip() == "xy", result.get("stdout")
+    return "parameters kept on both headers; the formatted workflow runs with its arguments"
+
+
+@probe("6.0.2: a workflow refused for an unhonoured worker: is stored failed, not running (#1043)")
+def probe_602_refused_run_recorded_failed():
+    import tempfile
+
+    from nodus.tooling import runner as tooling_runner
+    from nodus_lang_workflow.models import RUN_STATUS_FAILED
+    from nodus_lang_workflow.runner import get_default_workflow_runner, reset_default_workflow_runner
+
+    cwd = os.getcwd()
+    with tempfile.TemporaryDirectory(prefix="probe1043-", ignore_cleanup_errors=True) as td:
+        os.chdir(td)
+        reset_default_workflow_runner()
+        try:
+            result, _ = tooling_runner.run_source(
+                'workflow w {\n    step a with { worker: "gpu" } { return 1i }\n}\nrun_workflow(w)\n',
+                filename="w.nd", timeout_ms=20000)
+            assert not result.get("ok"), "an unhonoured worker: ran"
+            runs = get_default_workflow_runner().store.list_runs()
+            assert len(runs) == 1, [r.status for r in runs]
+            assert runs[0].status == RUN_STATUS_FAILED, runs[0].status
+            assert "worker 'gpu'" in (runs[0].last_error or ""), runs[0].last_error
+        finally:
+            reset_default_workflow_runner()
+            os.chdir(cwd)
+    return "refused, and the stored run is failed with the worker named"
+
+
+@probe("6.0.2: a dynamic function may run compiled in run_closure's temporary coroutine, not a scheduled one (#1050)")
+def probe_602_dynamic_runs_in_temporary():
+    import tempfile
+
+    from nodus.runtime.coroutine import Coroutine
+    from nodus.tooling.runner import run_source
+    from nodus.vm import pycompile
+
+    class _VM:
+        current_coroutine = None
+
+    vm = _VM()
+    assert pycompile.dynamic_may_run(vm), "refused outside any coroutine"
+    temporary = Coroutine(closure=None)
+    temporary.temporary = True
+    vm.current_coroutine = temporary
+    assert pycompile.dynamic_may_run(vm), "refused in the temporary coroutine"
+    vm.current_coroutine = Coroutine(closure=None)
+    assert not pycompile.dynamic_may_run(vm), "allowed in a coroutine the scheduler runs"
+
+    lib = ('export fn suspends() {\n    let g = fn() {\n        sleep(5)\n        return 1i\n    }\n'
+           '    return g()\n}\n')
+    with tempfile.TemporaryDirectory(prefix="probe1050-", ignore_cleanup_errors=True) as td:
+        Path(td, "lib.nd").write_text(lib, encoding="utf-8")
+        main = Path(td, "main.nd")
+        src = 'import "./lib.nd" as lib\nprint(lib.suspends())\n'
+        main.write_text(src, encoding="utf-8")
+        result, _ = run_source(src, filename=str(main), max_steps=None, timeout_ms=None,
+                               compile_functions=True)
+    assert not result.get("ok"), "a suspension in a module call succeeded"
+    message = (result.get("error") or {}).get("message")
+    assert message == "Task yielded during graph execution", message
+    return "allowed outside and in the temporary coroutine, refused in a scheduled one; a suspension is still the interpreter's error"
+
+
+@probe("README names the 6.0.2 surface")
+def probe_readme_names_602_surface(repo: Path):
+    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    missing = [n for n in ("6.0.2", "@exactly_once", "nodus fmt") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.0.2 surface appears in the README"
+
+
+@probe("no stale '6.0.1 is current' claim survives")
+def probe_no_stale_6_0_1_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.0\.1[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.0\.1"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.0.1 current: {', '.join(offenders)}"
+    return "no document still calls 6.0.1 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -4813,6 +4954,12 @@ def main() -> int:
     probe_601_register_target()
     probe_readme_names_601_surface(args.repo)
     probe_no_stale_6_0_0_current(args.repo)
+    probe_602_fmt_keeps_annotations()
+    probe_602_fmt_keeps_flow_params()
+    probe_602_refused_run_recorded_failed()
+    probe_602_dynamic_runs_in_temporary()
+    probe_readme_names_602_surface(args.repo)
+    probe_no_stale_6_0_1_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:
