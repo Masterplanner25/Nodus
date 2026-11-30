@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Tooling
+
+- **The README describes Nodus again, instead of logging releases.** It is also
+  the PyPI project page, and from 5.0.0 to 6.0.2 each release added a paragraph
+  above the last. They filled 460 of its 793 lines, and the description of what
+  Nodus is sat at line 548. The paragraphs moved word for word to
+  `docs/history/release-notes/RELEASE_THEMES_5.0.0-6.0.2.md`. The README now
+  opens with the description and keeps one `**Recent:**` paragraph, which each
+  release replaces. `tests/test_readme_shape.py` fails if the paragraphs start
+  piling up again. The release probes that required the README to name every
+  past release's features now check `CHANGELOG.md` and that record for earlier
+  releases, and still the README alone for the release being cut.
+
 ## [6.0.2] - 2026-11-29
 
 Fixes found after 6.0.1, two of them in `nodus fmt`, which rewrote valid

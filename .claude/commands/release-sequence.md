@@ -29,6 +29,13 @@ Release order — the whole sequence, not just the publish half:
    release immutability means no re-upload. This was missed at 5.0.1 — the banner fix
    landed after the tag, so <https://pypi.org/project/nodus-lang/5.0.1/> still displays
    "v5.0.0 stable on PyPI" while `main` is correct. Cosmetic, but permanent.
+   **Replace the README's `**Recent:**` paragraph; do not add one above it.** It holds
+   one release in two or three sentences. From 5.0.0 to 6.0.2 each release wrote a new
+   paragraph above the last, until release notes filled 460 of the page's 793 lines and
+   the description of what Nodus is sat at line 548. They now live in
+   `docs/history/release-notes/RELEASE_THEMES_5.0.0-6.0.2.md`, and
+   `tests/test_readme_shape.py` fails if the README starts piling them up again. The full
+   story of a release belongs in `CHANGELOG.md` and the GitHub release.
 3. Move `[Unreleased]` in `CHANGELOG.md` to the new version section
 4. **Re-run the closed-issues gate as `--closed-issues --section X.Y.Z`.** After the
    cut it scans an empty `[Unreleased]` and reports a pass that checked nothing

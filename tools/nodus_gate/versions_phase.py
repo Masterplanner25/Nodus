@@ -28,10 +28,10 @@ a live hazard in this repo; it is what `nodus doctor` exists for. A gate that ca
 be fooled by the thing it is checking is not a gate.
 
 **Why a manifest rather than a grep.** "X is current" goes stale; "as of X" does
-not. README.md's release-history section names 5.0.4, 5.0.3, 5.0.1 and 5.0.0 and
-is correct as written forever. Only a claim about the present is a defect, and no
-regex over version tokens can tell the two apart -- so the claims are declared,
-and the grep is demoted to a discovery aid that suggests rather than decides.
+not. The release themes record in docs/history/release-notes/ names 5.0.4, 5.0.3,
+5.0.1 and 5.0.0 and is correct as written forever. Only a claim about the
+present is a defect, and no regex over version tokens can tell the two apart --
+so the claims are declared, and the grep is demoted to a discovery aid that suggests rather than decides.
 """
 
 from __future__ import annotations

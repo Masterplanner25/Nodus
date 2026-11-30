@@ -9,8 +9,9 @@
     "Hand-checking a list has now failed often enough to stop being the plan.",
     "",
     "The distinction that matters, and the reason this is a manifest rather than a",
-    "grep: 'X is current' goes stale, 'as of X' does not. README.md's release-history",
-    "section names 5.0.4, 5.0.3, 5.0.1 and 5.0.0 and is correct as written forever.",
+    "grep: 'X is current' goes stale, 'as of X' does not. The release themes record",
+    "in docs/history/release-notes/ names 5.0.4, 5.0.3, 5.0.1 and 5.0.0 and is",
+    "correct as written forever.",
     "Only a claim about the present belongs here. Each entry's `pattern` must be",
     "anchored on the surrounding prose, not on the version token, so it matches the",
     "claim and nothing else on the page.",
@@ -137,11 +138,6 @@
     "Widening the marker list to silence these would have hidden that one too."
   ],
   "ignore": [
-    {
-      "file": "README.md",
-      "contains": "most recently advertising 4.2.0",
-      "why": "Describes a past failure -- the banner that advertised 4.2.0 through the 5.0.0 cycle. Historical, correct as written forever."
-    },
     {
       "file": "docs/governance/ECOSYSTEM_READINESS_ASSESSMENT.md",
       "contains": "**Current version:** 0.1.0",

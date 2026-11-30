@@ -2675,11 +2675,40 @@ def probe_no_stale_5_10_current(repo: Path):
     return "no document still presents 5.10.0 as the current release"
 
 
+def _release_prose(repo: Path, version: str) -> str:
+    """The text a release's "README names the surface" probe reads.
+
+    For the release being cut, the README alone: it becomes that version's
+    permanent PyPI page, and a feature it does not name is one nobody browsing
+    PyPI can discover. For an earlier release that page already exists, frozen,
+    and the README has moved on to one **Recent:** paragraph
+    (`tests/test_readme_shape.py`). Requiring every past surface in the README
+    is what made release notes fill most of it, so an earlier release's surface
+    must instead be named in `CHANGELOG.md` or in the release themes record,
+    which holds the README paragraphs of 5.0.0 to 6.0.2.
+    """
+    from nodus.support.version import __version__
+
+    def key(v: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in v.split("."))
+
+    readme = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    if key(version) >= key(__version__):
+        return readme
+    records = [
+        repo / "CHANGELOG.md",
+        repo / "docs" / "history" / "release-notes" / "RELEASE_THEMES_5.0.0-6.0.2.md",
+    ]
+    return "\n".join(
+        [readme] + [r.read_text(encoding="utf-8", errors="replace") for r in records if r.is_file()]
+    )
+
+
 @probe("prose: the README names the 5.11.0 surface it introduces")
 def probe_readme_names_new_surface(repo: Path):
     """The README is the permanent PyPI long description. A feature it does not
     name is one nobody browsing PyPI can discover."""
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.11.0")
     missing = [
         name for name in ("sleep_until", "spawn_after", "std:loop", "barrier")
         if name not in text
@@ -2854,7 +2883,7 @@ def probe_project_dir_message(repo: Path):
 @probe("README names the new surface")
 def probe_readme_names_512_surface(repo: Path):
     """The README is the permanent PyPI long description (#605, 5.0.1)."""
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.12.0")
     missing = [
         name for name in ("check --staged", "NODUS_STAGED_FLIP_REPORT")
         if name not in text
@@ -3000,7 +3029,7 @@ def probe_serve_filesystem_default():
 @probe("README names the 5.13.0 surface")
 def probe_readme_names_513_surface(repo: Path):
     """The README is the permanent PyPI long description (#605, 5.0.1)."""
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.13.0")
     missing = [n for n in ("copy(value)", "ensure_dir", "nodus serve") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
     return "copy(value), ensure_dir and nodus serve all appear"
@@ -3231,7 +3260,7 @@ def probe_workflow_run_time_limit_units():
 
 @probe("README names the 5.14.0 surface")
 def probe_readme_names_514_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.14.0")
     missing = [n for n in ("--time-limit", "timeout_ms", "/workflow/run") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
     return "--time-limit, timeout_ms and /workflow/run all appear"
@@ -3417,7 +3446,7 @@ def probe_terminal_cap_sees_aged_records():
 
 @probe("README names the 5.15.0 surface")
 def probe_readme_names_515_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.15.0")
     missing = [
         n for n in ("tool registry", "@exactly_once", "agent registry",
                     "workflow_wait", "nodus workflow")
@@ -3429,7 +3458,7 @@ def probe_readme_names_515_surface(repo: Path):
 
 @probe("README names the 5.15.1 surface")
 def probe_readme_names_5151_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.15.1")
     missing = [
         n for n in ("run-state", "state_paths", "/restore", "tomli", "3.10")
         if n not in text
@@ -3594,7 +3623,7 @@ def probe_failed_resume_exits_1():
 
 @probe("README names the 5.16.0 surface")
 def probe_readme_names_516_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.16.0")
     missing = [
         n for n in ("durable_spawn", "at-least-once between checkpoints",
                     "NODUS_WORKFLOW_STORE_BACKEND=sqlite", "StagedFlipWarning",
@@ -3772,7 +3801,7 @@ def probe_no_stale_bytecode_claim(repo: Path):
 
 @probe("README names the 5.17.0 surface")
 def probe_readme_names_517_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.17.0")
     # The opt-in switches (`--compile`, `compile_functions=True`) left the README
     # when 5.19.0 made compiling the default; the feature itself is still named.
     missing = [n for n in ("5.17.0", "compiling hot functions to Python", "substring",
@@ -3881,7 +3910,7 @@ def probe_dis_survives_narrow_stdout():
 
 @probe("README names the 5.18.0 surface")
 def probe_readme_names_518_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.18.0")
     missing = [n for n in ("5.18.0", "max_memory_mb", "str_join") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
     return "the 5.18.0 surface appears in the README"
@@ -4003,7 +4032,7 @@ def probe_fused_opcodes_stable(repo: Path):
 
 @probe("README names the 5.19.0 surface")
 def probe_readme_names_519_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.19.0")
     missing = [n for n in ("5.19.0", "--no-compile", "NODUS_COMPILE_FUNCTIONS=0",
                            "compile_functions=False") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
@@ -4110,7 +4139,7 @@ def probe_coverage_counts_lines():
 
 @probe("README names the 5.20.0 surface")
 def probe_readme_names_520_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.20.0")
     missing = [n for n in ("5.20.0", "nodus serve", "nodus test --coverage") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
     return "the 5.20.0 surface appears in the README"
@@ -4251,7 +4280,7 @@ def probe_halt_borrows_no_line():
 
 @probe("README names the 5.21.0 surface")
 def probe_readme_names_521_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "5.21.0")
     missing = [n for n in ("5.21.0", "run_loop()", "wait(task)", "nodus check --staged")
                if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
@@ -4365,7 +4394,7 @@ def probe_600_migration_covers_landed(repo: Path):
 
 @probe("README names the 6.0.0 surface")
 def probe_readme_names_600_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "6.0.0")
     missing = [n for n in ("6.0.0", "migrate-store --to sqlite",
                            "NODUS_WORKFLOW_STORE_BACKEND=local", "v6.0-staged-flips.md",
                            "active_vm()", "wait(task)")
@@ -4481,7 +4510,7 @@ def probe_601_register_target():
 
 @probe("README names the 6.0.1 surface")
 def probe_readme_names_601_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "6.0.1")
     missing = [n for n in ("6.0.1", "Workflow error at", "7.0.0") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
     return "the 6.0.1 surface appears in the README"
@@ -4625,7 +4654,7 @@ def probe_602_dynamic_runs_in_temporary():
 
 @probe("README names the 6.0.2 surface")
 def probe_readme_names_602_surface(repo: Path):
-    text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    text = _release_prose(repo, "6.0.2")
     missing = [n for n in ("6.0.2", "@exactly_once", "nodus fmt") if n not in text]
     assert not missing, f"README does not mention: {', '.join(missing)}"
     return "the 6.0.2 surface appears in the README"
