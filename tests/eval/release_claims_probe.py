@@ -4513,9 +4513,13 @@ def probe_no_stale_6_0_0_current(repo: Path):
 def probe_602_fmt_keeps_annotations():
     from nodus.tooling.formatter import format_source
 
+    stacked = ("@retry(attempts: 3i, delay_ms: 1i)\n@exactly_once\nfn work() {\n    return 1i\n}\n")
+    formatted = format_source(stacked)
+    assert "@retry(attempts: 3i, delay_ms: 1i)\n@exactly_once\nfn work() {" in formatted, formatted
+    assert format_source(formatted) == formatted, "formatting is not stable"
+    # Run only @exactly_once: @retry needs the optional nodus-lang[retry] extra.
     source = (
         "let calls = []\n"
-        "@retry(attempts: 3i, delay_ms: 1i)\n"
         "@exactly_once\n"
         "fn charge(account) {\n"
         "    push(calls, account)\n"
@@ -4526,8 +4530,7 @@ def probe_602_fmt_keeps_annotations():
         "print(len(calls))\n"
     )
     formatted = format_source(source)
-    assert "@retry(attempts: 3i, delay_ms: 1i)\n@exactly_once\nfn charge(account) {" in formatted, formatted
-    assert format_source(formatted) == formatted, "formatting is not stable"
+    assert "@exactly_once\nfn charge(account) {" in formatted, formatted
     result = run_nd(formatted)
     assert result.get("ok"), result.get("error")
     assert result.get("stdout", "").strip() == "1", result.get("stdout")
