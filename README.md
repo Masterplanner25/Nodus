@@ -75,13 +75,17 @@
 > [the migration note](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/v5.0-deny-by-default.md) and
 > [#405](https://github.com/Masterplanner25/Nodus/issues/405).
 
-**Recent:** 6.0.1 fixes three things found after 6.0.0. A `nodus serve`
-sweeper no longer stops for good when its SQLite workflow store file is deleted.
-The store recreates its tables and warns once, and the sweeper records the error
-and keeps going. The default runner's background sweep warns once when it fails,
-where it used to hide every error. Error messages read `Workflow error at ...`
-rather than `Workflow_error error at ...`. `nodus check --staged` now says what
-is staged for 7.0.0, which is nothing yet.
+**Recent:** 6.0.2 fixes two `nodus fmt` defects that changed programs
+silently. It deleted every `@exactly_once` and `@retry` annotation (since
+4.0.1), so a formatted `@exactly_once` function ran its effect on every call,
+and it dropped a workflow's and a goal's parameters (since 5.6.0). A file
+already rewritten has lost them, so restore them by hand. A workflow that
+raises, such as one refused for a `worker:` nothing dispatches, is now stored
+`failed` instead of being left `running`. And a library function that takes a
+callback or calls another module now runs compiled when another module calls
+it, up to 10× faster. 6.0.1 made the SQLite workflow store recover from a
+deleted file and errors read `Workflow error at ...`; `nodus check --staged`
+targets 7.0.0, with nothing staged yet.
 
 6.0.0 is the major the 5.x warnings were for: see the box above
 and the migration guide. Plain `nodus check` now reports what the old staged
