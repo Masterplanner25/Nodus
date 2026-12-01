@@ -18,6 +18,25 @@
   the rest. Both exited 0 before. This is the positional form of the unknown
   flag refusal in 5.12.0 (#791).
 
+- **#1077: every command refuses a positional argument it does not read.**
+  `nodus install stray`, `nodus run a.nd stray`, `nodus init somewhere` and
+  most other commands dropped the extra word and exited 0; nothing passes it
+  to the program, so `run a.nd x` never gave the script an `x`. Each command in
+  the table (`nodus/cli/commands.py`) now declares how many positionals it
+  reads (`max_args`, and `subcommand_args` for `workflow`, `graph` and
+  `cache`). Dispatch refuses the rest centrally, before the command's body
+  runs, as #791 does for flags:
+  `Error: 'nodus run' takes at most 1 argument (usage: nodus run [file]); unexpected: 'stray'.`
+  The per-command checks #1064 added to `add` and `remove` are folded into it.
+  A command added without a declaration takes no arguments, so it is refused
+  by default. `fmt` is still variadic.
+
+  **Not additive.** A command line with an extra word exits 1 where it exited
+  0. Anything that passes one, such as `nodus-run-action`'s `args` input given
+  a bare word, was already being ignored; remove the word. The usage hint
+  after any argument error now reads `Run 'nodus X --help' to see what it
+  takes.`
+
 - **#1065: a path dependency that is not a Nodus project is refused with the
   reason, not a bare `[Errno 2]`.** `locallib = { path = "../locallib" }` naming
   a directory with no `nodus.toml` failed `install` and `update` with

@@ -14,6 +14,7 @@ So the set is named once, here, and everything else is a projection of it:
 * the global `nodus --help` listing        -> `render_help()`
 * per-command `nodus <cmd> --help`         -> `command_help()`
 * flag parsing in every dispatch branch    -> `flags_for()`
+* how many positionals a command reads     -> `max_args` / `subcommand_args` (#1077)
 * the `--help` guard registry (#353)       -> `KNOWN_COMMANDS`
 * shell completion                         -> `nodus.cli.completion`
 
@@ -69,6 +70,16 @@ class Command:
     #: (`workflow-run` for `workflow run`, `package-install` for `install`)
     #: kept working but not advertised.  Airflow's `ActionCommand.hide`.
     hidden: bool = False
+    #: The most positional arguments the command reads; `None` for variadic
+    #: (`fmt`).  More is refused centrally, before the branch runs (#1077):
+    #: each branch read `positional[0]` and dropped the rest, so
+    #: `nodus add pkg "^1.0.0"` lost its constraint and exited 0 (#1064).
+    #: For a command with `subcommands`, this applies only when no subcommand
+    #: is named (`graph x.nd`); `subcommand_args` applies when one is.
+    max_args: int | None = 0
+    #: `max_args` per subcommand, counting the words after the subcommand's
+    #: name.  Keys must match `subcommands`; the table test checks they do.
+    subcommand_args: Mapping[str, int | None] = field(default_factory=dict)
 
     @property
     def flags(self) -> tuple[frozenset[str], frozenset[str]]:
@@ -109,6 +120,7 @@ COMMANDS: dict[str, Command] = {
         "run",
         "run [file]",
         "Run a Nodus script or project",
+        max_args=1,
         group="Execution",
         with_values=frozenset(
             {
@@ -131,6 +143,7 @@ COMMANDS: dict[str, Command] = {
         "check",
         "check [file]",
         "Validate syntax and imports without executing",
+        max_args=1,
         group="Execution",
         with_values=_PROJECT,
         # G3: `--staged` reports what in this project breaks at the next major.
@@ -140,6 +153,7 @@ COMMANDS: dict[str, Command] = {
         "fmt",
         "fmt <file> [more ...]",
         "Format source files in-place",
+        max_args=None,
         group="Execution",
         no_values=frozenset({"--check", "--keep-trailing"}),
     ),
@@ -147,6 +161,7 @@ COMMANDS: dict[str, Command] = {
         "test",
         "test [path]",
         "Run .nd test files (files matching *_test.nd)",
+        max_args=1,
         group="Execution",
         # Dispatched to `nodus.testing.cli.run_test_command` rather than
         # parsed in a branch of `cli.py`, but parsed from *this* set all the
@@ -215,6 +230,7 @@ COMMANDS: dict[str, Command] = {
         "add",
         "add <pkg> [range]",
         "Add a dependency to the project",
+        max_args=2,
         group="Project",
         with_values=_PROJECT_OR_PATH,
     ),
@@ -222,6 +238,7 @@ COMMANDS: dict[str, Command] = {
         "remove",
         "remove <pkg>",
         "Remove a dependency from the project",
+        max_args=1,
         group="Project",
         with_values=_PROJECT_OR_PATH,
     ),
@@ -236,6 +253,8 @@ COMMANDS: dict[str, Command] = {
         "cache",
         "cache clear",
         "Clear the bytecode cache",
+        max_args=None,
+        subcommand_args={"clear": 0},
         group="Project",
         with_values=_PROJECT_OR_PATH,
         subcommands={"clear": (_PROJECT_OR_PATH, frozenset())},
@@ -245,6 +264,7 @@ COMMANDS: dict[str, Command] = {
         "ast",
         "ast <file>",
         "Print the abstract syntax tree",
+        max_args=1,
         group="Inspection",
         no_values=frozenset({"--compact"}),
     ),
@@ -252,6 +272,7 @@ COMMANDS: dict[str, Command] = {
         "dis",
         "dis <file>",
         "Disassemble to bytecode listing",
+        max_args=1,
         group="Inspection",
         with_values=_PROJECT,
         no_values=frozenset({"--loc"}),
@@ -260,6 +281,7 @@ COMMANDS: dict[str, Command] = {
         "debug",
         "debug <file>",
         "Run under the interactive step debugger",
+        max_args=1,
         group="Inspection",
         with_values=_PROJECT,
     ),
@@ -267,6 +289,7 @@ COMMANDS: dict[str, Command] = {
         "profile",
         "profile <file>",
         "Profile script execution",
+        max_args=1,
         group="Inspection",
         with_values=_PROJECT
         | frozenset({"--step-limit", "--time-limit", "--output-limit", "--allow-paths",
@@ -278,6 +301,23 @@ COMMANDS: dict[str, Command] = {
         "workflow",
         "workflow <cmd>",
         "Manage workflows (run, list, resume, cleanup)",
+        max_args=None,
+        subcommand_args={
+            "run": 1,
+            "list": 0,
+            "resume": 1,
+            "dead-letters": 0,
+            "runs": 0,
+            "inspect": 1,
+            # `--key` instead of a run id is fine; both is refused in the branch.
+            "cancel": 1,
+            "replay": 1,
+            "migrate-state": 0,
+            "sweep": 0,
+            "deliver": 1,
+            "migrate-store": 0,
+            "cleanup": 0,
+        },
         group="Orchestration",
         subcommands={
             "run": (frozenset({"--workflow", "--project-root", "--time-limit"}), frozenset()),
@@ -343,6 +383,7 @@ COMMANDS: dict[str, Command] = {
         "goal-run",
         "goal-run <file>",
         "Run a goal",
+        max_args=1,
         group="Orchestration",
         with_values=frozenset({"--goal", "--project-root", "--time-limit"}),
     ),
@@ -350,6 +391,8 @@ COMMANDS: dict[str, Command] = {
         "graph",
         "graph run <file>",
         "Execute a task graph",
+        max_args=1,
+        subcommand_args={"run": 1, "show": 1},
         group="Orchestration",
         with_values=_PROJECT | frozenset({"--format", "--output"}),
         subcommands={
@@ -401,6 +444,7 @@ COMMANDS: dict[str, Command] = {
         "snapshot",
         "snapshot",
         "Save a running session snapshot",
+        max_args=1,
         group="Server",
         with_values=_SERVER_CONN,
     ),
@@ -415,6 +459,7 @@ COMMANDS: dict[str, Command] = {
         "restore",
         "restore",
         "Restore a session from a snapshot",
+        max_args=1,
         group="Server",
         with_values=_SERVER_CONN,
     ),
@@ -449,6 +494,7 @@ COMMANDS: dict[str, Command] = {
         "completion",
         "completion <shell>",
         "Emit a completion script (bash|zsh|fish|powershell)",
+        max_args=1,
         group="Tooling",
     ),
     # -- Runtime API -------------------------------------------------------
@@ -456,6 +502,7 @@ COMMANDS: dict[str, Command] = {
         "tool-call",
         "tool-call",
         "Invoke a registered tool",
+        max_args=1,
         group="Runtime API",
         with_values=frozenset({"--json"}),
     ),
@@ -463,6 +510,7 @@ COMMANDS: dict[str, Command] = {
         "agent-call",
         "agent-call",
         "Invoke a registered agent",
+        max_args=1,
         group="Runtime API",
         with_values=frozenset({"--json"}),
     ),
@@ -470,12 +518,14 @@ COMMANDS: dict[str, Command] = {
         "memory-get",
         "memory-get",
         "Read a value from the memory store",
+        max_args=1,
         group="Runtime API",
     ),
     "memory-put": _c(
         "memory-put",
         "memory-put",
         "Write a value to the memory store",
+        max_args=1,
         group="Runtime API",
         with_values=frozenset({"--json"}),
     ),
@@ -483,6 +533,7 @@ COMMANDS: dict[str, Command] = {
         "memory-delete",
         "memory-delete",
         "Delete a value from the memory store",
+        max_args=1,
         group="Runtime API",
     ),
     "memory-keys": _c(
@@ -534,6 +585,7 @@ COMMANDS: dict[str, Command] = {
         "workflow-run",
         "workflow-run <file>",
         "Run a workflow (legacy form of 'workflow run')",
+        max_args=1,
         hidden=True,
         with_values=frozenset({"--workflow", "--project-root", "--time-limit"}),
     ),
@@ -541,6 +593,7 @@ COMMANDS: dict[str, Command] = {
         "workflow-plan",
         "workflow-plan <file>",
         "Plan a workflow without running it",
+        max_args=1,
         hidden=True,
         with_values=frozenset({"--workflow", "--project-root"}),
     ),
@@ -548,6 +601,7 @@ COMMANDS: dict[str, Command] = {
         "workflow-resume",
         "workflow-resume <graph_id>",
         "Resume a workflow (legacy form of 'workflow resume')",
+        max_args=1,
         hidden=True,
         with_values=frozenset({"--checkpoint"}),
     ),
@@ -555,12 +609,14 @@ COMMANDS: dict[str, Command] = {
         "workflow-checkpoints",
         "workflow-checkpoints <graph_id>",
         "List checkpoints recorded for a workflow run",
+        max_args=1,
         hidden=True,
     ),
     "goal-plan": _c(
         "goal-plan",
         "goal-plan <file>",
         "Plan a goal without running it",
+        max_args=1,
         hidden=True,
         with_values=frozenset({"--goal", "--project-root"}),
     ),
@@ -568,6 +624,7 @@ COMMANDS: dict[str, Command] = {
         "goal-resume",
         "goal-resume <graph_id>",
         "Resume a goal run",
+        max_args=1,
         hidden=True,
         with_values=frozenset({"--checkpoint"}),
     ),
