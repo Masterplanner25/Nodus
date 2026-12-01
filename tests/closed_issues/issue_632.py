@@ -102,7 +102,7 @@ def test_close_is_safe_to_call_twice():
     assert thread is None or not thread.is_alive()
 
 
-def test_close_does_not_raise_when_the_sweeper_overruns():
+def test_close_does_not_raise_when_the_sweeper_overruns(tmp_path, monkeypatch):
     """A stuck sweeper is reported, not raised.
 
     `close()` runs from `server_close()`, which runs in `finally` blocks;
@@ -112,22 +112,25 @@ def test_close_does_not_raise_when_the_sweeper_overruns():
     """
     import warnings
 
+    monkeypatch.chdir(tmp_path)
     service = RuntimeService(worker_sweep_interval_ms=10)
+    entered = threading.Event()
     release = threading.Event()
     original = service._run_workflow_sweep_once
 
     def stuck_sweep():
+        entered.set()
         release.wait(timeout=30.0)
         return original()
 
     service._run_workflow_sweep_once = stuck_sweep
-    time.sleep(0.05)
 
     import nodus.services.server as server_module
 
     previous = server_module.SWEEPER_JOIN_TIMEOUT_S
     server_module.SWEEPER_JOIN_TIMEOUT_S = 0.1
     try:
+        assert entered.wait(timeout=5.0), "sweeper did not enter the blocked sweep"
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             service.close()  # must not raise
