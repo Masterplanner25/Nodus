@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1063: `nodus repl` runs every snippet of a session, not only the first.**
+  Since 5.4.0, every input after the first failed with `module '<repl>' was
+  already compiled from different source by this loader`, so a function
+  defined at the prompt could not be called and `let x = 1i` then `print(x)`
+  failed. The REPL reuses one module loader per session and resolved each
+  snippet's imports under the fixed name `<repl>`. #571 made a reused loader
+  refuse different source under one name, which is correct for the loader.
+  Each snippet now resolves its imports under its own name, `<repl:N>`.
+  Compilation still uses `<repl>`, so bindings and functions carry across
+  snippets. An import error now names the snippet: `Import error at <repl:4>`.
+  Every earlier REPL test ran a single snippet on a fresh loader. The new tests
+  run several in one session, and one drives `nodus repl` through piped stdin.
+
 ### Tooling
 
 - **`docs/security/SECURITY_MATRIX.md` checked against 6.1.0, by running each

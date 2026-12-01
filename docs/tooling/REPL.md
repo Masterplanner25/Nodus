@@ -4,15 +4,18 @@
 
 The Nodus REPL is an interactive shell for quick experiments, bytecode inspection, and small development loops.
 
-> [!WARNING]
-> **From 5.4.0 to 6.0.2 the REPL runs only the first snippet of a session.**
-> Every later input whose text differs fails with `Compile error at <repl>:
-> module '<repl>' was already compiled from different source by this loader`,
-> so a function defined at the prompt cannot then be called
-> ([#1063](https://github.com/Masterplanner25/Nodus/issues/1063)). The
-> inspection commands below (`:ast`, `:dis`, `:type`, `:modules`) are not
-> affected. Until it is fixed, put multi-line experiments in a file and use
+> [!NOTE]
+> **5.4.0 through 6.1.0 run only the first snippet of a session** (fixed after
+> 6.1.0, [#1063](https://github.com/Masterplanner25/Nodus/issues/1063)). On
+> those versions, every later input whose text differs fails with `Compile error
+> at <repl>: module '<repl>' was already compiled from different source by this
+> loader`, so a function defined at the prompt cannot then be called. The
+> inspection commands (`:ast`, `:dis`, `:type`, `:modules`) were not affected.
+> On an affected version, put multi-line experiments in a file and use
 > `nodus run`.
+>
+> An error in an `import` now names the snippet it came from: `Import error at
+> <repl:4>` is the session's fourth snippet.
 
 Start it with:
 

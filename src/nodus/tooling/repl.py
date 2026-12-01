@@ -68,6 +68,9 @@ class ReplState:
     globals: dict
     fn_defs: dict[str, FnDef]
     import_state: dict
+    # How many snippets this session has run; names each one's loader module
+    # (#1063). See `_execute_source`.
+    snippets: int = 0
 
 
 @dataclass
@@ -362,7 +365,16 @@ def execute_repl_command(
 
 def _execute_source(state: ReplState, loader: ModuleLoader, src: str) -> None:
     stmts = _parse_repl_ast(src)
-    metadata = loader._build_metadata("<repl>", base_dir=os.getcwd(), source=src, source_path=None)
+    # #1063: each snippet resolves its imports under its own module id. The
+    # session reuses one loader, and a loader refuses different source under a
+    # name it has already compiled (#571), so a fixed "<repl>" failed every
+    # snippet after the first. Only the loader sees this id: compilation below
+    # still uses "<repl>", which the compiler special-cases for REPL name
+    # resolution, so bindings and functions carry across snippets.
+    state.snippets += 1
+    metadata = loader._build_metadata(
+        f"<repl:{state.snippets}>", base_dir=os.getcwd(), source=src, source_path=None
+    )
     bindings, _deps = loader._resolve_import_bindings(metadata)
     state.globals.update(bindings)
     new_defs, non_fn = split_fn_defs(stmts)
