@@ -97,11 +97,13 @@ Install declared dependencies:
 nodus install
 ```
 
-Add a dependency from the local registry (`.nodus/registry.toml`). It pins the
-latest version there:
+Add a dependency from the local registry (`.nodus/registry.toml`). With no
+constraint it pins the latest version there; with one, it writes the constraint
+and installs the newest version it admits:
 
 ```bash
 nodus add json
+nodus add json "^1.0.0"
 ```
 
 Update dependencies to the latest versions `nodus.toml` allows:

@@ -1912,10 +1912,10 @@ def _package_list(path: str | None) -> int:
     return 0
 
 
-def _package_add(package_name: str, path: str | None) -> int:
+def _package_add(package_name: str, constraint: str | None, path: str | None) -> int:
     root = path or os.getcwd()
     try:
-        _package_manager.add_dependency(root, package_name)
+        _package_manager.add_dependency(root, package_name, constraint)
     except Exception as _e:
         _print_stderr(str(_e))
         return 1
@@ -2905,15 +2905,30 @@ def _dispatch(argv: list[str] | None = None) -> int:
     if command == "add":
         positional, flags = _parse_flags(cmd_args, *flags_for("add"))
         if not positional:
-            _print_stderr("Usage: nodus add <package>")
+            _print_stderr("Usage: nodus add <package> [<constraint>]")
+            return 1
+        # #1064: an argument past the constraint is refused by name. A dropped
+        # positional is the same silent loss as a dropped flag (#791).
+        if len(positional) > 2:
+            _print_stderr(
+                "nodus add takes a package and an optional version constraint; "
+                f"unexpected argument(s): {' '.join(positional[2:])}"
+            )
             return 1
         path = flags.get("--project-root") or flags.get("--path")
-        return _package_add(positional[0], path)
+        constraint = positional[1] if len(positional) > 1 else None
+        return _package_add(positional[0], constraint, path)
 
     if command == "remove":
         positional, flags = _parse_flags(cmd_args, *flags_for("remove"))
         if not positional:
             _print_stderr("Usage: nodus remove <package>")
+            return 1
+        if len(positional) > 1:
+            _print_stderr(
+                "nodus remove takes one package; "
+                f"unexpected argument(s): {' '.join(positional[1:])}"
+            )
             return 1
         path = flags.get("--project-root") or flags.get("--path")
         return _package_remove(positional[0], path)

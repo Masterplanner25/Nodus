@@ -213,7 +213,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "add": _c(
         "add",
-        "add <pkg>",
+        "add <pkg> [range]",
         "Add a dependency to the project",
         group="Project",
         with_values=_PROJECT_OR_PATH,
@@ -908,9 +908,12 @@ _DETAILED_HELP: dict[str, str] = {
         "  nodus update",
     ]),
     "add": "\n".join([
-        "Usage: nodus add <package> [options]",
+        "Usage: nodus add <package> [<constraint>] [options]",
         "",
-        "Add a dependency to nodus.toml and install it.",
+        "Add a dependency to nodus.toml and install it, from the local registry",
+        "(.nodus/registry.toml). With a constraint, it is written to nodus.toml as",
+        "given and the newest version it admits is installed; a constraint no",
+        "version satisfies is refused. Without one, the latest version is pinned.",
         "",
         "Options:",
         "  --project-root PATH    Project directory (default: current directory)",
@@ -918,6 +921,7 @@ _DETAILED_HELP: dict[str, str] = {
         "",
         "Examples:",
         "  nodus add nodus-http",
+        "  nodus add nodus-http \"^1.0.0\"",
     ]),
     "remove": "\n".join([
         "Usage: nodus remove <package> [options]",
