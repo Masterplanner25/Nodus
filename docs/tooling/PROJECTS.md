@@ -22,7 +22,8 @@ The `[package]` table defines project metadata. Its keys are `name`, `version`,
 
 The `[dependencies]` table defines local path or version-based dependencies. A
 path dependency (`locallib = { path = "../locallib" }`) must be a Nodus project
-itself, with a `nodus.toml` naming it and giving a version. See
+itself, with its own `nodus.toml`; `install` refuses a directory without one and
+says so. See
 [PACKAGE_MANAGER.md](PACKAGE_MANAGER.md).
 
 Those two tables are the whole manifest. **Anything else is refused, not
