@@ -210,6 +210,7 @@ fast: **is this symptom a release, or is it my change?**
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.1.0 | code submitted to `nodus serve` can no longer call `subprocess_run`, the `http_*` builtins or `env_*` directly; and a workflow resumed under a `NodusRuntime` that denies them no longer gets them either | intended, and the reason this is a minor and not a patch. #754 (5.10.0) refused only the `std:` module forms; the direct calls kept working. Grant with `--allow-subprocess` / `--allow-network` / `--allow-env`, or `allow_*=True` embedded. `nodus run` is unchanged |
 | 6.0.2 | `NodusRuntime.sweep(rebuild_effects=...)` with an unknown mode raises `ValueError` even when no run needs resuming (#1043) | intended: it was checked only when a run was resumed, so a misspelt mode passed every empty sweep and failed on the first real one. Pass one of the modes the error lists |
 | 6.0.1 | an error with an underscored kind prints `Workflow error at ...`, not `Workflow_error error at ...` | intended; only the text. Match on `error["kind"]` (unchanged, `"workflow_error"`), never on the rendered prefix. Every other prefix (`Type error`, `Syntax error`, ...) reads as before |
 | 6.0.0 | with no backend configured, workflow runs go to SQLite, and if the JSON store holds runs SQLite lacks, opening the default store fails with `StrandedRunsError` (every `nodus workflow` command, `nodus run` of a workflow, `nodus serve`, embedded `run_workflow()`) (#797) | intended, and the one row about *state*. `nodus workflow migrate-store --to sqlite` (non-destructive; the refusal does not stop it), or `NODUS_WORKFLOW_STORE_BACKEND=local` to keep the JSON store. An explicit `sqlite` keeps its 5.x path and only warns. **On this box the release probes run from `%TEMP%`: move stale JSON runs there aside first** (EXP-014) |
@@ -286,7 +287,15 @@ is not even a row in the table.)
 - **#521 changed `run_source` against every prior release**, not just 5.0.x. Full
   account in the embedding section below.
 
-**`[Unreleased]` is empty — 6.0.2 took its four entries** (three fixes, one
+**`[Unreleased]` is empty — 6.1.0 took its three entries** (one security, two
+tooling). The security entry is the whole reason for the release: `nodus serve`
+refused the `std:` module forms of subprocess, network and environment access
+since #754 and ran the same capabilities called directly. It was found while
+re-checking `docs/security/SECURITY_MATRIX.md` by running each row, and fixed
+before it was disclosed. It has one row above, and that row is why the release
+is a minor: the first release to follow the rule after 6.0.1 and 6.0.2 broke it.
+
+6.0.2 took its four entries (three fixes, one
 performance), all found after 6.0.1: `nodus fmt` deleting annotations (#1052)
 and flow parameters (#1048), a raising workflow left `running` (#1043), and
 dynamic functions staying interpreted inside module calls (#1050). It has one

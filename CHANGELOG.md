@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-11-30
+
+A minor for one security fix. It adds a "not additive" row, which makes it a
+minor even with no feature: a default `nodus serve` now refuses calls it
+used to run.
+
 ### Security
 
 - **A capability flag set after a VM is built now withholds its builtins.**

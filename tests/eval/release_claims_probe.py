@@ -4682,6 +4682,92 @@ def probe_no_stale_6_0_1_current(repo: Path):
     return "no document still calls 6.0.1 the current release"
 
 
+@probe("6.1.0: a default serve refuses each gated builtin called directly")
+def probe_610_serve_refuses_direct_builtins():
+    """The release's one change, against the shipped wheel.
+
+    #754's probe above uses `import "std:subprocess"`, which was refused all
+    along; the direct call was not. Each group is called directly here, with a
+    control that must run and a granted service that must succeed, so a
+    refusal is the gate and not a broken program.
+    """
+    import os
+    import tempfile
+
+    from nodus.services.server import RuntimeService
+
+    py = sys.executable.replace("\\", "/")
+    direct = {
+        "allow_subprocess": (
+            f'let r = subprocess_run(["{py}", "-c", "print(1)"])\n'
+            'print("exit=\\(r.exit_code)")\n'
+        ),
+        "allow_network": 'let r = http_get("http://127.0.0.1:9/")\nprint("done")\n',
+        "allow_env": 'print("path=\\(env_get("PATH") != nil)")\n',
+    }
+    cwd = os.getcwd()
+    services = []
+    outcomes = {}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        os.chdir(td)
+        try:
+            default = RuntimeService()
+            services.append(default)
+            control = default.execute({"code": 'print("ran")\n', "filename": "<probe>"})
+            for flag, src in direct.items():
+                granted_service = RuntimeService(**{flag: True})
+                services.append(granted_service)
+                outcomes[flag] = (
+                    default.execute({"code": src, "filename": "<probe>"}),
+                    granted_service.execute({"code": src, "filename": "<probe>"}),
+                )
+        finally:
+            for service in services:
+                service.close()
+            os.chdir(cwd)
+
+    assert control.get("ok") and "ran" in (control.get("stdout") or ""), (
+        "the control never ran, so the refusals below prove nothing"
+    )
+    for flag, (denied, granted) in outcomes.items():
+        error = denied.get("error") or {}
+        assert not denied.get("ok"), f"a default serve ran {flag} code called directly"
+        assert error.get("kind") == "sandbox", f"{flag}: {error}"
+        assert flag in (error.get("message") or ""), f"{flag}: refusal does not name it"
+        assert granted.get("ok"), f"{flag} granted did not run: {granted.get('error')}"
+    return "subprocess_run, http_get and env_get refused by default, each runs when granted"
+
+
+@probe("README names the 6.1.0 surface")
+def probe_readme_names_610_surface(repo: Path):
+    text = _release_prose(repo, "6.1.0")
+    missing = [n for n in ("6.1.0", "nodus serve", "subprocess_run") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.1.0 surface appears in the README"
+
+
+@probe("no stale '6.0.2 is current' claim survives")
+def probe_no_stale_6_0_2_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.0\.2[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.0\.2"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.0.2 current: {', '.join(offenders)}"
+    return "no document still calls 6.0.2 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -4992,6 +5078,9 @@ def main() -> int:
     probe_602_dynamic_runs_in_temporary()
     probe_readme_names_602_surface(args.repo)
     probe_no_stale_6_0_1_current(args.repo)
+    probe_610_serve_refuses_direct_builtins()
+    probe_readme_names_610_surface(args.repo)
+    probe_no_stale_6_0_2_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:
