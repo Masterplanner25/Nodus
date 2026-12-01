@@ -59,6 +59,7 @@ def _refused(result) -> bool:
 class TheFlagDecidesWhatIsInstalledTests(unittest.TestCase):
     """Every name in every gated group, in both directions."""
 
+    # closes: #1070
     def test_withdrawing_a_flag_after_construction_withholds_its_group(self):
         for flag, group in GATED_BUILTINS.items():
             vm = VM([], {})
@@ -102,6 +103,7 @@ class AConfinedRuntimesResumeChildIsConfinedTests(unittest.TestCase):
     held the real builtins, so a resumed step could call them.
     """
 
+    # closes: #1070
     def test_the_resume_child_holds_only_refusing_stubs(self):
         from nodus import NodusRuntime
 
@@ -139,6 +141,7 @@ class ServeRefusesTheDirectFormTests(unittest.TestCase):
         "graph": lambda svc, src: svc.graph({"code": src, "filename": "r.nd"}),
     }
 
+    # closes: #1070
     def test_a_default_server_refuses_each_group_called_directly(self):
         svc = self.service()
         for route, call in self.ROUTES.items():

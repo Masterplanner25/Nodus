@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Tooling
+
+- **`docs/security/SECURITY_MATRIX.md` checked against 6.1.0, by running each
+  row.** Running the server rows with the direct builtin form, not only
+  `import "std:..."`, found #1070, which 6.1.0 fixed before it was disclosed.
+  Other corrections:
+  - #843 (the server's unconfined filesystem) is fixed since 5.13.0, and was
+    still listed as an open HIGH gap.
+  - The server has a 200 ms per-request wall-clock limit (#857), not none.
+  - The CLI takes `--writable-paths`.
+  - The CLI's default jail with no `nodus.toml` is the script's directory.
+
+  Rows now note where a capability is reachable two ways and check both. The
+  test index has counts for every file, plus the five files it was missing.
+  Filed (open): #1071, a server refusal that names the `NodusRuntime` argument
+  instead of the server's flag.
+
 ## [6.1.0] - 2026-11-30
 
 A minor for one security fix. It adds a "not additive" row, which makes it a
@@ -10,7 +27,7 @@ used to run.
 
 ### Security
 
-- **A capability flag set after a VM is built now withholds its builtins.**
+- **#1070: a capability flag set after a VM is built now withholds its builtins.**
   `allow_subprocess`, `allow_network` and `allow_env` withheld their builtins
   only when the VM was constructed; assigning one afterwards changed the flag
   and left the real builtins installed. Two places confine a VM that way:
