@@ -18,6 +18,16 @@
   the rest. Both exited 0 before. This is the positional form of the unknown
   flag refusal in 5.12.0 (#791).
 
+- **#1065: a path dependency that is not a Nodus project is refused with the
+  reason, not a bare `[Errno 2]`.** `locallib = { path = "../locallib" }` naming
+  a directory with no `nodus.toml` failed `install` and `update` with
+  `[Errno 2] No such file or directory: '.../locallib/nodus.toml'`, and a
+  missing directory or a path naming a file failed with the same text. Each
+  now gets its own message, naming the dependency, the path as declared and the
+  manifest that declares it; the no-manifest case shows the `[package]` table to
+  add. The check is where every path dependency resolves, so a nested one is
+  covered too. The exit code is 1, as before.
+
 - **#1063: `nodus repl` runs every snippet of a session, not only the first.**
   Since 5.4.0, every input after the first failed with `module '<repl>' was
   already compiled from different source by this loader`, so a function

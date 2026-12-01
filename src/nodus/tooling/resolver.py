@@ -7,7 +7,14 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-from nodus.tooling.project import DependencySpec, LockedPackage, ProjectConfig, load_project, read_lockfile
+from nodus.tooling.project import (
+    MANIFEST_NAME,
+    DependencySpec,
+    LockedPackage,
+    ProjectConfig,
+    load_project,
+    read_lockfile,
+)
 from nodus.tooling.registry import Registry, RegistryPackage
 from nodus.tooling.semver import Version, VersionRange
 
@@ -115,6 +122,7 @@ def _resolve_single_dependency(
 ) -> ResolvedPackage:
     if spec.kind == "path":
         path = _resolve_path(owner_root, spec.value)
+        _check_path_dependency(owner_root, spec, path)
         dependency_project = load_project(path)
         return ResolvedPackage(
             name=spec.name,
@@ -157,6 +165,30 @@ def _resolve_single_dependency(
         source_path=None,
         dependencies=tuple(),
     )
+
+
+def _check_path_dependency(owner_root: str, spec: DependencySpec, path: str) -> None:
+    """Refuse a path dependency that is not a Nodus project, saying why (#1065).
+
+    Without this, each case surfaced as a bare ``[Errno 2]`` naming a
+    ``nodus.toml`` the user never mentioned.
+    """
+    declared = (
+        f"path dependency '{spec.name}' = {{ path = \"{spec.value}\" }} "
+        f"(declared in {os.path.join(owner_root, MANIFEST_NAME)})"
+    )
+    if not os.path.exists(path):
+        raise ValueError(f"{declared} points at {path}, which does not exist.")
+    if not os.path.isdir(path):
+        raise ValueError(f"{declared} points at {path}, which is a file, not a directory.")
+    if not os.path.isfile(os.path.join(path, MANIFEST_NAME)):
+        raise ValueError(
+            f"{declared} has no {MANIFEST_NAME} in {path}.\n"
+            "A path dependency must be a Nodus project. Add a manifest there, e.g.:\n\n"
+            "  [package]\n"
+            f"  name = \"{spec.name}\"\n"
+            "  version = \"0.1.0\""
+        )
 
 
 def _load_dependency_specs(path: str) -> dict[str, DependencySpec]:

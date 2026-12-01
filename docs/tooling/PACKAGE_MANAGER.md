@@ -35,10 +35,13 @@ utils = "1.0.0"
 
 Supported sources:
 - version requirements resolved from a registry (local or remote HTTP)
-- `{ path = "./relative/path" }` for local dependencies. **The directory must be
-  a Nodus project**, with its own `nodus.toml` giving `[package]` `name` and
-  `version`; the lockfile records that version. A directory of `.nd` files with
-  no manifest currently fails `install` with a bare
+- `{ path = "./relative/path" }` for local dependencies, resolved against the
+  manifest that declares them. **The directory must be a Nodus project**, with
+  its own `nodus.toml`. The lockfile records the `[package]` `version` it gives
+  (`0.1.0` when it gives none). A directory with no manifest is refused, naming
+  the dependency, the manifest that declares it, and the manifest to add; a
+  path that does not exist, or names a file, gets its own message. Through
+  6.1.0, all three failed with a bare
   `[Errno 2] No such file or directory: '.../nodus.toml'`
   ([#1065](https://github.com/Masterplanner25/Nodus/issues/1065)).
 
