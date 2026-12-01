@@ -273,6 +273,58 @@ class VM:
     # None)`; both resolve through the class.
     _caller_vm: object | None = None
 
+    # The three capability flags that withhold builtins. Properties, because
+    # the withholding happens at *registration*: a plain attribute assigned
+    # after construction changed what the flag said and left the other group
+    # installed. `RuntimeService` confines its VMs that way, and
+    # `inherit_authority` derives every child VM that way, so a default
+    # `nodus serve` refused `import "std:subprocess"` and ran
+    # `subprocess_run(...)`. Setting one now re-applies its gate, so there is
+    # no order in which the flag and the installed builtins can disagree.
+    # `tests/test_gated_builtins_follow_the_flag.py`.
+    #
+    # Annotations only, with no class value, so `getattr(self, slot, None)` in
+    # the setter can tell "not yet set" apart from False.
+    _allow_subprocess: bool
+    _allow_network: bool
+    _allow_env: bool
+
+    def _set_capability_gate(self, flag: str, value: bool) -> None:
+        slot = "_" + flag
+        previous = getattr(self, slot, None)
+        setattr(self, slot, value)
+        builtins = getattr(self, "builtins", None)
+        if builtins is None or (previous is not None and bool(previous) == bool(value)):
+            # During construction `register_all` reads the flag itself; an
+            # unchanged flag has nothing to re-apply.
+            return
+        registry = BuiltinRegistry()
+        registry.register_gated_group(self, flag)
+        builtins.update(registry.entries)
+
+    @property
+    def allow_subprocess(self) -> bool:
+        return self._allow_subprocess
+
+    @allow_subprocess.setter
+    def allow_subprocess(self, value: bool) -> None:
+        self._set_capability_gate("allow_subprocess", value)
+
+    @property
+    def allow_network(self) -> bool:
+        return self._allow_network
+
+    @allow_network.setter
+    def allow_network(self, value: bool) -> None:
+        self._set_capability_gate("allow_network", value)
+
+    @property
+    def allow_env(self) -> bool:
+        return self._allow_env
+
+    @allow_env.setter
+    def allow_env(self, value: bool) -> None:
+        self._set_capability_gate("allow_env", value)
 
     def __init__(
         self,
