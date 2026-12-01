@@ -4,6 +4,20 @@
 
 ### Fixes
 
+- **#1064: `nodus add <package> "<constraint>"` honours the constraint.** It
+  was dropped: `add` pinned the latest local-registry version exactly, even
+  when the range excluded it, and exited 0. The constraint is now written to
+  `nodus.toml` as given, and the newest version it admits is installed. It is
+  checked first, with the matcher `install` uses, so a constraint nothing
+  satisfies, or one that does not parse, is refused before the manifest
+  changes. Without a constraint, `add` still pins the latest version.
+
+  **Not additive, so the next release is a minor.** An argument past the
+  constraint, as in `nodus add pkg "^1" stray`, is refused by name; so is a
+  second package to `nodus remove`, which used to remove the first and ignore
+  the rest. Both exited 0 before. This is the positional form of the unknown
+  flag refusal in 5.12.0 (#791).
+
 - **#1063: `nodus repl` runs every snippet of a session, not only the first.**
   Since 5.4.0, every input after the first failed with `module '<repl>' was
   already compiled from different source by this loader`, so a function

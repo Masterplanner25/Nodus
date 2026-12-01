@@ -101,15 +101,43 @@ def list_dependencies(root: str) -> list[tuple[str, str]]:
     return out
 
 
-def add_dependency(root: str, package_name: str) -> ProjectConfig:
+def add_dependency(root: str, package_name: str, constraint: str | None = None) -> ProjectConfig:
+    """Add *package_name* to the manifest, then install it.
+
+    With no *constraint*, the latest version in the local registry is pinned
+    exactly. With one, the constraint is written as given and `install`
+    resolves it. It is checked first, through the resolver's own matcher, so
+    a constraint nothing satisfies, or one that does not parse, is refused
+    before the manifest changes (#1064: it used to be dropped, and the latest
+    version pinned even outside it).
+    """
+    from nodus.tooling.resolver import _matches_requirement
+    from nodus.tooling.semver import VersionRange
+
     project = ensure_project(root)
     registry = Registry.from_project_root(project.root)
     versions = registry.available_versions(package_name)
     if not versions:
         raise ValueError(f"Dependency {package_name} is not available in the local registry")
-    latest = versions[-1]
+    if constraint is None:
+        value = versions[-1].version
+    else:
+        try:
+            VersionRange.parse(constraint)
+        except ValueError:
+            raise ValueError(
+                f"Invalid version constraint for {package_name}: {constraint!r} "
+                f"(expected e.g. \"1.2.0\", \"^1.0.0\", \"~1.2.0\" or \">=1.0.0, <2.0.0\")"
+            ) from None
+        if not any(_matches_requirement(constraint, v.version) for v in versions):
+            available = ", ".join(v.version for v in versions)
+            raise ValueError(
+                f"No version of {package_name} in the local registry satisfies "
+                f"{constraint}; available: {available}"
+            )
+        value = constraint
     dependencies = dict(project.dependencies)
-    dependencies[package_name] = DependencySpec(name=package_name, kind="version", value=latest.version)
+    dependencies[package_name] = DependencySpec(name=package_name, kind="version", value=value)
     write_project_manifest(
         project.manifest_path,
         name=project.name,

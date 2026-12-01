@@ -73,7 +73,7 @@ Resolution is tooling-only. Runtime execution never contacts the network.
 - `nodus install` installs dependencies from the manifest, honouring `nodus.lock`
 - `nodus install --registry <url> [--registry-token <token>]` installs using the specified HTTP registry
 - `nodus update` re-resolves every dependency to the latest version the manifest allows, and rewrites `nodus.lock`
-- `nodus add <package>` adds the **latest version in the local registry** (`.nodus/registry.toml`) to `nodus.toml` as an exact pin, installs it, and updates `nodus.lock`. It does not read an HTTP registry
+- `nodus add <package> [<constraint>]` adds a dependency from the **local registry** (`.nodus/registry.toml`) to `nodus.toml`, installs it, and updates `nodus.lock`. With a constraint (`nodus add mypackage "^1.0.0"`), the constraint is written as given and the newest version it admits is installed. A constraint no version satisfies is refused, listing the available versions, and `nodus.toml` is left unchanged. With no constraint, the latest version is pinned exactly. It does not read an HTTP registry
 - `nodus remove <package>` removes a dependency from `nodus.toml`, prunes the local install, and updates `nodus.lock`
 - `nodus login [--registry <url>]` stores a registry token, read from a hidden prompt, in `~/.nodus/config.toml`
 - `nodus logout [--registry <url>]` removes a stored registry token, with no confirmation
@@ -83,11 +83,12 @@ Every project command takes `--project-root PATH` (alias `--path`) to act on a
 project other than the current directory. **`--path` names the project, not a
 dependency.**
 
-To depend on a version range or on a local path, write it into `[dependencies]`
-by hand and run `nodus install`. `nodus add` takes neither: a second argument
-such as `nodus add mypackage "^1.0.0"` is currently ignored, and the latest
-version is pinned even when the range excludes it
-([#1064](https://github.com/Masterplanner25/Nodus/issues/1064)).
+To depend on a local path, write it into `[dependencies]` by hand and run
+`nodus install`; `nodus add` has no path form. Through 6.1.0, `nodus add`
+ignored a constraint and pinned the latest version even when the range
+excluded it
+([#1064](https://github.com/Masterplanner25/Nodus/issues/1064)). On those
+versions, write the range into `[dependencies]` by hand instead.
 
 `nodus deps` prints the runtime module dependency graph used by incremental
 compilation (`.nodus/deps.json`) as JSON. It does not list packages: the hidden
