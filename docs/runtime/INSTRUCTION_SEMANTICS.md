@@ -1,6 +1,6 @@
 # Nodus Instruction Semantics
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 > The opcode semantics in this document are frozen at v1.0 (2026-03-15).
 > 52 active opcodes, 52 of them stable (the three from #969 were promoted 2026-11-26). See `docs/governance/FREEZE_PROPOSAL.md`
@@ -27,7 +27,9 @@ At any point during execution, the VM state consists of:
 - Call Frame Stack
 - Global Environment
 - Closure Environments
-- Constant Table
+
+There is no separate constant table at run time: `PUSH_CONST` carries its value
+as the instruction's operand.
 
 Each instruction may modify one or more of these components.
 
@@ -60,7 +62,8 @@ The rightmost element represents the top of the stack.
 
 ### PUSH_CONST
 
-Pushes a constant value from the constant table.
+Pushes a constant value. The value is the instruction's operand
+(`PUSH_CONST 2`, `PUSH_CONST True`), not an index into a table.
 
 ```
 [] → [value]
@@ -69,7 +72,7 @@ Pushes a constant value from the constant table.
 Operation:
 
 ```
-stack.push(constants[index])
+stack.push(operand)
 ```
 
 ### POP
@@ -166,9 +169,10 @@ Operation:
 frame.locals_array[slot] = None
 ```
 
-No stack effect. Emitted at the start of each `for`-loop iteration for the loop
-variable, and before each `let` binding for a variable declared inside a loop
-body. This is what makes three closures created in one loop return `0`, `1`, `2`
+No stack effect. The compiler emits it at the start of each `for`-loop iteration
+for the loop variable, and before each `let` binding of a function-local slot,
+inside a loop or not; the optimizer then drops the ones whose slot no closure
+captures. This is what makes three closures created in one loop return `0`, `1`, `2`
 rather than three copies of the final value.
 
 **Added post-freeze** (2026-06-10, PR #244) without the extension process
@@ -195,8 +199,10 @@ stack.push(value)
 ### LOAD_LOCAL
 
 > ⛔ Removed in v1.0. The compiler emits `LOAD_LOCAL_IDX` for all local variable
-> accesses inside functions. `LOAD_LOCAL` is no longer in the VM dispatch table;
-> executing it raises a RuntimeError tombstone directing the user to recompile.
+> accesses inside functions. `LOAD_LOCAL` is deliberately not in the VM dispatch
+> table, so executing it fails like any unknown instruction: a `runtime` error,
+> `Unknown opcode: LOAD_LOCAL`. `nodus_gate --opcodes` (check 5) enforces that it
+> stays undispatched.
 > See [`DEPRECATIONS.md`](../governance/DEPRECATIONS.md).
 
 (No stack semantics — opcode is a tombstone.)
@@ -218,20 +224,25 @@ set_variable(name, value)
 
 ### STORE_ARG
 
-Stores a function argument into a local slot. Also syncs to `locals_array`
+Stores a function argument into a local. Also syncs to `locals_array`
 via `locals_name_to_slot` when the frame has a slot-indexed array.
 
 ```
 [arg] → []
 ```
 
+Operand: `name` (str) — the parameter name.
+
 Operation:
 
 ```
-slot = pop()
-frame.locals[slot] = stack.pop()
-if frame.locals_name_to_slot:
-    frame.locals_array[frame.locals_name_to_slot[slot]] = frame.locals[slot]
+value = stack.pop()
+if isinstance(frame.locals.get(name), Cell):
+    frame.locals[name].value = value
+else:
+    frame.locals[name] = value
+if frame.locals_array and name in frame.locals_name_to_slot:
+    frame.locals_array[frame.locals_name_to_slot[name]] = value
 ```
 
 ## 5. Arithmetic Instructions
@@ -271,6 +282,26 @@ stack.push(a + b)
 ```
 [a, b] → [a / b]
 ```
+
+Operation:
+
+```
+b = stack.pop()
+a = stack.pop()
+if int(a) and int(b):            // bool excluded from the int path
+    if b == 0: runtime_error("math", "Integer division by zero")
+    push(a // b)                 // floor division: -7 / 2 is -4
+else if not numeric(a) or not numeric(b):
+    binary_type_error("divide", a, b)   // "Cannot divide string and int"
+else:
+    if float(b) == 0.0: runtime_error("math", "Float division by zero")
+    push(float(a) / float(b))
+```
+
+Two ints give an int, rounded toward negative infinity; any float operand gives
+a float (`7.0 / 2` is `3.5`). `ADD`, `SUB`, `MUL` and `NEG` use the host
+operator and raise a `type` error such as `Cannot add string and int` when it
+has no meaning; `true + 1` is `2`.
 
 ### NEG
 
@@ -320,6 +351,11 @@ Comparison instructions evaluate relational expressions.
 ```
 [a, b] → [a == b]
 ```
+
+An int and a float compare by value (`1 == 1.0` is `true`). A bool equals only
+a bool (`true == 1` is `false`). `NE` is its negation. `LT`, `GT`, `LE` and `GE`
+raise a `type` error such as `Cannot compare string and int` for operands with
+no ordering.
 
 ### NE
 
@@ -520,11 +556,12 @@ Suspends execution.
 Operation:
 
 ```
-store coroutine state
+store coroutine state (saved ip = ip + 1)
 return control to scheduler
 ```
 
-Execution resumes later at the same instruction pointer.
+Execution resumes later at the instruction after the `YIELD`. Outside a
+coroutine it is a `runtime` error, `yield outside coroutine`.
 
 ## 13. Collection Operations
 
@@ -558,10 +595,12 @@ Accesses an indexed value.
 
 ### INDEX_SET
 
-Updates an indexed value.
+Updates an indexed value and leaves the assigned value on the stack (an
+assignment is an expression; the compiler follows it with `POP` in statement
+position).
 
 ```
-[obj, index, value] → []
+[obj, index, value] → [value]
 ```
 
 ### LOAD_FIELD
@@ -574,10 +613,11 @@ Loads a field from a record.
 
 ### STORE_FIELD
 
-Stores a record field.
+Stores a record field and leaves the assigned value on the stack, like
+`INDEX_SET`.
 
 ```
-[obj, value] → []
+[obj, value] → [value]
 ```
 
 ## 14. Iteration Semantics
@@ -671,8 +711,10 @@ pop exception frame → if finally_ip != 0: jump to finally_ip; else ip += 1
 
 ### FINALLY_END
 
-Signals the end of a finally block. Two behaviors:
+Signals the end of a finally block. Three behaviors:
 
+- If a deferred error is pending (the `catch` block raised and the finally ran
+  on the way out, #361): resume propagating that error.
 - If a deferred return is pending (`_deferred_return` is set): pop the current
   frame and complete the return with the deferred value.
 - Otherwise: `ip += 1` (normal continuation after finally).
@@ -683,14 +725,17 @@ Signals the end of a finally block. Two behaviors:
 
 Raises a Nodus-level exception with the value on top of the stack.
 
-Non-string thrown values are preserved as structured payload:
+Structured thrown values (records, lists, maps) are preserved as payload:
 
 ```
 err.kind = "thrown"
+err.message = <string form of the value>
 err.payload = <original value>
 ```
 
-String thrown values become `err.message` directly.
+String thrown values become `err.message` directly. Numbers and bools are
+converted to their string form in `err.message` and carry no payload
+(`err.payload` is `nil`).
 
 Operation:
 
@@ -720,11 +765,15 @@ module_record = Record(fields, kind="module")
 stack.push(module_record)
 ```
 
-Keys must be strings. The resulting Record has `kind="module"`, which activates
-module-export semantics in `LOAD_FIELD` and `CALL_METHOD` (i.e. only exported names
-are accessible; missing exports raise a "key" error rather than a generic field
-error). This opcode is emitted by the module loader pipeline to construct the
-runtime module value; it is not emitted directly from user-authored Nodus source.
+Keys must be strings. The resulting Record has `kind="module"` and holds only the
+exported names. `CALL_METHOD` checks that kind; `LOAD_FIELD` does not, so a
+missing name is the ordinary `key` error `Missing record field: <name>`.
+
+It is not emitted for user-authored source on the canonical path. The compiler
+emits it only for the `ModuleAlias` statements that the legacy
+`tooling/loader.resolve_imports` pipeline builds. A namespace import through
+`ModuleLoader` (`nodus run`) binds a runtime module object instead, whose missing
+names raise `key` errors reading `Missing module export: <name>`.
 
 ## 17. Fused Instructions (#969)
 

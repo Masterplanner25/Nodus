@@ -154,8 +154,8 @@ def _allowed_paths_from_env() -> list[str] | None:
 def _resolve_writable_paths(value: object | None) -> list[str] | None:
     """`--writable-paths`, with no environment fallback.
 
-    `NODUS_ALLOWED_PATHS` exists to widen a default jail when the caller passed
-    nothing. There is nothing to widen here -- unset means "everything readable"
+    `NODUS_ALLOWED_PATHS` exists to replace the default read jail when the
+    caller passed nothing. There is no default to replace here -- unset means "everything readable"
     -- so an env var could only narrow, and write confinement that moves with
     ambient state is how a program works locally and is refused in production
     with no difference in the code (#467).

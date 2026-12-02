@@ -77,6 +77,37 @@
 
 ### Tooling
 
+- **`docs/runtime/` checked against 6.1.0, by running each claim.** About 600
+  claims across the 14 documents were executed (programs, single instructions
+  against a hand-built VM, `NodusRuntime`, a live `nodus serve`); roughly 90
+  were wrong or stale, and each was corrected in place. The ones a reader
+  would act on:
+  - three runbook/embedding recipes that never fired: `spawned_errors` read
+    from `result["extras"]` (it is top-level), a limit-hit check testing
+    `"RuntimeLimitExceeded" in result["error"]` (the error is a dict, the class
+    name never appears), and a virtual-clock snippet that crashed on a fresh
+    runtime (there is no public form; the section now says so);
+  - `max_stdout_chars` fails the run, it does not truncate; the three
+    capability flags default to `False` (`EMBEDDING.md` §8 and the
+    `NodusRuntime` docstring still said `True`); `NODUS_ALLOWED_PATHS` replaces
+    the default jail rather than widening it;
+  - `FAILURE_AND_DEGRADATION_MODEL.md` gave `error` as a string throughout,
+    with the wrong kinds; a deadlock is `ok=false` with kind `deadlock`, and
+    `recv` on a closed, empty channel returns `nil`;
+  - `workflow cleanup --force` removes failed and running runs too (two
+    documents said they survive), and a run's record lives in SQLite;
+  - wrong stack transitions for `STORE_FIELD`, `INDEX_SET`, `STORE_ARG` and
+    `YIELD`, `PUSH_CONST` carrying its value rather than a constant index, a
+    builtin table naming functions that do not exist, and no mention anywhere
+    of compile-to-Python (5.19.0).
+
+  `ARCHITECTURE_ANALYSIS.md` was an audit result, not a reference, and moved to
+  `docs/history/`; `nodus_gate --opcodes` no longer polices it. `nodus serve
+  --help` now gives the store default as `sqlite`. Code bugs found on the way
+  were filed, not folded in: #1083 (`nodus dis` listing), #1084 (`nodus
+  profile` cannot see imported-module code), #1085 (`RuntimeEventBus` has no
+  unbounded history), #1086 (`sleep()` in `main()` gives the wrong message).
+
 - **`docs/security/SECURITY_MATRIX.md` checked against 6.1.0, by running each
   row.** Running the server rows with the direct builtin form, not only
   `import "std:..."`, found #1070, which 6.1.0 fixed before it was disclosed.

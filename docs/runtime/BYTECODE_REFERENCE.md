@@ -1,12 +1,12 @@
 ﻿# Nodus Bytecode Reference
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 > **The Nodus opcode set was frozen at v1.0 (2026-03-15).**
 > 52 active opcodes, 52 of them stable and 0 provisional (the three from #969 were promoted 2026-11-26).
 > Post-freeze additions follow the extension process in
 > [`docs/governance/FREEZE_PROPOSAL.md`](../governance/FREEZE_PROPOSAL.md) — though
-> two of the 49 did not follow it; see §3.1.
+> two of the post-freeze additions did not follow it; see §3.1.
 
 ## 1. Executive Summary
 Nodus uses bytecode as the execution contract between the parser/compiler front-end and the stack VM runtime (`compiler.py` -> `optimizer.py` -> `vm.py`). The compiler lowers AST nodes into tuple instructions, the optimizer rewrites bytecode without changing semantics, and the VM dispatch loop executes the optimized instruction stream with a value stack plus call frames. The instruction set is **frozen at v1.0**: 52 stable opcodes, the last three promoted after one release cycle through the extension process (#969), `BYTECODE_VERSION = 5`.
@@ -35,12 +35,12 @@ Nodus uses bytecode as the execution contract between the parser/compiler front-
   - `BUILD_LIST` and `BUILD_MAP` construct aggregate values from stack items.
   - `INDEX` and `INDEX_SET` route through VM helpers with type/range/key checks.
 - Import/module-related runtime behavior:
-  - Imports are resolved pre-bytecode (`resolve_imports`), not by VM opcodes.
-  - Module boundaries are enforced in loader/compiler; names are rewritten to module-qualified globals.
-  - Namespaced import access (`mod.name`) is compiler-resolved to qualified global symbols.
+  - Imports are resolved by the module loader (`runtime/module_loader.py`), not by VM opcodes. Each module is compiled to its own bytecode.
+  - A named import (`import { upper } from ...`) is bound under its plain name and called with an ordinary `CALL upper`.
+  - An aliased import (`import ... as mod`) binds `mod` to a runtime module object (`NodusModule`): `mod.name` is `LOAD mod; LOAD_FIELD name`, and `mod.fn(...)` is `LOAD mod; CALL_METHOD fn argc`.
 - Optimization pipeline:
   - The optimizer runs after bytecode generation and before execution by default.
-  - Current passes include constant folding, unreachable instruction removal, jump-target simplification, constant canonicalization, and trivial stack cleanup (`PUSH_CONST` followed by `POP`).
+  - Current passes include dropping the `RESET_LOCAL_IDX`s of uncaptured slots, constant folding, unreachable instruction removal, jump-target simplification, constant canonicalization, trivial stack cleanup (`PUSH_CONST` followed by `POP`), and, last, fusing three common sequences into `LOAD_LOCAL_FIELD`, `JUMP_IF_LOCAL_NE_CONST` and `ENTER` (#969).
   - `nodus run --no-opt ...` disables optimization.
 - Dispatch model:
   - `VM.execute()` uses a dict dispatch table (`self._dispatch`) built once at `VM.__init__`
@@ -48,6 +48,12 @@ Nodus uses bytecode as the execution contract between the parser/compiler front-
     This replaced the previous `if/elif` chain in Phase 3, yielding a ~33% speedup on
     compute-heavy benchmarks (388 ms → 260 ms). Adding a new opcode requires: (a) a new
     `_op_<name>` method, and (b) a corresponding entry in `_build_dispatch_table()`.
+  - Not every instruction goes through this table. Since 5.19.0 a function is
+    compiled to Python once it is hot (32 calls, or at once if it contains a
+    loop), and later calls run the compiled function: measured on 40 calls to a
+    two-parameter `add`, its `ENTER` was dispatched 31 times, against 40 with
+    compilation off. `--no-compile` or `NODUS_COMPILE_FUNCTIONS=0` turns
+    it off; `--trace` disables it.
 
 ## 3. Opcode Inventory
 Complete opcode set implemented by VM dispatch (`VM.run`):
@@ -73,14 +79,13 @@ Complete opcode set implemented by VM dispatch (`VM.run`):
     `let f = g` produce something `CALL_VALUE` can call.
   - `Cell` (captured-variable boxing) and `LiveBinding` (a re-export) are
     unwrapped, so what is pushed is always the value.
-  - Raises runtime name error if undefined.
-  - Names may be module-qualified (e.g., `__mod0__name`) after compile-time resolution.
+  - Raises runtime name error if undefined (`Undefined variable: <name>`).
 
 ### FRAME_SIZE
 - Category: frame setup
 - Stack behavior: none (stack effect: 0)
 - Operands: n (integer) — number of local variable slots required by the function
-- Emitted by compiler: yes (first instruction of every compiled function body)
+- Emitted by compiler: yes (first instruction of every compiled function body; the optimizer fuses it into `ENTER` when the function has parameters)
 - Purpose: pre-allocates the frame's slot-indexed locals array (`frame.locals_array = [None] * n`)
 - Notes / edge cases:
   - Emitted before any `STORE_ARG` instructions in the function prologue.
@@ -90,8 +95,10 @@ Complete opcode set implemented by VM dispatch (`VM.run`):
 
 ### LOAD_LOCAL
 - Category: variable access (fast path, name-keyed) — **⛔ Removed in v1.0**
-- Status: **Removed**. No longer in the VM dispatch table. Attempting to execute a `LOAD_LOCAL`
-  instruction raises a `RuntimeError` tombstone directing the user to recompile.
+- Status: **Removed**. No longer in the VM dispatch table, deliberately (`nodus_gate --opcodes`
+  enforces it). Executing a `LOAD_LOCAL` instruction is a `runtime` error,
+  `Unknown opcode: LOAD_LOCAL`. The `_op_load_local` handler with a recompile message still
+  exists in `vm.py`, but nothing dispatches to it.
 - History: Deprecated since v0.8.0 when `LOAD_LOCAL_IDX` (slot-indexed) was introduced.
   The compiler retained three fallback paths (formerly at lines 584, 619, 731) that emitted
   `LOAD_LOCAL` when `symbol.index is None`. Audit in v1.0 confirmed all three were unreachable
@@ -166,7 +173,6 @@ Complete opcode set implemented by VM dispatch (`VM.run`):
   - An existing `Cell` is updated in place rather than replaced, so closures
     sharing the variable keep seeing each other's writes.
   - Assignment expressions then issue `LOAD` to return assigned value.
-  - Names may be module-qualified after compile-time resolution.
 
 ### STORE_UPVALUE
 - Category: closure / upvalue access
@@ -290,7 +296,7 @@ Complete opcode set implemented by VM dispatch (`VM.run`):
 - Emitted by compiler: yes (via `op_map`)
 - Purpose: `!=`
 - Notes / edge cases: the exact negation of `EQ`, including its int/float
-  coercion, its refusal to coerce `bool`, and record identity.
+  coercion, its refusal to coerce `bool`, and structural record comparison.
 
 ### LT
 - Category: comparisons
@@ -466,16 +472,22 @@ Complete opcode set implemented by VM dispatch (`VM.run`):
 Example source:
 
 ```
-let x = -5
+let y = 5i
+let x = -y
 ```
 
-Possible bytecode:
+Bytecode (`nodus dis`, locations omitted):
 
-```
+```text
 PUSH_CONST 5
+STORE y
+LOAD y
 NEG
 STORE x
 ```
+
+A negated literal never reaches `NEG`: the optimizer folds `let z = -5` to
+`PUSH_CONST -5.0` (a float, since the literal has no `i` suffix).
 
 ### BUILD_LIST
 - Category: collections
@@ -519,9 +531,10 @@ STORE x
     to use module-export semantics rather than plain record-field semantics.
   - Not the same as importing a module: this opcode constructs the module value that
     the module loader stores and makes available to importers.
-  - **It is the one opcode of the frozen 49 that nothing executes (#412).** The
+  - **It is the one dispatched opcode that nothing executes (#412).** The
     execution census — every dispatch entry counted across the full suite,
-    **895,076 executions** — records 48 of 49 opcodes running and this one at
+    **895,076 executions**, taken before the three #969 opcodes existed —
+    records 48 of the 49 opcodes dispatched then running and this one at
     **zero**. Not a coverage gap in the ordinary sense: it is not *emitted*
     either. Its single emit site is `compiler.py`'s `ModuleAlias` case, and
     `ModuleAlias` is constructed only by `tooling/loader.py`, which the runtime's
@@ -592,7 +605,9 @@ STORE x
     builtin call site — a name carrying `BUILTIN_CALL_PREFIX` — resolves
     straight to the builtin, checked **first** so a program cannot shadow
     machinery a lowering injected into its own code (#411). (2) `functions`:
-    pushes a frame and transfers control, pushing nothing. (3) `builtins`: pops
+    pushes a frame and transfers control, pushing nothing — unless the function
+    has been compiled to Python (§2, dispatch model), in which case it runs to
+    completion and its result is pushed. (3) `builtins`: pops
     the arguments and pushes the result, with no frame. (4) A local or global
     holding a callable, delegated to `call_closure` — or a `ModuleFunction`,
     invoked with its result pushed. (5) Otherwise `Undefined function: <name>`.
@@ -603,7 +618,8 @@ STORE x
   - The frame's `return_ip` is the call site **+ 1**. The `max_frames` cap is
     checked *before* the frame is appended, so a refused call leaves the frame
     stack as it was.
-  - No first-class function values in bytecode; callee resolved to name at compile time.
+  - `CALL` itself takes the callee by name. Function values exist too (`LOAD` of a
+    function name, `MAKE_CLOSURE`); a call through one is `CALL_VALUE`, or path (4).
 
 ### CALL_VALUE
 - Category: calls / returns
@@ -755,7 +771,7 @@ STORE x
   `FRAME_SIZE`.
 
 Unused/transitional/suspicious opcode notes:
-- No dispatched opcode appears unused in current compiler output.
+- One dispatched opcode is never emitted: `BUILD_MODULE` (see its entry). The three #969 opcodes are emitted by the optimizer only.
 - There is **no dedicated `PRINT` opcode** in current VM; `print(...)` lowers to `CALL "print", 1` then `POP`.
 
 ### 3.1 Two opcodes were added after the freeze without the extension process
@@ -810,7 +826,7 @@ does not check that field, so it can still pick up a newer release's cache. Dele
   - no module opcode family; import and namespace aliasing are compiler/loader responsibilities.
 
 Design characterization:
-- Bytecode stays intentionally small by pushing some semantics into compiler lowering (for loops, imports, namespaced access).
+- Bytecode stays intentionally small by pushing some semantics into compiler lowering (for loops) and the module loader (imports).
 - Families are coherent and orthogonal enough for current language scope.
 
 ## 5. Compiler-to-VM Mapping
@@ -850,7 +866,7 @@ High-level construct to opcode shape (actual lowering patterns):
 - Function definition / call / return
   - Program starts with bootstrap `JUMP main_start`.
   - Each function body compiled first at fixed address.
-  - Function prologue: repeated `STORE_ARG param` (reverse param order).
+  - Function prologue: `FRAME_SIZE n`, then repeated `STORE_ARG param` (reverse param order); the optimizer fuses these into one `ENTER n (params)`.
   - Default epilogue: `PUSH_CONST nil`, `RETURN`.
   - Call site: args pushed left-to-right, then `CALL name, argc`.
   - Closure call site: callee value pushed, args pushed left-to-right, then `CALL_VALUE argc`.
@@ -905,14 +921,13 @@ High-level construct to opcode shape (actual lowering patterns):
     - `NEG`
 
 - `import "..."` / `import { name } from "..."` / `import "..." as mod`
-  - No bytecode emitted directly.
-  - Loader resolves imports before compile; imported AST merged.
-  - Module names are qualified at compile time to avoid cross-module collisions.
+  - No bytecode emitted for the import statement itself.
+  - The module loader loads and compiles each imported module separately and binds its exports into the importer; a named import is then an ordinary name (`CALL upper 1`).
   - Exports are enforced by loader; non-exported imports raise a clear error.
 
 - `import "..." as mod`, `mod.name`, `mod.fn(...)`
-  - Alias represented by compiler-only `ModuleAlias` statements.
-  - Compiler resolves `mod.member` to qualified global symbol name and emits normal `LOAD` / `CALL`.
+  - `mod` is bound to a runtime module object.
+  - `mod.name` emits `LOAD mod`, `LOAD_FIELD name`; `mod.fn(...)` emits `LOAD mod`, args, `CALL_METHOD fn, argc` (no `self` is injected for a module receiver).
   - No dedicated namespace opcode.
 - Closures
   - Captured variables are boxed in runtime cells and accessed via `LOAD_UPVALUE` / `STORE_UPVALUE`.
@@ -953,12 +968,12 @@ High-level construct to opcode shape (actual lowering patterns):
 ## 8. Risks and Weak Spots
 - `CALL` overloading user and builtin paths:
   - Works now, but can blur profiling/debug and capability control concerns.
-- Compile-time module alias resolution:
-  - No runtime namespace object means limited module introspection and weaker modular boundaries.
-  - Module-qualified globals and export enforcement improve predictability without VM changes.
+- Module access through ordinary record opcodes:
+  - An aliased module is a runtime object reached with `LOAD_FIELD` / `CALL_METHOD`, so module access shares those opcodes' paths with records rather than having its own.
+  - Export enforcement in the loader keeps that predictable without VM changes.
 - Host-language semantic leakage:
   - Arithmetic/comparison behavior depends on Python operations for mixed types.
-- Implicit import-by-flattening model:
+- Imports handled entirely by the loader:
   - No opcode-level module boundary; scaling module semantics may stress compile/load pipeline.
 - Stack reasoning around assignment expressions:
   - `STORE` + `LOAD` pattern for assignment values is correct but can become subtle in more complex expression forms.
@@ -966,8 +981,7 @@ High-level construct to opcode shape (actual lowering patterns):
 ## 9. Suggested Next Bytecode Moves
 
 ### A. If Nodus remains a practical scripting language
-- Add optional bytecode dump/debug mode (no semantic change).
-  - Improves operability and script debugging.
+- Bytecode dump exists (`nodus dis`, `nodus run --dump-bytecode`); its listing still mis-numbers instructions and groups every function under `main` (#1083).
 - Introduce explicit call op variants (`CALL_USER`, `CALL_BUILTIN`) if diagnostics/security needs grow.
   - Reduces `CALL` overloading risk.
 - Keep import handling out of VM, but formalize compiler contract for alias/export resolution.
@@ -986,8 +1000,7 @@ High-level construct to opcode shape (actual lowering patterns):
   - Useful for benchmarking and debugging instrumentation.
 
 ### C. If Nodus grows a larger module/tooling ecosystem
-- Add per-instruction source-file identity alongside line/col (currently mainly one `source_path`).
-  - Better imported-module diagnostics.
+- Per-instruction source-file identity exists: each `code_locs` entry is `[path, line, col]`.
 - Stabilize bytecode format/versioning if cross-tool interoperability matters.
   - Enables external tooling and cached compilation.
 - Provide machine-readable execution traces keyed by opcode index.
@@ -1030,7 +1043,7 @@ High-level construct to opcode shape (actual lowering patterns):
 | JUMP_IF_FALSE | control flow | `..., cond -> ...` | yes |
 | JUMP_IF_TRUE | control flow | `..., cond -> ...` | yes |
 | GET_ITER | iteration | `..., iterable -> ..., iter` | yes |
-| ITER_NEXT | iteration | `..., iter -> ..., value` | yes |
+| ITER_NEXT | iteration | `..., iter -> ..., iter, value`; on exhaustion `..., iter -> ...` | yes |
 | SETUP_TRY | exceptions | no stack change | yes |
 | POP_TRY | exceptions | no stack change | yes |
 | FINALLY_END | exceptions | no stack change (or full return) | yes |
@@ -1040,7 +1053,7 @@ High-level construct to opcode shape (actual lowering patterns):
 | BUILD_LIST | collections | `..., items[n] -> ..., list` | yes |
 | BUILD_MAP | collections | `..., k1,v1,... -> ..., map` | yes |
 | BUILD_RECORD | records | `..., k1,v1,... -> ..., record` | yes |
-| BUILD_MODULE | module construction | `..., k1,v1,... -> ..., module_record` | yes |
+| BUILD_MODULE | module construction | `..., k1,v1,... -> ..., module_record` | never emitted (see entry) |
 | INDEX | collections | `..., seq, idx -> ..., value` | yes |
 | INDEX_SET | mutation | `..., seq, idx, v -> ..., v` | yes |
 | LOAD_FIELD | records | `..., rec -> ..., value` | yes |
@@ -1076,8 +1089,10 @@ High-level construct to opcode shape (actual lowering patterns):
 - **Replaced by:** `LOAD_LOCAL_IDX`
 - **Reason:** Name-keyed local variable access replaced by slot-indexed access
   (`LOAD_LOCAL_IDX`). The compiler now always emits `LOAD_LOCAL_IDX` for
-  function-local variables. The `_op_load_local` VM handler was replaced with a
-  `RuntimeError` tombstone directing users to recompile.
-- Any bytecode containing `LOAD_LOCAL` will raise:
-  `RuntimeError: LOAD_LOCAL opcode encountered ... Recompile your source ...`
+  function-local variables. The `LOAD_LOCAL` entry was removed from the VM
+  dispatch table.
+- Any bytecode containing `LOAD_LOCAL` fails with a `runtime` error:
+  `Unknown opcode: LOAD_LOCAL`. The opcode is deliberately absent from the dispatch
+  table (`nodus_gate --opcodes` check 5), so the `_op_load_local` handler and its
+  recompile message are never reached.
 

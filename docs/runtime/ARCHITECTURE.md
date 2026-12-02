@@ -1,6 +1,6 @@
 # Nodus Architecture
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 Nodus is an orchestration DSL and embedded runtime implemented in Python. Its execution model supports coroutines, task graphs, workflows, goals, and namespaced tool dispatch as language-level constructs. The tool registry is MCP-shaped and bridged to the MCP wire protocol by the `nodus-mcp` companion package; the core language ships no MCP protocol code.
 
@@ -30,16 +30,23 @@ Source
   -> Module Loader + Import Resolution (`runtime/module_loader.py`)
   -> Bytecode Compiler (`compiler/compiler.py`)
   -> Optimizer (`compiler/optimizer.py`)
-  -> VM (`vm/vm.py`)
+  -> VM (`vm/vm.py`), plus compile-to-Python for hot functions (`vm/pycompile.py`)
   -> Scheduler (`runtime/scheduler.py`)
   -> Orchestration (task graphs + workflows/goals)
   -> Tooling / Services / Adapters (formatter, AST printer, disassembler, LSP, DAP)
 
-The runtime executes bytecode instructions on a stack-based VM. Workflows and goals lower to task graphs that are executed by the scheduler.
+The runtime executes bytecode instructions on a stack-based VM. Since 5.19.0, an
+eligible function that gets hot is compiled to a Python function and run that way
+by default. Eligible means no closures, cells or `try`, and only calls that never
+suspend. Its results, errors and step counts are the interpreter's. `--no-compile`
+or `NODUS_COMPILE_FUNCTIONS=0` turns it off; it is also off under `nodus profile`
+and coverage. Workflows and goals lower to task graphs that are executed by the scheduler.
 
 ## Module System
 
-Each module is compiled into its own bytecode unit and executed once per process. Imports resolve through the runtime module loader, which:
+Each module is compiled into its own bytecode unit and executed once per run: two
+imports of one module in a run share one execution, and each new run (including a
+second `run_source` on the same `NodusRuntime`) executes it again. Imports resolve through the runtime module loader, which:
 
 - resolves module paths (project root, `.nodus/modules/`, stdlib)
 - compiles or reuses cached bytecode units
@@ -53,9 +60,10 @@ Modules have isolated globals, and named imports bind to live export bindings so
 Compiled module bytecode is cached under `.nodus/cache/` in the active project root.
 
 Cache entries are *keyed* by absolute module path and source mtime (ns), but the
-key is not the whole check. A cached entry is reused only when five recorded
+key is not the whole check. A cached entry is reused only when its recorded
 fields all match -- the two above plus the bytecode format version, the
-nodus-lang version that compiled it, and a SHA-256 of the source bytes.
+nodus-lang version that compiled it, a SHA-256 of the source bytes, and whether
+it was optimized (#964), so a `--no-opt` run does not reuse an optimized entry.
 
 The last two are not optional detail. Without the compiler version, a
 compiler-level correctness fix silently did not apply to already-cached modules
@@ -135,7 +143,7 @@ WorkflowDef / GoalDef AST node
 ```
 
 `_StateRewriter` rewrites `state`-variable references in step bodies to map-index
-expressions on a hidden `__state` variable.  The VM therefore executes only
+expressions on a hidden `__workflow_state` variable.  The VM therefore executes only
 ordinary map-index opcodes — there are no workflow-specific VM instructions.
 
 This is why workflow lowering does not appear as an explicit pipeline stage between
@@ -195,10 +203,8 @@ The DAP server (`dap/server.py`) reuses the runtime debugger and provides:
 - stack traces and scope inspection
 - variable inspection (locals and arguments)
 - stdout/stderr forwarding
-
-**Not yet implemented:** `evaluate` — expression evaluation at breakpoint
-(GitHub #106, DAP-001). The debug console cannot evaluate expressions while paused.
-See `/nodus-dap-evaluate` skill for the implementation plan.
+- `evaluate` — expression evaluation in the paused frame (debug console;
+  #106, closed)
 
 ## Runtime Services
 
@@ -226,19 +232,19 @@ Builtin functions are organised into category modules under `src/nodus/builtins/
 | Module                   | Contents                                                                  |
 |--------------------------|---------------------------------------------------------------------------|
 | `io.py`                  | `print`, `input`, `read_file`, `write_file`, `append_file`, `exists`, `list_dir`, `mkdir` |
-| `math.py`                | `math_abs`, `min`, `max`, `floor`, `ceil`, `sqrt`, `random`              |
+| `math.py`                | `math_abs`, `math_min`, `math_max`, `math_floor`, `math_ceil`, `math_sqrt`, `math_pow`, `math_round`, `math_random`, `math_is_*`, `math_bit_*`, conversions |
 | `coroutine.py`           | `coroutine`, `resume`, `spawn`, `channel`, `send`, `recv`, `close`, `sleep`, `run_loop`, `coroutine_status` |
 | `collections.py`         | `len`, string ops, `keys`/`values`, `list_push`/`pop`, `json_parse`/`stringify` |
 | `http_module.py`         | `http_get`/`post`/`put`/`delete`/`patch`, async variants, SSE streaming  |
 | `subprocess_module.py`   | `subprocess_run`, `subprocess_shell`, `subprocess_spawn`, async variants  |
-| `hash_module.py`         | `hash_sha256`, `hash_sha512`, `hash_file`                                 |
-| `encoding_module.py`     | `base64_encode`/`decode`, `url_encode`/`decode`                          |
-| `time_module.py`         | `time_now_ms`, `time_utc`, `time_format`, `time_parse`                   |
-| `secrets_module.py`      | `secrets_token`, `secrets_token_bytes`                                   |
-| `tool_module.py`         | `tool_register`, `tool_call`, `tool_available`, `tool_describe`, `tool_list` |
-| `identity_module.py`     | `trace_id`, `session_id`, `execution_unit_id`                            |
-| `effects_module.py`      | `effects_resolve`, `effects_pending`, `effects_complete`, `effects_action_id` |
-| `memory_module.py`       | `memory_share`, `memory_recall_from`, `memory_recall_all`, `memory_forget`, `memory_tag` |
+| `hash_module.py`         | `hash_md5`/`sha1`/`sha256`/`sha512`/`blake2b`, their `_file` and `_builder` forms, `hash_hmac_*`, `hash_compare` |
+| `encoding_module.py`     | `encoding_base64_encode`/`decode`, `encoding_base64_url_*`, `encoding_hex_*`, `encoding_url_encode`/`decode`, `encoding_url_*_form` |
+| `time_module.py`         | `time_now`, `time_ms`, `time_format`, `time_parse`, ISO-8601/HTTP-date/epoch conversions, zone and calendar arithmetic |
+| `secrets_module.py`      | `secrets_token_hex`/`base64`/`urlsafe`/`alphanumeric`, `secrets_random_bytes`, `secrets_random_int`, `secrets_uuid_v4`/`v7` |
+| `tool_module.py`         | `tool_register`, `tool_unregister`, `tool_invoke`, `tool_has`, `tool_lookup`, `tool_list` (`tool_call`, `tool_available` and `tool_describe` are registered in `vm/vm.py`) |
+| `identity_module.py`     | `runtime_trace_id`, `runtime_session_id`, `runtime_execution_unit_id`    |
+| `effects_module.py`      | `effect_resolve`, `effect_pending`, `effect_complete`, `effect_action_id`, `effect_get_result`, `effect_store_size` |
+| `memory_module.py`       | `memory_get`, `memory_put`, `memory_delete`, `memory_has`, `memory_keys`, `memory_share`, `memory_recall_from`, `memory_recall_all` |
 | `retry_module.py`        | `retry_call` — wraps nodus-retry                                         |
 | `circuit_breaker_module.py` | `cb_create`, `cb_call`, `cb_state`, `cb_reset` — wraps nodus-circuit-breaker |
 | `test_module.py`         | `test_assert_eq`, `test_assert_err`, `test_flush_async`, `test_advance_clock` |
@@ -252,12 +258,18 @@ the result into `self.builtins`.
 **To add a new builtin:**
 1. Implement it in the appropriate category module as a closure over `vm`.
 2. Call `registry.add(name, arity, fn)` in that module's `register(vm, registry)` function.
-3. Add the name to `BUILTIN_NAMES` in `nodus_builtins.py`.
-4. If creating a new category, call `module.register(vm, self)` inside `BuiltinRegistry.register_all`.
+3. Add the name to `BUILTIN_NAMES` in `builtins/nodus_builtins.py`.
+4. Classify it in `runtime/capability.py`, in `BUILTIN_CAPABILITIES` or
+   `NO_AUTHORITY_BUILTINS`. `tests/test_capability_coverage.py` fails on an
+   unclassified builtin.
+5. If creating a new category, call `module.register(vm, self)` inside `BuiltinRegistry.register_all`.
 
 ## Compilation Pipelines
 
-Two compilation pipelines exist in `src/nodus/tooling/loader.py`:
+There is one compilation pipeline, `ModuleLoader`; the second, `compile_source()`,
+has been removed. (`src/nodus/tooling/loader.py` still holds older
+import-resolution helpers: `resolve_imports`, and `resolve_import_path` /
+`collect_module_info`, which the LSP and diagnostics engine import.)
 
 ### `ModuleLoader` — Canonical (preferred)
 - Located in `src/nodus/runtime/module_loader.py`
@@ -281,7 +293,9 @@ rather than name-keyed dict lookup.
 **Compiler side:**
 - `SymbolTable.define()` assigns `Symbol.index` (an integer slot) to every local variable.
 - `FunctionInfo.local_slots: dict[str, int]` maps each local name to its slot.
-- Compiler emits `FRAME_SIZE <n>` as the first instruction of every function.
+- Compiler emits `FRAME_SIZE <n>` as the first instruction of every function. The
+  optimizer fuses it with the parameter stores into `ENTER` (#969), so an optimized
+  function that takes parameters starts with `ENTER`; `--no-opt` keeps `FRAME_SIZE`.
 - Local variable loads emit `LOAD_LOCAL_IDX <slot>`; stores emit `STORE_LOCAL_IDX <slot>`.
 - Applies to: let-bindings, assignments, parameters, loop variables, catch variables, destructuring targets, nested function definitions.
 

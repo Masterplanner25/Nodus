@@ -1,5 +1,7 @@
 ﻿# Runtime Events and Tracing
 
+**Last reviewed:** 2026-12-02, against 6.1.0
+
 Nodus includes a runtime event bus used by the scheduler, task graph engine, and workflow/goal execution.
 
 ## Enabling Event Tracing
@@ -7,7 +9,9 @@ Use CLI flags with `nodus run`:
 
 - `--trace-events` output human-readable events to stdout
 - `--trace-json` output JSON event objects to stdout
-- `--trace-file <path>` write events to a file (human or JSON depending on flags)
+- `--trace-file <path>` write events to a file: human-readable with `--trace-events`,
+  JSON lines otherwise (including on its own). With either of the other two flags,
+  the events still go to stdout as well
 
 Examples:
 
@@ -39,7 +43,10 @@ The event stream is not yet a stable contract, but commonly includes:
 - Workflows/goals: `workflow_start`, `workflow_step_start`, `workflow_step_complete`, `workflow_step_fail`, `workflow_retry_scheduled`, `workflow_complete`, `workflow_fail`, `goal_start`, `goal_step_start`, `goal_step_complete`, `goal_step_fail`, `goal_retry_scheduled`, `goal_complete`, `goal_fail`
 - Actions: `goal_action_start`, `goal_action_complete`, `goal_action_fail`
 
-The two flow kinds emit the same events under their own prefix. `*_retry_scheduled`
+A goal runs on the workflow machinery, so a goal run emits the `workflow_*` events
+as well as its `goal_*` ones: `goal g { step ... }` emits `workflow_step_start` and
+`goal_step_start` for each step, while `goal … over <workflow>` adds only `goal_start`
+and `goal_complete` around the workflow's own events. `*_retry_scheduled`
 fires only when a step retry is *deferred* to a sweeper — see
 [FAILURE_AND_DEGRADATION_MODEL.md](FAILURE_AND_DEGRADATION_MODEL.md). A retry taken
 in-process emits `task_retry` alone (#392, #393).
@@ -51,8 +58,11 @@ The bus keeps a **bounded window** of events — the most recent 50,000 by defau
 program that emits more than the limit sees the newest ones, not the oldest.
 
 Set `NODUS_EVENT_HISTORY` to change it. `0` keeps nothing while still dispatching
-to sinks, which is what a streaming consumer wants; an embedder that genuinely
-needs everything can construct the bus with `history=None`.
+to sinks, which is what a streaming consumer wants. There is no unbounded setting:
+`RuntimeEventBus(history=None)` is the constructor default and resolves to
+`NODUS_EVENT_HISTORY` or 50,000, and a negative `NODUS_EVENT_HISTORY` also falls back
+to 50,000 ([#1085](https://github.com/Masterplanner25/Nodus/issues/1085)). An embedder
+that needs every event should attach a sink, or pass a large integer.
 
 ## VM bookkeeping events are opt-in
 

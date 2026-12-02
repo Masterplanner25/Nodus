@@ -1,6 +1,6 @@
 # Execution Invariants
 
-**Version:** 4.1.1
+**Last reviewed:** 2026-12-02, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -23,9 +23,9 @@ not undefined behavior.
 
 ### I-VM-02: Instruction pointer advances are explicit
 
-No instruction silently advances `self.ip` by more than its documented operand count.
-Every opcode handler either: (a) does `self.ip += 1` for a 0-operand opcode, (b) does
-`self.ip += 2` for a 1-operand opcode, or (c) explicitly sets `self.ip` for jumps.
+No instruction silently advances `self.ip` by more than one. Each instruction is a
+single tuple carrying its operands, so every opcode handler either (a) does
+`self.ip += 1`, whatever its operand count, or (b) explicitly sets `self.ip` for jumps.
 There is no implicit IP advance outside the handler.
 
 **Code:** `vm.py` — all `_op_*` methods.
@@ -183,7 +183,8 @@ are live-binding, not value-copy.)
 ### I-ERR-01: `run_source()` never propagates Python exceptions to the caller
 
 Since v2.1.0 (BUG-005), `NodusRuntime.run_source()` catches all runtime and syntax
-errors and returns `{"ok": false, "error": "...", "stdout": "...", "stderr": "..."}`.
+errors and returns `{"ok": false, "error": {...}, "stdout": "...", "stderr": "...", ...}`,
+with `error` a map (shape in `FAILURE_AND_DEGRADATION_MODEL.md` §1.1).
 Python exceptions do not propagate to the caller. The only failure modes the caller
 sees are the `ok=false` result dict.
 
@@ -262,7 +263,7 @@ and recompiled from source. The cache does not execute unvalidated bytecode.
 Workflow graph snapshots (`.nodus/graphs/<id>.json`) are written atomically via:
 temp file → `fsync` → rename. Readers never see a partially-written snapshot.
 
-**Code:** `runtime/snapshots.py`.
+**Code:** `orchestration/task_graph.py` (the atomic JSON write and `_fsync_directory`).
 
 ### I-WFLOW-02: Workflow lowering produces no workflow-specific VM instructions
 
@@ -278,7 +279,7 @@ Each workflow step runs in its own coroutine scheduled by the round-robin schedu
 Step failures do not crash the scheduler. The task graph tracks per-step status
 independently.
 
-**Code:** `runtime/task_graph.py`, `runtime/scheduler.py`.
+**Code:** `orchestration/task_graph.py`, `runtime/scheduler.py`.
 
 ### I-WFLOW-04: Steps do not execute until all declared dependencies are completed
 
@@ -291,7 +292,15 @@ task in pending AND all(dep.task_id in results for dep in task.dependencies)
 ```
 
 No partial satisfaction is accepted. If a dependency fails, the dependent step is never
-spawned and the workflow returns a failure result immediately.
+spawned (its status is `upstream_failed`); steps already running finish, steps not yet
+dispatched are `cancelled`, and the workflow returns a failure result.
+
+**The one declared exception is `with { on: [...] }`.** A step that lists the states it
+accepts — any of `completed`, `failed`, `skipped` — becomes eligible when each dependency
+has *settled* in one of them, rather than only on `completed`. `step b after a with { on:
+["failed"] } { ... }` runs after `a` throws, and the run reports
+`{"a": "failed", "b": "completed"}`. That is the step's own declaration, not partial
+satisfaction: a dependency that has not settled still blocks it.
 
 **And a step body cannot be entered any other way (#394).** This half was missing for as
 long as the workflow DSL existed, and without it the invariant above described only the
@@ -421,7 +430,7 @@ here with no entry, an entry naming an invariant this document no longer has, an
 a named test file that does not exist. The prose below is commentary; the ledger
 is the record.
 
-**Six of the twenty-nine invariants name a covering test.** The other 23 are
+**Seven of the twenty-nine invariants name a covering test.** The other 22 are
 recorded as `unrecorded`, which is deliberately not the same as *uncovered* — the
 behaviour may well be tested, but nothing ties a test to the invariant, and an
 untied test is one nobody will think to keep when the invariant changes.

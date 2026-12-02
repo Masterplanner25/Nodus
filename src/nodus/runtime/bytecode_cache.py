@@ -180,7 +180,7 @@ def _is_valid_cache_payload(payload: object, module_path: str, mtime_ns: int) ->
         # source is byte-identical (#411 follow-up).
         #
         # The key is (path, mtime) and `cache_version` is the *bytecode format*
-        # version, frozen at 4 since v1.0 and governed by #366. Neither changes when
+        # version, governed by #366 (4 from v1.0, 5 since 5.17.0). Neither changes when
         # the compiler changes, so upgrading nodus-lang used to leave every cached
         # module compiled by the old compiler until its source was touched — which
         # means a compiler-level correctness fix silently did not apply.

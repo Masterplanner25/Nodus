@@ -1,6 +1,6 @@
 # Nodus Bytecode Specification
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 This document defines the bytecode instruction set used by the Nodus virtual machine.
 
@@ -48,7 +48,7 @@ These instructions manipulate the VM value stack.
 Pushes a constant value onto the stack.
 
 ```
-PUSH_CONST <const_index>
+PUSH_CONST <value>
 ```
 
 Example:
@@ -57,7 +57,8 @@ Example:
 PUSH_CONST 5
 ```
 
-Pushes the constant value at index 5 in the constant table.
+Pushes the value `5`. The operand is the literal itself, not an index into a
+constant table.
 
 ### POP
 
@@ -74,7 +75,9 @@ These instructions load and store variables.
 ### FRAME_SIZE
 
 Pre-allocates the slot-indexed locals array for the current frame.
-Emitted as the first instruction of every function body.
+The compiler emits it as the first instruction of every function body; the
+optimizer then fuses it with the parameter `STORE_ARG`s into `ENTER` (§15), so
+in optimized bytecode only a function with no parameters keeps it.
 
 ```
 FRAME_SIZE <n>
@@ -102,9 +105,9 @@ LOAD_LOCAL_IDX <slot>
 ### LOAD_LOCAL
 
 > ⛔ Removed in v1.0. `LOAD_LOCAL_IDX` is the canonical opcode for all local
-> variable loads. The VM dispatch table no longer contains `LOAD_LOCAL`;
-> executing this opcode raises a RuntimeError tombstone directing the user
-> to recompile. `BYTECODE_VERSION` bumped to 3. See
+> variable loads. The VM dispatch table no longer contains `LOAD_LOCAL`, so
+> executing this opcode is a `runtime` error, `Unknown opcode: LOAD_LOCAL`.
+> `BYTECODE_VERSION` bumped to 3. See
 > [`DEPRECATIONS.md`](../governance/DEPRECATIONS.md).
 
 ```
@@ -129,10 +132,11 @@ STORE_LOCAL_IDX <slot>
 
 ### STORE_ARG
 
-Stores function arguments into local slots. Also syncs to `locals_array` via `locals_name_to_slot`.
+Stores one function argument into the frame's locals under the parameter's
+name. Also syncs to `locals_array` via `locals_name_to_slot`.
 
 ```
-STORE_ARG <slot>
+STORE_ARG <name>
 ```
 
 ### RESET_LOCAL_IDX
@@ -342,6 +346,11 @@ Calls a named function.
 CALL <function> <arg_count>
 ```
 
+Since 5.19.0 a function called often enough (32 calls, or one containing a
+loop) is compiled to Python, and later `CALL`s run that instead: its body's
+instructions no longer go through the dispatch table. `--no-compile` or
+`NODUS_COMPILE_FUNCTIONS=0` turns this off, and `--trace` disables it.
+
 ### CALL_VALUE
 
 Calls a function value on the stack.
@@ -458,30 +467,24 @@ STORE_FIELD <name>
 
 ## 11. Constant Table
 
-Compiled programs contain a constant table storing values referenced by instructions.
-
-Examples include:
-
-- numbers
-- strings
-- function objects
-- module objects
-
-Instructions such as `PUSH_CONST` reference this table by index.
+The bytecode dict has a `constants` field (`wrap_bytecode` in
+`src/nodus/compiler/compiler.py`), but the compiler never fills it: it is
+written as an empty list and no instruction reads it. Constants are inline
+operands instead — `PUSH_CONST` carries the number, string, bool or `nil`
+itself, and functions are referenced by name (`CALL`, `MAKE_CLOSURE`).
 
 ## 12. Bytecode Versioning
 
 Two different version numbers meet in this file, and conflating them is easy.
 
-**`BYTECODE_VERSION` — the bytecode format.** Declared in
-`src/nodus/compiler/compiler.py` (currently `4`), embedded in every compiled
-bytecode dict and checked on load. Frozen at `4` since v1.0 and governed by
+**`BYTECODE_VERSION` — the bytecode format.** Defined once, as
+`NODUS_BYTECODE_VERSION` in `src/nodus/runtime/module.py` (currently `5`);
+`src/nodus/compiler/compiler.py` imports it as `BYTECODE_VERSION`. It is
+embedded in every compiled bytecode dict, checked on load, and recorded as the
+disk cache's `cache_version`. It was `4` from v1.0 until #969's fused
+instructions bumped it to `5`; it is governed by
 [#366](https://github.com/Masterplanner25/Nodus/issues/366), which is also what
 freezes the opcode set.
-
-> A second constant, `NODUS_BYTECODE_VERSION` in `src/nodus/runtime/module.py`,
-> carries the same number for the disk cache's own check. They agree today and
-> nothing compares them, so a bump to one is not a bump to the other.
 
 **The cache container format** — the byte at offset 4 below — is a property of
 the file on disk and moves independently of `BYTECODE_VERSION`. It is `0x01`
@@ -502,7 +505,7 @@ arbitrary-code-execution risk.
 
 ### What invalidates a cache entry
 
-A cached entry is reused only when **all five** fields match. Any mismatch is a
+A cached entry is reused only when **all six** fields match. Any mismatch is a
 silent miss and the module is recompiled, so no user action is needed after an
 upgrade.
 
@@ -513,6 +516,7 @@ upgrade.
 | `module_path` | an entry written for a different file |
 | `mtime_ns` | an ordinary edit |
 | `source_sha256` | an edit the clock cannot see ([#704](https://github.com/Masterplanner25/Nodus/issues/704)) |
+| `optimized` | an entry compiled with the other optimizer setting — optimized and `--no-opt` compiles of one file share a key (#964) |
 
 > **An earlier revision of this section said mtime and the format version were
 > the whole check.** They are not, and the gap was a real defect. The entry is
@@ -538,12 +542,14 @@ v0.7.0 row; every row after it records a bytecode change):
                 to two operands (handler_ip, finally_ip); handler_stack tuples extended to
                 4-tuple; bytecode compiled with version 0x03 is incompatible and is recompiled
                 automatically
+0x05 — 5.17.0: fused instructions LOAD_LOCAL_FIELD / JUMP_IF_LOCAL_NE_CONST / ENTER
+                added (#969, §15); bytecode compiled with version 0x04 is incompatible and is
+                recompiled automatically
 ```
 
 Tooling compatibility: the compiler, the VM and the disk cache must all agree
 on this number, so that a program compiled by one is only executed by the
-others when they match. Note the caveat above -- that agreement is currently
-maintained by two separate constants holding the same literal, not by one.
+others when they match. They read the one constant named above.
 
 ## 13. Tooling Support
 
@@ -581,8 +587,8 @@ JUMP_IF_LOCAL_NE_CONST <slot> <c> <addr>  # LOAD_LOCAL_IDX slot; PUSH_CONST c; E
 ENTER <size> <params>                     # FRAME_SIZE size; STORE_ARG for each param, last first
 ```
 
-They are provisional until one release cycle has passed; see
-`docs/governance/FREEZE_PROPOSAL.md`. They are why `BYTECODE_VERSION` is 5.
+They were provisional for one release cycle and were promoted to stable in
+5.19.0; see `docs/governance/FREEZE_PROPOSAL.md`. They are why `BYTECODE_VERSION` is 5.
 
 ## Final Principle
 

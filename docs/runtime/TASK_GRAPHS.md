@@ -1,5 +1,7 @@
 ﻿# Task Graph Runtime
 
+**Last reviewed:** 2026-12-02, against 6.1.0
+
 This document describes the task graph runtime used by Nodus for orchestration.
 
 ## Overview
@@ -43,15 +45,24 @@ When `deps` is a map, the following keys are supported:
 - `worker`: worker capability name (for server mode)
 - `worker_timeout_ms`: how long to wait for a matching worker
 
+The options must be a **map** (quoted keys). A record literal (`{ deps: t1 }`) is refused
+with `task(fn, deps) expects a task`.
+
 Example:
 
 ```nd
-let t1 = task(fn() { return 1 }, nil)
-let t2 = task(fn() { return 2 }, { deps: t1, retries: 2, timeout_ms: 500 })
-let t3 = task(fn() { return 3 }, { deps: [t1, t2], cache: true })
+let t1 = task(fn() { return 1i }, nil)
+let t2 = task(fn() { return 2i }, {"deps": t1, "retries": 2i, "timeout_ms": 500i})
+let t3 = task(fn() { return 3i }, {"deps": [t1, t2], "cache": true})
 
 let result = run_graph([t1, t2, t3])
-print(result)
+print(result["tasks"])
+print(result["task_statuses"])
+```
+
+```
+{"task_1": 1, "task_2": 2, "task_3": 3}
+{"task_1": "completed", "task_2": "completed", "task_3": "completed"}
 ```
 
 ## CLI Commands
@@ -77,10 +88,9 @@ call is not required and may live inside `main()` (#558). A graph constructed
 at runtime (`task()` / `run_graph`, or a dynamically chosen flow) needs
 `--execute`, which restores the old run-the-file behaviour.
 - `nodus run <script.nd>` (execute a script; workflows/goals may create graphs)
-- `nodus workflow resume <graph_id>` (resume a persisted graph). There is no top-level
-  `nodus resume` command — because bare `nodus <file>` is accepted for backward
-  compatibility, typing `nodus resume <id>` is interpreted as a *filename* and fails with
-  a file-not-found error rather than an unknown-command message.
+- `nodus workflow resume <graph_id> [--checkpoint LABEL]` (resume a persisted graph).
+  There is no top-level `nodus resume` command: `nodus resume <id>` fails with
+  `Unknown command: resume` and exits 1.
 
 ## Rendering a plan
 

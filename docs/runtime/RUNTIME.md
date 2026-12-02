@@ -1,6 +1,6 @@
 # Nodus Runtime Specification
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 This document describes the internal runtime model of Nodus.
 
@@ -23,7 +23,10 @@ This information is particularly important for:
 
 The Nodus runtime is a stack-based virtual machine implemented in Python.
 
-Programs are compiled into bytecode and executed by the VM.
+Programs are compiled into bytecode and executed by the VM. By default an eligible
+hot function is also compiled to a Python function (`vm/pycompile.py`, since
+5.19.0), with the interpreter's results, errors and step counts. `--no-compile`
+or `NODUS_COMPILE_FUNCTIONS=0` turns this off.
 
 Execution state includes:
 
@@ -53,11 +56,18 @@ Examples include:
 
 Because Python manages memory automatically, Nodus does not implement a custom garbage collector.
 
+An embedder can bound a run's memory growth with `NodusRuntime(max_memory_mb=...)`.
+The VM polls the process's resident size and aborts the run once growth since the
+run started passes the bound. It is sampled, so a single large allocation can
+overshoot before the next check.
+
 However, runtime structures are designed so that a future custom memory system could replace Python-managed objects if necessary.
 
 ## 3. Runtime Values
 
-Runtime values are defined in `runtime_values.py`.
+Runtime value classes (`Record`, `Closure`, `Cell`, `Frame`) are defined in
+`vm/types.py`; `Iterator` is in `vm/vm.py`. Numbers, strings, booleans, lists and
+maps are plain Python values. (`vm/runtime_values.py` holds only JSON-copy helpers.)
 
 The value system provides representations for:
 
@@ -112,10 +122,10 @@ Function execution is tracked using call frames.
 
 Each frame contains:
 
-- instruction pointer
-- local variable storage
+- return address (`return_ip`; the instruction pointer itself is on the VM)
+- local variable storage (`locals`, and the slot-indexed `locals_array`)
 - closure references
-- return address
+- the call site's location, for stack traces
 
 When a function is called:
 
@@ -299,8 +309,10 @@ to the finally block instead of advancing ip.
 (set by `RETURN` executing while a finally-bearing handler is active), it completes
 the return. Otherwise it advances ip.
 
-`THROW` pops an error value. Non-string values are preserved as `err.payload` with
-`err.kind="thrown"`. Strings become `err.message` directly.
+`THROW` pops an error value and raises it with `err.kind="thrown"`. Strings become
+`err.message` directly. Numbers and bools become their string form in
+`err.message` with no payload. Records, lists and maps are also preserved as
+`err.payload`.
 
 When an exception occurs:
 
@@ -315,7 +327,7 @@ Each module compiles to a separate bytecode unit and loads independently via the
 
 During execution:
 
-- Each module runs once and is cached by resolved path (execute-once semantics).
+- Each module runs once per run and is cached by resolved path (execute-once semantics).
 - Imported modules produce runtime module objects with isolated global namespaces.
 - Named imports (`import { name } from "mod.nd"`) create live bindings — reads and writes reflect the current exported value.
 - Namespace imports (`import "mod.nd" as mod`) bind `mod` to a runtime module object; field access reads the live exported state.
@@ -375,12 +387,13 @@ Host systems may subscribe to these events for monitoring or debugging.
 The optimizer folds constant arithmetic expressions (`PUSH_CONST + PUSH_CONST + ADD` etc.)
 at compile time.
 
-Boolean normalization: because Python's bool subclasses int, expressions such as
-`true + 1` would fold to a Python bool-arithmetic result. To keep optimizer output
-consistent with VM numeric semantics, the optimizer converts bool operands to int
-before applying arithmetic folds (`ADD`, `SUB`, `MUL`, `DIV`, `NEG`). Comparison and logical
-operations (`EQ`, `NE`, `LT`, `GT`, `LE`, `GE`, `NOT`, `TO_BOOL`) retain their Python bool results
-unchanged, since those are the correct Nodus boolean values.
+Folds are computed by running the VM's own handler for the opcode on a scratch
+VM (`_evaluate` in `compiler/optimizer.py`, since #966), not by reimplementing the
+arithmetic. So a folded result is the run-time result by construction:
+`true + 1` folds to `2`, as the VM computes it. Foldable are `ADD`, `SUB`, `MUL`,
+`DIV`, `MOD`, the six comparisons, `NEG`, `NOT` and `TO_BOOL`. A fold that would
+raise, such as division by zero, or that would produce a non-scalar or NaN is left
+to run time.
 
 Optimizer fixed-point loop: `collect_jump_targets()` is called once per outer
 fixed-point iteration and the result is passed to both `fold_constants()` and

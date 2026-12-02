@@ -1193,8 +1193,9 @@ SANDBOX_DEFAULT = _SandboxDefault()
 def resolve_allowed_paths(value: object) -> list[str] | None:
     """Turn the three states above into the VM's `allowed_paths` argument.
 
-    `NODUS_ALLOWED_PATHS` widens the default jail when the caller passed
-    nothing; it is deliberately not consulted for an explicit value, since an
+    `NODUS_ALLOWED_PATHS` replaces the default jail (the working directory)
+    when the caller passed nothing: the listed paths are the whole jail. It is
+    deliberately not consulted for an explicit value, since an
     environment variable that could *narrow* a jail the caller asked for is how
     a program works locally and is refused in production with no difference in
     the code.
