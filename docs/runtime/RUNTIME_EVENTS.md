@@ -58,11 +58,12 @@ The bus keeps a **bounded window** of events — the most recent 50,000 by defau
 program that emits more than the limit sees the newest ones, not the oldest.
 
 Set `NODUS_EVENT_HISTORY` to change it. `0` keeps nothing while still dispatching
-to sinks, which is what a streaming consumer wants. There is no unbounded setting:
-`RuntimeEventBus(history=None)` is the constructor default and resolves to
-`NODUS_EVENT_HISTORY` or 50,000, and a negative `NODUS_EVENT_HISTORY` also falls back
-to 50,000 ([#1085](https://github.com/Masterplanner25/Nodus/issues/1085)). An embedder
-that needs every event should attach a sink, or pass a large integer.
+to sinks, which is what a streaming consumer wants. A negative value keeps every
+event, and so does `RuntimeEventBus(history=None)` for an embedder that genuinely
+needs them all; an explicit `history=` wins over the environment. Through 6.1.0
+neither was unbounded: `None` was also the constructor's default, so both ended at
+50,000 ([#1085](https://github.com/Masterplanner25/Nodus/issues/1085)). On those
+versions, attach a sink or pass a large integer.
 
 ## VM bookkeeping events are opt-in
 

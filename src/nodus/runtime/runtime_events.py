@@ -51,16 +51,34 @@ _ENV_VM_EVENTS = "NODUS_TRACE_VM_EVENTS"
 _TRUTHY = {"1", "true", "yes", "on"}
 
 
-def _history_from_env() -> int | None:
+class _Unset:
+    """`RuntimeEventBus(history=...)` not given, as distinct from `None` (#1085).
+
+    `None` meant both, so it could not mean "unbounded": the default resolved it
+    to the environment or `DEFAULT_HISTORY` before anything could ask for
+    everything.
+    """
+
+    def __repr__(self) -> str:
+        return "<history not given>"
+
+
+_UNSET: Any = _Unset()
+
+
+def _history_from_env() -> int | None | _Unset:
+    """`NODUS_EVENT_HISTORY` as a history limit, or `_UNSET` to use the default.
+
+    Unset or not an integer gives `_UNSET`. `0` keeps nothing. A negative value
+    asks for no bound, which is `None`, the same as `history=None`.
+    """
     raw = os.environ.get(_ENV_HISTORY)
     if raw is None:
-        return None
+        return _UNSET
     try:
         value = int(raw)
     except ValueError:
-        return None
-    # 0 means "keep nothing"; negative is meaningless, so treat it as unbounded
-    # rather than guessing, and let the caller see an explicit None.
+        return _UNSET
     return value if value >= 0 else None
 
 
@@ -109,25 +127,34 @@ class RuntimeEvent:
 class RuntimeEventBus:
     """Emits runtime events, and keeps a bounded window of them.
 
-    `history=None` restores the old unbounded behaviour for a host that wants it;
-    `history=0` keeps nothing and still dispatches to sinks, which is the shape a
-    streaming consumer wants.
+    Not given, the window is `NODUS_EVENT_HISTORY` (a negative value meaning
+    unbounded) or `DEFAULT_HISTORY`. `history=None` keeps every event, for a host
+    that genuinely wants them all; `history=0` keeps nothing and still dispatches
+    to sinks, which is the shape a streaming consumer wants. An explicit argument
+    wins over the environment.
+
+    Through 6.1.0 `None` was also the default, so it was resolved to the
+    environment or `DEFAULT_HISTORY` and there was no way to ask for unbounded
+    (#1085).
     """
 
     def __init__(
         self,
         enabled: bool = True,
         *,
-        history: int | None = None,
+        history: int | None = _UNSET,
         record_vm_events: bool | None = None,
     ):
         self._enabled = enabled
-        env_history = _history_from_env()
-        if history is None and env_history is not None:
-            history = env_history
-        elif history is None:
-            history = DEFAULT_HISTORY
-        self._history = history
+        if history is _UNSET:
+            env_history = _history_from_env()
+            if isinstance(env_history, _Unset):
+                history = DEFAULT_HISTORY
+            else:
+                history = env_history
+        elif history is not None and history < 0:
+            history = None
+        self._history: int | None = history
         self._events: deque[RuntimeEvent] = deque(
             maxlen=history if history and history > 0 else (0 if history == 0 else None)
         )

@@ -47,6 +47,17 @@
   the same kind (`runtime`). Everything else an auto-run `main()` does was
   already identical to an explicit call, and is checked to stay so.
 
+- **#1085: `RuntimeEventBus(history=None)` keeps every event, as documented.**
+  `None` was also the constructor's default, so it resolved to
+  `NODUS_EVENT_HISTORY` or `DEFAULT_HISTORY` (50,000) and there was no way to
+  ask for an unbounded history; a negative `NODUS_EVENT_HISTORY`, documented in
+  the code as unbounded, ended at 50,000 too. A sentinel default now separates
+  "not given" from `None`. Not given still means the environment or 50,000, so
+  every `RuntimeEventBus()` is unchanged; only an explicit `None` or a negative
+  environment value behaves differently, and both now do what they said. The
+  existing `test_history_none_is_unbounded` emitted 200 events, far under the
+  cap, which is why it passed on the bug; it now checks the limit itself.
+
 - **#1071: a capability refusal also names the `nodus serve` flag that grants
   it.** On a server, submitted code calling a withheld builtin was told to
   `pass allow_env=True to NodusRuntime`, an argument a server operator never
