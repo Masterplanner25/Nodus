@@ -54,7 +54,8 @@ _LIB_TOP = (
 #: One program per library route: the library, the line in it that is refused,
 #: and whether the refusal fails the program. Inside a spawned coroutine it fails
 #: that coroutine, which is reported and does not stop the program -- the same as
-#: any error a spawned task raises.
+#: any error a spawned task raises. (Under `nodus run` both exit 1 since #1117;
+#: embedded, only the first makes `ok` false.)
 _ROUTES = {
     "module function at top level": (
         "lib.nd", 'import "./lib.nd" as lib\nlib.drive()\nprint("unreached")\n', 2, True),
@@ -128,14 +129,16 @@ class LibraryRunLoopIsRefused(unittest.TestCase):
     def test_cli_refuses_each_library_route(self):
         with tempfile.TemporaryDirectory() as d:
             _project(d)
-            for route, (lib, main, line, fails) in _ROUTES.items():
+            for route, (lib, main, line, _fails) in _ROUTES.items():
                 _write(d, "main.nd", main)
                 # Twice: the second run loads the modules from the bytecode cache.
                 for run in (1, 2):
                     with self.subTest(route=route, run=run):
                         proc = _nodus(d, "run", "main.nd")
                         out = proc.stdout + proc.stderr
-                        self.assertEqual(proc.returncode, 1 if fails else 0, out)
+                        # A spawned task's refusal exits 1 too since #1117; it
+                        # exited 0, with the refusal only on stderr.
+                        self.assertEqual(proc.returncode, 1, out)
                         self.assertIn(_REFUSED, proc.stderr)
                         self.assertIn(f"{lib}:{line}:", out)
                         self.assertIn("wait(task)", out)
@@ -201,7 +204,9 @@ class StdAsyncKeepsItsContract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             _write(d, "par.nd", _PARALLEL)
             proc = _nodus(d, "run", "par.nd")
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            # Two tasks fail, unjoined: the run exits 1 since #1117 (it was 0).
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            self.assertIn("Error: 2 spawned coroutines failed", proc.stderr)
             out = proc.stdout.splitlines()
             # Every task ran, the failure did not stop the others, nil came back.
             self.assertEqual(out[:4], ["a", "c", "parallel returned nil", "s1"], out)

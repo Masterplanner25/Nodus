@@ -247,7 +247,10 @@ Runtime error at /abs/path/custom.nd:13:9: checkpoint 'fetched' cannot be made d
 not durable (1 obstacle):
   - [live_value] operand stack slot 0: a `for` loop over a user-defined iterator (`__next__`), whose position is kept by its own code and cannot be written down
 A checkpoint inside a `for` over a list is fine; one over a user-defined iterator is not. Iterate a list of its items instead.
+Error: 1 spawned coroutine failed (reported above).
 ```
+
+The run exits 1.
 
 ### 4.2 `checkpoint` outside a durable coroutine
 
@@ -613,5 +616,6 @@ F9 `nodus workflow --help` does not list `cancel --key` (it is accepted:
    cli/commands.py), and its cancel line says a run "stops at its next step
    boundary", which is the workflow wording, not the coroutine one. Filed as #1116.
 F10 A refused checkpoint inside a coroutine (custom.nd) prints the error but
-   `nodus run` exits 0, as for any failed spawned coroutine. Filed as #1117.
+   `nodus run` exited 0, as for any failed spawned coroutine. Fixed in #1117:
+   it exits 1.
 -->

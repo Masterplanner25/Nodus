@@ -286,12 +286,22 @@ read off the code:
 4. **`run_loop()` returns a list of error strings** (`["boom"]`), or `nil` when
    nothing failed. This is the only way a program can observe the failure.
 5. Sibling coroutines still run to completion.
-6. **The script's exit code is `0`** and an embedded `result["ok"]` is `true`.
-   An unhandled coroutine failure does not fail the run.
+6. **`nodus run` exits `1`** once the program ends, after printing
+   `Error: N spawned coroutine(s) failed (reported above).` It did so even if the
+   program read `run_loop()`'s list. Embedded, `result["ok"]` stays `true` and
+   the failure is listed in `result["spawned_errors"]`, cumulative across every
+   `run_loop()` in the run. Through 6.1.0 the exit code was `0`, and a second
+   `run_loop()` erased the first one's failures from `spawned_errors` (#1117).
 
-Point 6 is the one that surprises people, and point 4 is the mitigation: **check
-`run_loop()`'s return value.** A program that ignores it cannot tell a clean run
-from one where every spawned coroutine died.
+To handle a failure so it does not fail the run, catch it inside the coroutine,
+or `wait(t)` on the task: a joined failure is raised into the waiter and
+reported only there.
+
+A workflow step also runs as a coroutine, but its failure does not change the
+exit code. `run_workflow` returns it in `failed`, so the program asked for it.
+It is still listed in an embedded `spawned_errors`. An attempt that the step's
+`retries` will repeat is not a failure, and is not listed (through 6.1.0 each
+retried attempt was).
 
 > An earlier revision of this section said the exception "is recorded on the
 > coroutine object" and that "the spawning code receives the error when it
@@ -310,7 +320,7 @@ not exist.
 |---|---|
 | `resume(c)` | **raised into the caller**, catchable with `try`/`catch` |
 | `wait(t)` | **raised into the caller**, and reported *only* there (#395/#157) |
-| `spawn(c)` + `run_loop()` | **collected** — stderr trace, `run_loop()`'s return list, exit 0 (§9.1) |
+| `spawn(c)` + `run_loop()` | **collected** — stderr trace, `run_loop()`'s return list, `spawned_errors`; `nodus run` exits 1 (§9.1) |
 | `run_workflow(w)` | **returned** in the result map, under `failed` |
 
 ```nd

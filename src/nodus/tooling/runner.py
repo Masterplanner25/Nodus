@@ -184,6 +184,23 @@ def _success_result(
     ).to_dict()
 
 
+def _with_spawned_errors(vm: VM, filename: str | None, extras: dict | None) -> dict | None:
+    """Add `spawned_errors`, as `NodusRuntime` reports them (#1117).
+
+    The runner, which the CLI uses, never reported them. The list is
+    `Scheduler.collected_failures()`, the one the embedding reads.
+    """
+    spawned = vm.scheduler.collected_failures()
+    if not spawned:
+        return extras
+    merged = dict(extras or {})
+    merged["spawned_errors"] = [
+        coerce_error(e, stage="execute", filename=normalize_filename(filename)).to_dict()
+        for e in spawned
+    ]
+    return merged
+
+
 def run_source(
     code: str,
     filename: str | None = None,
@@ -351,7 +368,7 @@ def run_source(
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue() + (vm.scheduler.unrun_task_warning() or ""),
             result=None,
-            extras=extras,
+            extras=_with_spawned_errors(vm, filename, extras),
         ),
         vm,
     )
@@ -482,6 +499,7 @@ def debug_source(
             filename=filename,
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue(),
+            extras=_with_spawned_errors(vm, filename, None),
         ),
         vm,
     )

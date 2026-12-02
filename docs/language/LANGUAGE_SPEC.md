@@ -222,8 +222,10 @@ is none to invent. That is deliberately asymmetric with `cancel`'s no-op.
 
 **The model is a worker pool, not structured concurrency.** A spawned coroutine
 is independent: there is no parent/child relationship, a spawned coroutine
-outlives the scope that created it, and its failure does not stop its siblings —
-nor does it fail the run, which still exits `0`. The handle `spawn` returns can be
+outlives the scope that created it, and its failure does not stop its siblings.
+It does fail the run's exit code: `nodus run` exits `1` when a spawned coroutine
+failed with nobody `wait`ing on it (through 6.1.0 it exited `0`, #1117). Embedded,
+`result["ok"]` stays `true` and the failure is in `spawned_errors`. The handle `spawn` returns can be
 `wait`ed on or `cancel`led (above), but only where the program asks: nothing is
 joined when a scope ends, and nothing is cancelled when a sibling fails. Do not
 carry intuitions from Python's `asyncio.TaskGroup` or Go's `context` across.
