@@ -319,7 +319,9 @@ class NodusRuntime:
             executions the same way ``nodus run`` does.  See EMBED-001 (#97).
         max_stdout_chars:
             Maximum number of stdout characters captured per execution.  Output
-            beyond this limit is silently truncated.  ``None`` means unlimited.
+            past this limit fails the run (``ok=False``, kind ``sandbox``,
+            "stdout limit exceeded"); what was printed before it is kept in
+            ``stdout``.  ``None`` means unlimited.
             Defaults to ``MAX_STDOUT_CHARS`` from ``support/config.py``.
         project_root:
             Absolute path to the project root directory.  Used by the module loader
@@ -338,12 +340,12 @@ class NodusRuntime:
             stdin is available.
         allow_subprocess:
             If ``False``, all ``subprocess_*`` builtins raise a sandbox error.
-            Defaults to ``True`` (subprocess available).  Set to ``False`` to prevent
-            scripts from invoking OS processes.
+            Defaults to ``False`` since 5.0.0 (#405): pass ``True`` to let
+            scripts invoke OS processes.
         allow_network:
             If ``False``, all ``http_*`` builtins raise a sandbox error.
-            Defaults to ``True`` (HTTP available).  Set to ``False`` to prevent
-            scripts from making outbound network requests.
+            Defaults to ``False`` since 5.0.0 (#405): pass ``True`` to let
+            scripts make outbound network requests.
         allowed_commands:
             Allowlist of subprocess binary names (or full paths) the script may
             invoke.  ``None`` (default) means no restriction.  When set, shell
@@ -358,10 +360,10 @@ class NodusRuntime:
         allow_env:
             If ``False``, all ``env_*`` builtins (``env_get``, ``env_set``,
             ``env_unset``, ``env_has``, ``env_list``, ``env_list_keys``) raise
-            a sandbox error.  Defaults to ``True`` (env access available).
-            Set to ``False`` to prevent scripts from reading or writing process
-            environment variables.  Recommended when running untrusted scripts
-            that should not have access to credentials in the host environment.
+            a sandbox error.  Defaults to ``False`` since 5.0.0 (#405): pass
+            ``True`` to let scripts read and write process environment
+            variables.  Leave it off for untrusted scripts that should not see
+            credentials in the host environment.
         max_frames:
             Maximum call stack depth.  Raises a sandbox error (``Call stack
             overflow``) on overflow.  ``None`` (the default) means

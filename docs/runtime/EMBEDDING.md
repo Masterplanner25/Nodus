@@ -1,5 +1,7 @@
 # Embedding Nodus
 
+**Last reviewed:** 2026-12-02, against 6.1.0
+
 Nodus is designed to function both as a standalone scripting language and as an embedded automation runtime inside larger systems.
 
 This document describes how host applications can integrate with the Nodus runtime.
@@ -98,20 +100,29 @@ result = runtime.run_source(
 
 Constructor parameters:
 
-- `max_steps` (int | None, default `MAX_STEPS`): Maximum total VM instructions per
-  execution. Raises `RuntimeLimitExceeded` when exceeded. `None` means unlimited.
+- `max_steps` (int | None, default `MAX_STEPS`, 10,000,000): Maximum total VM
+  instructions per execution. When exceeded the run fails with `ok=False` and an
+  `error` whose `kind` is `"sandbox"` and whose message is `Execution step limit
+  exceeded` (a timeout reads `Execution timed out`). `None` means unlimited.
 - `timeout_ms` (int | None, default `None`): Wall-clock timeout in milliseconds per
   execution. `None` means no timeout (the default). Pass an explicit value for
   short-lived sandboxed scripts.
-- `max_stdout_chars` (int | None, default `MAX_STDOUT_CHARS`): Maximum captured stdout
-  characters per execution. Output beyond this limit is silently truncated.
+- `max_stdout_chars` (int | None, default `MAX_STDOUT_CHARS`, 20,000): Maximum captured
+  stdout characters per execution. Output past the limit is not truncated silently: the
+  write that would cross it fails the run with `ok=False`, `kind="sandbox"` and the
+  message `stdout limit exceeded`. `result["stdout"]` keeps what was printed before
+  that write. `None` means unlimited.
 - `project_root` (str | None, default `None`): Absolute path to the project root.
   Used by the module loader to resolve non-relative imports.
 - `allowed_paths` (list[str] | None, default `[os.getcwd()]`): Directory paths the
   script may access via filesystem builtins. Defaults to the working directory at
   construction time. Pass `allowed_paths=None` to allow unrestricted filesystem access.
-  Also reads `NODUS_ALLOWED_PATHS` env var (colon-separated) when the parameter is
-  omitted.
+  Also reads `NODUS_ALLOWED_PATHS` env var (separated by `os.pathsep`: `:` on POSIX,
+  `;` on Windows) when the parameter is omitted; its paths replace the
+  working-directory default.
+- `writable_paths` (list[str] | None, default `None`): the subset of `allowed_paths`
+  the script may write. `None` means everything readable is writable; `[]` refuses
+  every write. An entry outside `allowed_paths` raises `ValueError` at construction.
 - `allow_input` (bool, default `False`): If `False`, the `input()` builtin raises
   a sandbox error.
 - `max_frames` (int | None, default `None` → `MAX_STACK_DEPTH`): Maximum call stack
@@ -148,8 +159,31 @@ host grants it:
 - `allowed_hosts` (list[str] | None, default `None`): allowlist of hosts for network
   builtins. `None` means any host (subject to `allow_network`).
 
+- `capability_policy` (`CapabilityPolicy` | None, default `None`): consulted before
+  every governed builtin and every host function declared with `requires=`. `None`
+  installs no policy; the Floor (no guest writes into `.nodus/`) applies either way.
+- `approval_channel` (`ApprovalChannel` | None, default `None`): where a policy's `ask`
+  decision goes. With none configured, `ask` denies.
+
 Remaining parameters:
 
+- `max_memory_mb` (float | None, default `None`): how far this run may grow the
+  process's resident memory from where it stood when the run started. Past it the run
+  fails with `kind="sandbox"` and a message beginning `Memory limit exceeded`. A
+  non-positive value raises `ValueError`, and on a platform where the runtime cannot
+  read resident memory construction raises `RuntimeError` rather than accept a limit
+  that would not fire.
+- `agent_timeout_ms` (int | float | None, default `None`): default deadline for host
+  agent handlers. `None` means unbounded. A step's `timeout_ms` still wins when
+  tighter; this covers `agent_call()` made outside any step.
+- `memory_store` (`MemoryStore` | None, default `None`): the store this runtime's
+  memory builtins use. `None` gives the runtime its own (see `share_process_state`).
+- `agent_registry` (dict | None, default `None`): the agents this runtime can call.
+  `None` uses the process-wide registry; pass one to scope agents per runtime.
+- `workflow_runner` (default `None`): the runner this runtime's workflow runs belong
+  to. `None` keeps the process-global one.
+- `worker_dispatcher` (default `None`): what honours `step ... with { worker: "name" }`.
+  Anything with a compatible `.submit` works; `WorkerPool` is the one in the tree.
 - `on_error` (callable | None, default `None`): invoked when a spawned coroutine dies
   with an uncaught exception — see §9.
 - `coroutine_timeout_ms` (int | None, default `None`): per-coroutine deadline.
@@ -243,9 +277,13 @@ Nodus code can then call the function:
 log("hello from script")
 ```
 
-`register_function(name, fn, arity=None)` registers the callable before any
+`register_function(name, fn, *, arity=None, requires=None, schema=None,
+returns_schema=None, rebuild_safe=False)` registers the callable before any
 run; it is available in every subsequent `run_source` / `run_file` call.
-Arity is inferred from the signature when not provided explicitly.
+Everything after `fn` is keyword-only. Arity is inferred from the signature
+when not provided explicitly. The other options are described in
+[OPERATOR_OR_EMBEDDER_RUNBOOK.md §6.3](OPERATOR_OR_EMBEDDER_RUNBOOK.md#63-register_function-runs-host-code-with-no-sandbox-169)
+and in §6.2 there (`rebuild_safe`).
 
 This mechanism allows scripts to interact with host services such as:
 
@@ -390,8 +428,10 @@ working-directory jail. Pass `allowed_paths=None` for genuinely unrestricted acc
 matching the CLI; pass 200–1000 to tighten it for untrusted code.
 
 The three capability switches — `allow_subprocess`, `allow_network`, `allow_env` —
-all default to `True`. A runtime constructed as `NodusRuntime()` can run subprocesses,
-make network calls, and read the process environment. For untrusted scripts:
+all default to `False` (since v5.0.0, see §2). A runtime constructed as
+`NodusRuntime()` cannot run subprocesses, make network calls, or read the process
+environment. For untrusted scripts, set every limit explicitly so the configuration
+reads as what it is:
 
 ```python
 runtime = NodusRuntime(
@@ -418,29 +458,56 @@ to get this behavior.
 Example:
 
 ```python
-result = rt.run_source(code)
+from nodus import NodusRuntime
+
+rt = NodusRuntime()
+result = rt.run_source('throw "boom"')
 if not result["ok"]:
-    print(f"Error: {result['error']}")
-    print(f"Stderr: {result['stderr']}")
+    print(f"Error: {result['error']['kind']}: {result['error']['message']}")
+    print(f"Stderr: {result['stderr']!r}")
 else:
     print(f"Result: {result['stdout']}")
 ```
 
-The result dict always contains `"ok"` (bool), `"stdout"` (str), and `"stderr"` (str).
-On error, `"error"` contains a human-readable description of the failure.
+```
+Error: thrown: boom
+Stderr: ''
+```
+
+The result dict always contains `"ok"` (bool), `"stdout"` (str), and `"stderr"` (str),
+along with `"stage"`, `"filename"`, `"result"`, `"errors"`, `"diagnostics"` and
+`"error"` (`None` on success). On error, `"error"` is a dict: `"message"` holds the
+human-readable description, `"type"` names the category (`"syntax"`, `"runtime"`,
+`"sandbox"`), and `"path"`, `"line"`, `"column"` and, for runtime errors, `"stack"`
+locate it. Errors raised while running also carry `"kind"` (`"sandbox"` for limits
+and capability refusals, `"thrown"` for a `throw`, and so on); a syntax error does not.
 
 **Spawned coroutine failures:** a script that calls `spawn()` and whose spawned
 coroutine dies with an uncaught error still returns `ok=True` — the main execution
 completed successfully. Spawned coroutine errors are collected separately under
-`result["extras"]["spawned_errors"]` as a list of error dicts. Hosts that want strict
-failure semantics must check both:
+`result["spawned_errors"]` as a list of error dicts; the key is present only when a
+spawned coroutine failed. Hosts that want strict failure semantics must check both:
 
 ```python
+from nodus import NodusRuntime
+
+rt = NodusRuntime()
+src = '''
+fn bad() { throw "dead" }
+spawn(coroutine(bad))
+run_loop()
+print("main finished")
+'''
 result = rt.run_source(src)
 if not result["ok"]:
-    handle_main_error(result)
-elif result.get("extras", {}).get("spawned_errors"):
-    handle_spawned_errors(result["extras"]["spawned_errors"])
+    print("main failed:", result["error"]["message"])
+elif result.get("spawned_errors"):
+    for err in result["spawned_errors"]:
+        print("spawned coroutine failed:", err["message"])
+```
+
+```
+spawned coroutine failed: dead
 ```
 
 Alternatively, pass `on_error=my_callback` to `run_source()` to receive each spawned
@@ -467,9 +534,11 @@ The `NodusRuntime` embedding API is **stable as of v1.0** (2026-03-15).
 
 Areas of future work include:
 
-- structured event sinks (subscribe to runtime events from the host)
 - module loading hooks (intercept or override module resolution)
 - additional sandbox controls
+
+Structured event sinks, once listed here, shipped as the `event_sinks=` constructor
+parameter (§2).
 
 These additions will not break the existing stable API surface.
 

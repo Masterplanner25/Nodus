@@ -19,6 +19,7 @@ sweep is not policy.
 | `HIGH_CONFLICT_DOC_RECONCILIATION_PLAN.md` | Closed 2026-08-07, all seven conflicts resolved. **Not a to-do list** — its status flags said "ACTION REQUIRED" for months after the work landed, because the tracker was maintained separately from it. |
 | `ECOSYSTEM_90_DAY_CHECKLIST.md` | Complete; the coordinated launch ran 2026-06-10. |
 | `ECOSYSTEM_COVERAGE_ANALYSIS.md` | Coverage against 12 reference systems, pinned to v4.0.7. |
+| `ARCHITECTURE_ANALYSIS.md` | An assessment of the architecture, last reviewed against 5.12.0: subsystem strengths, the compile-time module model, lifecycle placement. An audit result, not a reference; moved from `docs/runtime/` on 2026-12-02. The current description of the runtime is `runtime/ARCHITECTURE.md`. |
 | `CORPUS_SYNTHESIS.md` | The 2026-08-17/18 research-corpus sweep against 5.0.4, which filed #465–#494. |
 | `INVARIANT_TEST_MAPPING.md` | Superseded by `tools/invariant_coverage.json`. It cited 13 test files, **six of which did not exist**, four under a ✅ meaning "a test exists that would fail on violation". A prose coverage table cannot be checked against the filesystem, which is why the replacement is a manifest a gate reads. Do not restore a prose table. |
 

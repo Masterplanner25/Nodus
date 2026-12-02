@@ -1,5 +1,7 @@
 ﻿# Server Mode and Sessions
 
+**Last reviewed:** 2026-12-02, against 6.1.0
+
 Nodus can run as an HTTP service to execute code, manage sessions, and coordinate worker-backed task graphs.
 
 ## Canonical Surface
@@ -25,14 +27,25 @@ Install options:
   stack used when those packages are available.
 
 Optional:
+- `--host <host>` bind address (default `127.0.0.1`); `--port <port>` (default `7331`)
 - `--trace` enables trace output
 - `--worker-sweep-interval-ms <ms>` controls worker liveness checks
-- `--allow-paths <paths>` restricts filesystem builtins to an allowlist
+- `--allow-paths <paths>` sets the directories filesystem builtins may reach (see below)
+- `--writable-paths <paths>` narrows writes to a subset of those (default: all of them)
 - `--auth-token <token>` requires a Bearer token on all requests
 - `--allow-input` permits `input()` in server mode (disabled by default)
+- `--workflow-store-backend local|sqlite` and `--workflow-store-path <path>` choose the
+  workflow run store. With neither, it is SQLite at `.nodus/workflow_framework.sqlite3`
+  (or under `NODUS_RUN_STATE_ROOT`); `GET /health` reports which backend is in use.
 Snapshot/restore/worker CLI helpers also accept `--auth-token <token>` to supply the Authorization header.
 
-You can also set `NODUS_ALLOWED_PATHS` (path-separated, e.g. `C:\safe;D:\more` on Windows or `/safe:/more` on Unix).
+**The filesystem is confined by default (#843).** With no `--allow-paths`, filesystem
+builtins reach only the server's working directory: `read_file("C:/Windows/win.ini")`
+submitted to a default server is refused with `kind: "sandbox"` and
+`read_file(path) blocked for path: 'C:/Windows/win.ini'`. `--allow-paths` replaces that
+default. `NODUS_ALLOWED_PATHS` (path-separated, e.g. `C:\safe;D:\more` on Windows or
+`/safe:/more` on Unix) replaces it when no flag is given: the listed paths become
+the whole jail, and the working directory is no longer in it unless listed.
 If `NODUS_SERVER_TOKEN` is set, clients must send `Authorization: Bearer <token>`.
 Set `NODUS_SERVER_ALLOW_INPUT=1` to allow `input()` without the flag.
 
@@ -132,6 +145,22 @@ The server exposes JSON endpoints for:
 - Tooling services: `/tool/call`, `/agent/call`, `/memory`
 - Sessions and snapshots: `/session`, `/snapshot`, `/restore`
 - Workers: `/worker/register`, `/worker/poll`, `/worker/heartbeat`, `/worker/result`
+
+Also served, and checked against a running server:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /health` | `status`, `version` and the `workflow_store` backend and path |
+| `GET /runtime` | scheduler counters, `event_count`, the last `workflow_sweep` |
+| `GET /runtime/events` | `{"ok": true, "events": [...]}`, the event window (`RUNTIME_EVENTS.md`) |
+| `GET /sessions` | `{"sessions": [...]}` |
+| `GET /snapshots` | `{"snapshots": [...]}`, as `nodus snapshots` prints |
+| `GET /memory` | the memory store's keys |
+| `GET /workflow/runs` | `{"runs": [...]}`, the run records |
+| `GET /workflow/runs/<graph_id>` | `{"ok": true, "run": {...}}`, one run record |
+| `GET /workflow/checkpoints/<graph_id>` | `{"ok": true, "checkpoints": [...]}` |
+| `POST /workflow/deliver` | delivers an event (`event_type`, optional `correlation_key`) to waiting runs |
+| `POST /workflow/replay` | replays a stored run by `graph_id`, as `nodus workflow replay` does |
 
 Payloads are JSON and typically accept `code`, `filename`, and optional `session` id. See `server.py` for exact request/response shapes.
 

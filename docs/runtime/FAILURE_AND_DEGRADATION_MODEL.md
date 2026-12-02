@@ -1,6 +1,6 @@
 # Failure and Degradation Model
 
-**Version:** 4.1.1
+**Last reviewed:** 2026-12-02, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -17,16 +17,25 @@ embedders designing error-handling strategies around Nodus.
 | Syntax error | Malformed source | `run_source()` returns `ok=false`, `error` has syntax details |
 | Runtime error | Script throws, division by zero, nil dereference | `run_source()` returns `ok=false`, `error` has runtime details |
 | Sandbox violation | Path access denied, input blocked, call stack overflow | `run_source()` returns `ok=false`, `kind="sandbox"` |
-| Resource limit | `max_steps` or `timeout_ms` exceeded | `run_source()` returns `ok=false`, `RuntimeLimitExceeded` |
-| Import error | Module not found, relative import escapes root | `run_source()` returns `ok=false` |
+| Resource limit | `max_steps` or `timeout_ms` exceeded | `run_source()` returns `ok=false`, `kind="sandbox"`, `"Execution step limit exceeded"` or `"Execution timed out"` |
+| Import error | Module not found, relative import escapes root | `run_source()` returns `ok=false`, `kind="import"` |
 | Bytecode version mismatch | Cache from older version | Silent recompile; transparent to caller |
 | Internal VM error | Bug in VM implementation | Python exception propagates (bug; should be reported) |
 
 ### 1.1 The `ok=false` contract
 
 Since v2.1.0 (BUG-005), `NodusRuntime.run_source()` catches all expected failure modes
-and returns `{"ok": false, "error": "...", "stdout": "...", "stderr": "..."}`. Callers
-should check `result["ok"]`, not wrap `run_source()` in a `try/except`.
+and returns `ok: false`. The result also carries `stage`, `filename`, `stdout`, `stderr`,
+`result`, `errors` and `diagnostics`; `error` is a map, not a string:
+
+```
+{"type": "<syntax|runtime|sandbox>", "message": "...", "path": "...", "line": N, "column": M,
+ "stack": [...], "kind": "<kind>"}
+```
+
+`stack` and `kind` are absent from a syntax error, and `line`/`column` are `None` where
+there is no location (a resource limit). Callers should check `result["ok"]`, not wrap
+`run_source()` in a `try/except`.
 
 The only case where a Python exception propagates is an internal VM bug (unexpected
 `AttributeError`, `TypeError`, etc. in the VM implementation itself). These should be
@@ -41,8 +50,9 @@ reported as bugs, not handled in application code.
 **Shape:**
 ```
 result["ok"] = False
-result["error"] = "SyntaxError at line N, col M: <message>"
-result["stderr"] = "<formatted diagnostic>"
+result["stage"] = "parse"
+result["error"] = {"type": "syntax", "message": "<message>", "path": "<file>", "line": N, "column": M}
+result["stderr"] = ""
 ```
 
 Syntax errors include location information (line, column). They are produced before
@@ -61,7 +71,9 @@ cache if their parse fails).
 **Shape:**
 ```
 result["ok"] = False
-result["error"] = "RuntimeError: <message>"
+result["stage"] = "execute"
+result["error"] = {"type": "runtime", "kind": "<kind>", "message": "<message>",
+                   "path": "<file>", "line": N, "column": M, "stack": ["at <main> (<file>:N:M)"]}
 result["stderr"] = "<stderr captured before error>"
 ```
 
@@ -70,11 +82,11 @@ result["stderr"] = "<stderr captured before error>"
 | Sub-category | Example | Err kind |
 |---|---|---|
 | Uncaught thrown value | `throw "oops"` without a surrounding `catch` | `"thrown"` |
-| Nil dereference | Accessing `.field` on `nil` | `"runtime"` |
-| Type error | Arithmetic on a string | `"runtime"` |
-| Division by zero | `x / 0` | `"runtime"` |
+| Nil dereference | Accessing `.field` on `nil` | `"type"` (*"Field access is only supported on records"*) |
+| Type error | Arithmetic on a string | `"type"` (*"Cannot subtract string and int"*) |
+| Division by zero | `1i / 0i` | `"math"` (*"Integer division by zero"*) |
 | Stack overflow (uncaught) | Deep recursion past `max_frames` | `kind="sandbox"`, *"Call stack overflow"*. Never a Python `RecursionError` — VM frames are heap-allocated, so Python's stack is never consumed. `max_frames` defaults to `MAX_STACK_DEPTH` (10,000) in both CLI and embedded mode, so this fires even with `max_steps=None` and `timeout_ms=None`. Through v4.1.1 the embedded default applied no cap and that configuration grew until memory was exhausted (#350). |
-| Index out of bounds | `list[100]` on a short list | `"runtime"` |
+| Index out of bounds | `list[100]` on a short list | `"index"` (*"List index out of range: 100"*) |
 
 **Degradation behavior:** Execution stops at the point of the uncaught error. Stdout
 captured before the error is available in `result["stdout"]`. Workflow state that was
@@ -89,9 +101,12 @@ checkpointed before the error survives in `.nodus/graphs/`.
 **Shape:**
 ```
 result["ok"] = False
-result["error"] = "sandbox: <message>"
+result["error"] = {"type": "sandbox", "kind": "sandbox", "message": "<message>", ...}
 result["stderr"] = ""
 ```
+
+For example, `read_file(path) blocked for path: '<path>'` or
+`input() is not available in embedded mode`.
 
 The err record `kind` is `"sandbox"`. Sandbox violations are catchable by script code
 via `try/catch` (they are thrown as runtime errors from inside the builtin).
@@ -116,8 +131,13 @@ catch the sandbox error and continue if it wants.
 **Shape:**
 ```
 result["ok"] = False
-result["error"] = "RuntimeLimitExceeded: max_steps exceeded" (or timeout)
+result["error"] = {"type": "sandbox", "kind": "sandbox", "message": "Execution step limit exceeded",
+                   "line": None, "column": None, ...}
+# or "message": "Execution timed out" for timeout_ms
 ```
+
+The VM raises these internally as `RuntimeLimitExceeded`; that class name does not appear
+in the result.
 
 Resource limits are **not catchable** by script code. They kill the execution unconditionally.
 
@@ -147,8 +167,12 @@ No cleanup code (finally blocks) runs after a resource limit fires — the VM is
 **Shape:**
 ```
 result["ok"] = False
-result["error"] = "ImportError: <message>"
+result["error"] = {"type": "runtime", "kind": "import", "message": "<message>", ...}
 ```
+
+Messages observed: `Import not found: std:nonexistent (tried ...)`,
+`Invalid import: path '../outside.nd' escapes the project root.`, and
+`Circular import detected: <a> -> <b> -> <a>`.
 
 **Sub-categories:**
 
@@ -186,8 +210,10 @@ arbitrary-code-execution risk of the previous format.
 ### 8.1 Step failure
 
 A failing workflow step (step raises an uncaught error) transitions the task to
-`FAILED` status in the task graph. Other steps are not affected. The graph is
-persisted with the failed status.
+`failed` status in the task graph. Steps already running finish; steps that depend on
+it are `upstream_failed`, and steps not yet dispatched are `cancelled` (§9.0), unless
+the step declares `with { allow_failure: true }` or a dependent declares
+`with { on: ["failed"] }`. The graph is persisted with the failed status.
 
 ### 8.2 Persistence failure
 
@@ -197,9 +223,13 @@ state. The step may be re-executed on resume, depending on the checkpoint state.
 
 ### 8.3 Resuming a failed workflow
 
-`resume_workflow` / `resume_goal` loads the persisted graph state and re-executes
-only the pending or failed steps. Successfully completed steps are not re-executed
-(idempotent resume, conditional on checkpoint state).
+A plain `resume_workflow(id)` / `nodus workflow resume <id>` does **not** re-run a
+failed step. It loads the persisted graph state, skips completed steps, and when a
+step's saved status is `failed` (and it does not allow failure) returns the stored
+failure result unchanged — same `failed` list, same `error`. To run a failed step
+again, resume from a checkpoint label the step recorded before failing
+(`resume_workflow(id, "label")`, `--checkpoint LABEL`), which re-enters that step from
+the top and re-runs everything downstream (EXECUTION_INVARIANTS I-WFLOW-06).
 
 ---
 
@@ -304,15 +334,16 @@ in `docs/design/v5/06-task-handle.md` §D6.
 
 ### 9.2 Deadlock
 
-If all coroutines are waiting on channels and no external sender can unblock them,
-the scheduler detects no runnable tasks. Behavior: the scheduler loop exits, and
-execution returns to the VM's top-level. The embedding result will be `ok=true` with
-whatever stdout was captured before the deadlock. This is a design limitation.
+If all coroutines are waiting on channels and no sender can unblock them, the run
+fails. The embedding result is `ok=false` with `kind="deadlock"` and a message naming
+the blocked coroutines, e.g.
+`Deadlock: 1 coroutine(s) blocked on recv() with no possible sender: __anon_1`.
+Stdout captured before the deadlock is kept.
 
 ### 9.3 Channel closed before receiver consumes
 
 A `recv()` on a closed channel with remaining items succeeds. A `recv()` on an empty
-closed channel raises a runtime error (channel exhausted). Script code can catch this.
+closed channel returns `nil`; it does not raise.
 
 ### 9.4 Coroutine timeout — the one cancellation path
 

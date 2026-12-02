@@ -19,8 +19,7 @@ formatting — and requires every other record of the instruction set to agree:
 5. Removed opcodes (`LOAD_LOCAL`) must stay out of the dispatch table
 6. Declared counts and `BYTECODE_VERSION` values in the two authoritative docs
 7. `INSTRUCTION_SEMANTICS.md` instruction sections (`### NAME` entries)
-8. `BYTECODE.md` and `ARCHITECTURE_ANALYSIS.md` must at least *name* every
-   dispatched opcode
+8. `BYTECODE.md` must at least *name* every dispatched opcode
 
 Checks 7 and 8 were added 2026-09-07, and the reason is the sharpest argument
 for this phase existing at all. Four documents under `docs/runtime/` enumerate
@@ -34,9 +33,14 @@ them.
 
 Check 8 is a mention sweep rather than a structural parse, and reports only the
 missing direction. `BYTECODE.md` documents the six comparisons and the boolean
-operations as grouped code blocks, and `ARCHITECTURE_ANALYSIS.md` groups by
-family, so a structural parser would report a formatting choice as a gap. Being
-named at all is the property that failed, so it is the property enforced.
+operations as grouped code blocks, so a structural parser would report a
+formatting choice as a gap. Being named at all is the property that failed, so
+it is the property enforced.
+
+`ARCHITECTURE_ANALYSIS.md` was the second document check 8 read, with two count
+anchors under check 6. It was an audit result, not a reference, and moved to
+`docs/history/` on 2026-12-02. An archived audit records what was true when it
+was written, so the gate no longer polices it.
 
 Check 6 works from a fixed table of anchors rather than a general regex over
 prose, because both documents are full of correct *historical* counts ("47
@@ -334,7 +338,6 @@ _SPEC_TESTS_GLOB = "test_opcode_semantics*.py"
 # thing to keep in step with the first.
 _SEMANTICS = "docs/runtime/INSTRUCTION_SEMANTICS.md"
 _OVERVIEW = "docs/runtime/BYTECODE.md"
-_ARCH = "docs/runtime/ARCHITECTURE_ANALYSIS.md"
 _STABILITY_INDEX = "docs/governance/LANGUAGE_STABILITY_INDEX.md"
 
 # (file, kind, description, pattern) — every capture must equal the live value,
@@ -386,10 +389,6 @@ CLAIM_ANCHORS: list[tuple[str, str, str, str]] = [
      r"(\d+) active opcodes, \d+ of them stable"),
     (_SEMANTICS, "stable", "header stability banner — stable",
      r"\d+ active opcodes, (\d+) of them stable"),
-    (_ARCH, "count", "bytecode versioning note",
-     r"\(frozen at v1\.0\)\. (\d+) active opcodes"),
-    (_ARCH, "stable", "bytecode versioning note — stable",
-     r"\(frozen at v1\.0\)\. \d+ active opcodes, (\d+) of them stable"),
     (_STABILITY_INDEX, "count", "opcode set row",
      r"\| Opcode set \((\d+) opcodes\)"),
 ]
@@ -587,11 +586,6 @@ def run_opcode_phase(root: str) -> OpcodeResult:
     if overview is not None:
         _compare_named(result, _OVERVIEW,
                        parse_mentioned_opcodes(overview, dispatch), dispatch)
-
-    analysis = _read(_ARCH)
-    if analysis is not None:
-        _compare_named(result, _ARCH,
-                       parse_mentioned_opcodes(analysis, dispatch), dispatch)
 
     if freeze is not None:
         stable, provisional, freeze_removed = parse_freeze_stability_tables(freeze)

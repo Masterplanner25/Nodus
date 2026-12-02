@@ -864,7 +864,7 @@ _DETAILED_HELP: dict[str, str] = {
         "  --allowed-hosts HOSTS            Comma-separated hosts permitted when --allow-network is set",
         "  --trace                          Log each VM instruction to stderr",
         "  --worker-sweep-interval-ms N     How often to sweep for dead workers (default: 500)",
-        "  --workflow-store-backend BACKEND Workflow store backend: local or sqlite (default: local)",
+        "  --workflow-store-backend BACKEND Workflow store backend: local or sqlite (default: sqlite)",
         "  --workflow-store-path PATH       Path for the workflow store",
         "  --time-limit SECS                Wall-clock budget for each submitted program (default: 0.2);",
         "                                   a request may ask for less with a timeout_ms key, never more",

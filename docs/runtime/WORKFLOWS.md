@@ -1,6 +1,6 @@
 # Workflow Runtime Internals
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 Workflows and goals are orchestration primitives that compile to task graphs.
 This document covers the **runtime layer**: how a workflow becomes bytecode, and
@@ -52,17 +52,23 @@ a workflow record at run time.
 > ([#518](https://github.com/Masterplanner25/Nodus/issues/518)). Adding an
 > assignment form to the language means teaching it here too.
 
-## Persisted state — two files per run
+## Persisted state — two files and a run record
 
-A run writes under `.nodus/graphs/`, resolved relative to the working directory
-unless `NODUS_RUN_STATE_ROOT` is set.
+A run writes two files under `.nodus/graphs/`, resolved relative to the working directory
+unless `NODUS_RUN_STATE_ROOT` is set (then `<root>/graphs/`).
 
 | File | Written | Holds |
 |---|---|---|
 | `<graph_id>.json` | continuously | the graph snapshot |
 | `<graph_id>.checkpoint.json` | on each `checkpoint` | the resume point |
 
-Both writes are atomic: a uuid-suffixed temp file is written and `fsync`ed, then
+It also writes a **run record** to the workflow store: by default since 6.0.0 (#797) a row
+in the `workflow_runs` table of `.nodus/workflow_framework.sqlite3` (same root rules),
+which is what `nodus workflow runs` and `nodus workflow inspect` read.
+`NODUS_WORKFLOW_STORE_BACKEND=local` keeps records as JSON files instead, under
+`workflow_framework/runs/<graph_id>.json`.
+
+Both file writes are atomic: a uuid-suffixed temp file is written and `fsync`ed, then
 `os.replace`d over the target, then the containing directory is `fsync`ed. A
 killed process leaves a readable previous version rather than a truncated file.
 
@@ -131,8 +137,15 @@ explicit label the loader prefers the latest checkpoint file, applies its pendin
 queue, and continues from there; `--checkpoint <label>` rolls downstream work
 back to that label first.
 
-> **A run is both files, and removing one without the other breaks it.** Deleting
-> the run records while the graph state survives leaves a waiting run
+A resume rebuilds the program's definitions by re-running its top level, and since
+6.0.0 a call there that reaches outside the program (a file write, a request, a
+subprocess) **fails the resume** instead of repeating (#917), with
+`category: "workflow_rebuild_failed"` and a message naming the builtin and its line.
+Put such calls in `fn main()`, which a rebuild skips; `NODUS_REBUILD_EFFECTS=allow` lets
+a run stored before that change through.
+
+> **A run is graph state plus its run record, and removing one without the other breaks
+> it.** Deleting the run records while the graph state survives leaves a waiting run
 > unresumable — the resume says so now rather than reporting "not found"
 > ([#476](https://github.com/Masterplanner25/Nodus/issues/476)). Use
 > `nodus workflow cleanup`, which removes both halves.
@@ -141,8 +154,9 @@ back to that label first.
 
 `nodus workflow cleanup` removes terminal runs and their snapshots; retention
 defaults to 30 days and `NODUS_WORKFLOW_RETENTION_SECONDS` overrides it (`0`
-disables retention, leaving only `--force`). `running` and `failed` records
-survive `--force` by design.
+disables retention, leaving only `--force`). Retention removes only `completed`,
+`failed` and `dead_lettered` runs. `--force` removes every run that has graph state,
+whatever its status — `running` and `failed` included — together with its run record.
 
 There is no dry run. `--dry-run` belongs to `migrate-store` and is **refused**
 here — through v5.11.0 it was accepted, ignored, and the deletion proceeded while

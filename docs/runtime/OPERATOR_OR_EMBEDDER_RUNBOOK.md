@@ -1,6 +1,6 @@
 # Operator / Embedder Runbook
 
-**Version:** 4.1.1
+**Last reviewed:** 2026-12-02, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -15,13 +15,15 @@ and upgrade procedures.
 ### 1.1 Install
 
 ```bash
-pip install nodus-lang==4.1.1
+pip install nodus-lang
 ```
 
 For the FastAPI/Uvicorn server stack (experimental):
 ```bash
-pip install "nodus-lang[server]==4.1.1"
+pip install "nodus-lang[server]"
 ```
+
+Pin the version you tested against in production (`nodus-lang==X.Y.Z`; see §6).
 
 ### 1.2 Minimal embedding
 
@@ -46,7 +48,9 @@ if not result["ok"]:
 calls. Each call is independent — globals are not shared between calls. The runtime caches
 compiled module bytecode across runs.
 
-If you need to reset the runtime state (e.g., clear module cache), call `runtime.reset()`.
+`runtime.reset()` releases the runtime's reference to the last run's VM, so it can be
+garbage-collected, after killing any subprocesses that run started with
+`subprocess_spawn`. It does not clear registered host functions or any module cache.
 
 ---
 
@@ -56,9 +60,10 @@ If you need to reset the runtime state (e.g., clear module cache), call `runtime
 |-----------|------|---------|----------------|
 | `max_steps` | `int \| None` | `MAX_STEPS` (~10M) | Lower for untrusted/short-running scripts |
 | `timeout_ms` | `int \| None` | `None` (no deadline) | Pass an explicit value (e.g. `5000`) for short-lived sandboxed scripts. The default `None` is correct for servers, loops, and MCP/A2A hosts. Cooperative sleep time is excluded from the budget — only active instruction execution counts (SCHED-001 fixed). |
-| `max_stdout_chars` | `int \| None` | `MAX_STDOUT_CHARS` | Lower for log-constrained environments |
+| `max_stdout_chars` | `int \| None` | `MAX_STDOUT_CHARS` (20,000) | Lower for log-constrained environments. Exceeding it fails the run (`stdout limit exceeded`); it does not truncate |
 | `project_root` | `str \| None` | `None` | Set to project directory when scripts use imports |
 | `allowed_paths` | `list[str] \| None` | `[os.getcwd()]` (CWD jail) | Default jails to working directory. Pass `None` to allow unrestricted access. Set explicit paths for untrusted scripts that need access outside CWD. |
+| `writable_paths` | `list[str] \| None` | `None` (everything readable) | Narrow writes to a subset of `allowed_paths`. See §3.3.1a-2 |
 | `allow_input` | `bool` | `False` | Keep `False`; set `True` only for interactive use cases |
 | `max_frames` | `int \| None` | `None` → `MAX_STACK_DEPTH` (10,000) | Tighten to 200–1000 for untrusted code. This is the only limit left when `max_steps` and `timeout_ms` are both `None` |
 | `allow_subprocess` | `bool` | **`False`** (#405) | Set `True` only if scripts must shell out |
@@ -66,6 +71,14 @@ If you need to reset the runtime state (e.g., clear module cache), call `runtime
 | `allow_env` | `bool` | **`False`** (#405) | Set `True` only if scripts must read host environment variables |
 | `allowed_commands` | `list[str] \| None` | `None` (any command) | Allowlist executables when `allow_subprocess=True` |
 | `allowed_hosts` | `list[str] \| None` | `None` (any host) | Allowlist hosts when `allow_network=True` |
+| `capability_policy` | `CapabilityPolicy \| None` | `None` (no policy; the Floor still applies) | Install one to refuse capabilities that have no `allow_*` flag. See §3.3.1a |
+| `approval_channel` | `ApprovalChannel \| None` | `None` | Supply one for a policy that answers `ask`; without it, `ask` denies |
+| `max_memory_mb` | `float \| None` | `None` (no ceiling) | Bounds how far one run may grow the process's resident memory. Refused at construction where the platform cannot measure it |
+| `agent_timeout_ms` | `int \| float \| None` | `None` (unbounded) | Default deadline for host agent handlers; a tighter step `timeout_ms` wins |
+| `memory_store` | `MemoryStore \| None` | `None` (a store of its own) | Pass the same store to two runtimes to share memory deliberately |
+| `agent_registry` | `dict \| None` | `None` (process-wide registry) | Pass one to scope agents per runtime |
+| `workflow_runner` | runner \| `None` | `None` (process-global runner) | Give each runtime its own when several in one process must not share a store |
+| `worker_dispatcher` | `None` or an object with `.submit` | `None` | Set to honour `step ... with { worker: "name" }`; `WorkerPool` is the one in the tree |
 | `on_error` | `callable \| None` | `None` | Set to observe spawned-coroutine failures as they occur |
 | `coroutine_timeout_ms` | `int \| None` | `None` | Per-coroutine deadline |
 | `event_sinks` | `list \| None` | `None` | Attach runtime event sinks for monitoring |
@@ -119,7 +132,7 @@ NodusRuntime(extensions=["workflow"])   # orchestration, and nothing else
 NodusRuntime(extensions=[])             # a general-purpose scripting engine
 ```
 
-Without it every runtime carries the whole agentic surface — 33 builtins across
+Without it every runtime carries the whole agentic surface — 35 builtins across
 workflows, goals and graphs, tools, agents, syscalls and memory actions. If you embed
 Nodus to evaluate user-supplied expressions, none of that is reachable from your host and
 all of it is reachable from the guest.
@@ -164,18 +177,53 @@ if not result["ok"]:
 
 ### 3.2 Resource limit hits
 
-`RuntimeLimitExceeded` appears in `result["error"]`. Track separately from script
-errors — resource limit hits indicate scripts that are too slow or too big, not
+A limit hit comes back as `ok=False` with an `error` dict whose `kind` is `"sandbox"`.
+The class name `RuntimeLimitExceeded` does not appear in the result. Track limit hits
+separately from script errors — they indicate scripts that are too slow or too big, not
 script bugs.
 
+Capability refusals share `kind="sandbox"`, so the message is what tells a limit hit
+apart:
+
 ```python
-if not result["ok"] and "RuntimeLimitExceeded" in result.get("error", ""):
-    metrics.increment("nodus.run.limit_exceeded")
+from nodus import NodusRuntime
+
+LIMIT_MESSAGES = (
+    "Execution step limit exceeded",
+    "Execution timed out",
+    "stdout limit exceeded",
+    "Call stack overflow",
+    "Memory limit exceeded",
+)
+
+def is_limit_hit(result):
+    error = result.get("error") or {}
+    return (
+        not result["ok"]
+        and error.get("kind") == "sandbox"
+        and error.get("message", "").startswith(LIMIT_MESSAGES)
+    )
+
+runtime = NodusRuntime(max_steps=1_000)
+result = runtime.run_source("let i = 0i\nwhile (true) { i = i + 1i }")
+print(is_limit_hit(result), result["error"]["message"])
+result = runtime.run_source('env_get("HOME")')
+print(is_limit_hit(result), result["error"]["message"])
 ```
+
+```
+True Execution step limit exceeded
+False Blocked: environment variable access is not granted; pass allow_env=True to NodusRuntime (nodus serve: --allow-env) to allow it
+```
+
+These five messages are the ones `max_steps`, `timeout_ms`, `max_stdout_chars`,
+`max_frames` and `max_memory_mb` produce; the memory one continues with the
+measured growth.
 
 ### 3.3 Sandbox violations
 
-`kind="sandbox"` in the error indicates a script tried to access a restricted resource.
+`kind="sandbox"` in the error indicates a script tried to access a restricted resource,
+or hit a limit (§3.2).
 
 **What a refusal promises — and what it does not.** Two fields are contractual:
 
@@ -184,12 +232,14 @@ if not result["ok"] and "RuntimeLimitExceeded" in result.get("error", ""):
 | `error["kind"]` | `"sandbox"` for every capability refusal. Classify on this. |
 | `error["message"]` | **Contains the name of the flag that grants the capability** — `allow_subprocess`, `allow_network`, `allow_env`. |
 
-The *wording* around the flag name is not contractual and has changed: v5.0.0
-rephrased refusals to `Blocked: subprocess execution is not granted; pass
-allow_subprocess=True to NodusRuntime to allow it`. An embedder matching the old
-sentence saw four confinement tests go red while its guest was fully confined —
-the refusals were firing correctly, with `kind: "sandbox"` and `capability_denied`
-on the event bus. Assert on the flag name or on `kind`, never on the sentence.
+The *wording* around the flag name is not contractual and has changed more than
+once. A refusal now reads `Blocked: subprocess execution is not granted; pass
+allow_subprocess=True to NodusRuntime (nodus serve: --allow-subprocess) to allow it`.
+When v5.0.0 first rephrased refusals, an embedder matching the old sentence saw four
+confinement tests go red while its guest was fully confined — the refusals were firing
+correctly, with `kind: "sandbox"` and `capability_denied` on the event bus. Match on
+`kind` and on the flag keyword (`allow_subprocess`, `allow_network`, `allow_env`),
+never on the sentence.
 
 `tests/test_downstream_contracts.py` pins both fields.
 
@@ -220,7 +270,7 @@ the former is what is never registered when a flag is `False`, the latter is wha
 consults the capability policy at call time. They overlap by design; every
 registration-gated builtin also consults the policy except `subprocess_shell_quote`
 (string manipulation, runs nothing), and `BUILTIN_CAPABILITIES` is the larger of
-the two, because five capabilities have no registration flag at all.
+the two, because seven of the ten capabilities (§3.3.1a) have no registration flag at all.
 
 ### 3.3.1a What a policy can see
 
@@ -239,8 +289,9 @@ Ten capabilities, of which only three have an `allow_*` switch:
 | `memory.read` | — | `memory_get`, `memory_has`, `memory_keys`, `memory_recall_*` |
 | `memory.write` | — | `memory_put`, `memory_delete`, `memory_share` |
 
-The bottom six are **policy-only**: there is no registration flag, so a policy is
-the only way to refuse them. Through v5.2.0 the last five did not exist, and a
+The bottom five are **policy-only**: there is no registration flag and no path jail,
+so a policy is the only way to refuse them. The two `fs.*` capabilities have no flag
+either, but the path jail refuses them as well. Through v5.2.0 the last five did not exist, and a
 `CapabilityPolicy` that denied everything denied none of those surfaces (#473).
 `FS_READ` was declared from v5.0.0 and attached to nothing until v5.3.0 (#467).
 
@@ -255,7 +306,7 @@ v5.3.0. Validate against the frozenset, never against a copy of it.
 even with no policy installed: ~0.8 µs per call, against ~25 µs for a builtin call
 on CPython. Ungoverned builtins pay nothing — the dict lookup already happened.
 
-**Every builtin is classified.** `NO_AUTHORITY_BUILTINS` names the 227 that carry
+**Every builtin is classified.** `NO_AUTHORITY_BUILTINS` names the 250 that carry
 no authority, grouped by why, and a test requires the two sets to cover
 `BUILTIN_NAMES` exactly. A new builtin fails the suite until somebody decides
 which side it is on — the point being that "is this governed?" stops depending on
@@ -276,7 +327,7 @@ NodusRuntime(
 ```
 read  /repo/ctx/readme.txt   ok
 write /repo/src/out.txt      ok
-write /repo/ctx/out.txt      Blocked: path 'ctx/out.txt' is readable but not writable
+write /repo/ctx/out.txt      write_file(path, content) blocked: path 'ctx/out.txt' is readable but not writable
 ```
 
 CLI: `nodus run app.nd --allow-paths /repo --writable-paths /repo/src`.
@@ -288,9 +339,9 @@ run, so a writable path grants nothing that `allowed_paths` does not already
 allow; declaring one outside the read jail is refused at construction rather
 than silently ignored.
 
-**No environment variable, deliberately.** `NODUS_ALLOWED_PATHS` exists to widen
-a *default* jail when the caller passed nothing. There is nothing to widen here,
-so a variable could only narrow — and write confinement that moves with ambient
+**No environment variable, deliberately.** `NODUS_ALLOWED_PATHS` exists to set the
+jail when the caller passed nothing, replacing the working-directory default. Here
+the default already allows every readable path, so a variable could only narrow — and write confinement that moves with ambient
 state produces a program that works locally and is refused in production with no
 difference in the code.
 
@@ -345,9 +396,10 @@ pinned by test, not merely documented.
 
 ### 3.4 Stdout/stderr size
 
-Monitor `len(result["stdout"])` relative to `max_stdout_chars`. If scripts frequently
-hit the truncation limit, scripts may be producing too much output or the limit is too
-low.
+Monitor `len(result["stdout"])` relative to `max_stdout_chars`. Crossing the limit is
+not a truncation: the run fails with `ok=False` and `stdout limit exceeded`, keeping only
+what was printed before. If scripts frequently hit it, they may be producing too much
+output or the limit is too low.
 
 ---
 
@@ -366,7 +418,8 @@ low.
 - Verify `result["ok"]` is `True`
 - Verify the script calls `print()` (Nodus scripts must explicitly print; no auto-print)
 - Check `result["stdout"]` directly
-- Check `max_stdout_chars` — if the script produced more than the limit, stdout is truncated
+- Check `max_stdout_chars` — a script that prints more than the limit does not run on
+  with truncated output; it fails with `ok=False` and `stdout limit exceeded` (§3.4)
 
 ### 4.3 Script hangs
 
@@ -403,20 +456,24 @@ If `resume_workflow()` fails:
 
 ### 5.1 Patch release (x.y.Z)
 
-Patch releases are backward-compatible. Upgrade by replacing the `nodus-lang` package.
-No script changes required. No API changes. The bytecode cache may be invalidated if the
+Patch releases are bug fixes; a change that can break a working setup makes the
+release a minor instead (§5.2). Upgrade by replacing the `nodus-lang` package.
+No script changes required. The bytecode cache may be invalidated if the
 patch bumps `BYTECODE_VERSION` (rare; noted in CHANGELOG.md).
 
 ```bash
-pip install nodus-lang==4.1.Z
+pip install nodus-lang==X.Y.Z
 ```
 
 After upgrade, verify with `nodus --version` and a smoke-test run.
 
 ### 5.2 Minor release (x.Y.z)
 
-Minor releases add functionality. Upgrade is safe; no breaking changes to stable APIs.
-New stdlib functions may be available in scripts. Review CHANGELOG.md for new features.
+Minor releases add functionality, and a release whose CHANGELOG.md entry has a
+**"not additive"** row is a minor even with no new feature — that row says something
+that worked before can stop working. 6.1.0 is one: a security fix with no feature,
+after which a default `nodus serve` refuses calls it used to run. Read the release's
+CHANGELOG.md entry for those rows before upgrading, and test anything they touch.
 
 ### 5.3 Major release (X.y.z)
 
@@ -424,7 +481,8 @@ Major releases may include breaking changes to the language, stdlib, or embeddin
 Before upgrading to a major version:
 
 1. Read CHANGELOG.md carefully — all breaking changes are listed
-2. Read `docs/migration/` for migration guides (e.g., `v3-to-v4.md`)
+2. Read `docs/migration/` for migration guides (for 6.0.0,
+   `docs/migration/v6.0-staged-flips.md`)
 3. Review `docs/governance/COMPATIBILITY_MODEL.md` for what changed
 4. Test all scripts against the new version in a non-production environment
 5. Upgrade `BYTECODE_VERSION` handling if persisting compiled bytecode (most embedders
@@ -456,7 +514,7 @@ Before deploying a Nodus-embedded application to production:
 - [ ] Nodus version is pinned in `requirements.txt` or `pyproject.toml`
 - [ ] Upgrade procedure has been tested (at minimum, a version bump smoke test)
 - [ ] Workflow persistence directory (`.nodus/`) is on a persistent volume if workflows are used
-- [ ] If workflows are used in production, `SQLiteWorkflowStore` is configured (see §6.1)
+- [ ] If workflows are used in production, the store is `SQLiteWorkflowStore` — the default since 6.0.0 — and nothing sets `NODUS_WORKFLOW_STORE_BACKEND=local` (see §6.1)
 - [ ] Work that must survive a crash runs inside a workflow or a durable coroutine (`durable_spawn`), not a bare `spawn()` (see §6.2)
 - [ ] Every callable passed to `register_function()` is host-authored and trusted (see §6.3)
 
@@ -551,72 +609,6 @@ The HTTP server (`nodus serve`) accepts `--workflow-store-backend sqlite` and
 
 ---
 
-## 6.3 Replacing the scheduler's clock (#182)
-
-The scheduler reads time and waits for timers through one object,
-`scheduler.time_source`. Both operations, deliberately together — a clock
-nothing can wait on is not a seam.
-
-```python
-from nodus.runtime.time_source import HostTimeSource, VirtualTimeSource
-```
-
-| source | `now_ms()` | `wait(seconds)` |
-|---|---|---|
-| `HostTimeSource` (default) | monotonic process time | sleeps |
-| `VirtualTimeSource` | whatever it was last set to | **advances the clock** |
-
-On a virtual clock, waiting *is* advancing: a scheduler with nothing runnable
-and a timer due at T has nothing to do but arrive at T. So a coroutine that
-sleeps 800 ms resolves with no real time passing, and the run is deterministic
-rather than dependent on how fast the box is.
-
-```python
-rt = NodusRuntime(timeout_ms=None, max_steps=None)
-rt.active_vm().scheduler.time_source = VirtualTimeSource(0.0)
-```
-
-Measured on a coroutine sleeping 800 ms under `run_loop()`: **926 ms** on the
-host source, **44 ms** on a virtual one.
-
-**Why you cannot do this by setting `clock_fn` alone.** That older spelling still
-works and still redirects reads, but a bare callable says how to *read* time and
-nothing about how to *wait* — so waiting stays on the host, and a frozen clock
-makes `run_loop()` spin forever waiting for a `now` that never moves. That
-behaviour is preserved on purpose: an existing caller that only meant to change
-where time is read should not silently get virtual waiting too. Assign
-`time_source`, not `clock_fn`.
-
-**Two clocks remain, and the split is intentional.** Event timestamps, a
-coroutine's `created_time` and its `last_resume` still read the host clock —
-they answer *when did this really happen*, and virtual timestamps would make a
-trace unreadable against a log. None of the three is compared against anything;
-they are reported.
-
-**A step's `timeout_ms` is on the source you install** (#778). It was briefly in
-the group above and did not belong there, because it is the one reading that is
-*compared*: a step that virtually slept past its deadline measured real elapsed
-time, found about a millisecond, and completed. So a virtual clock gives you
-deterministic step timeouts as well as deterministic sleeps — a step that
-advances the clock past its own deadline fails, with no real time spent. On the
-default `HostTimeSource` nothing changes, since its `now_ms()` is
-`runtime_time_ms()`.
-
-This is the seam #182 asks for; the program-facing half shipped on top of it and
-did not change it. `sleep_until(deadline_ms)` waits to an instant rather than for
-a duration, `spawn_after(ms, fn)` defers a spawn, and `std:loop` builds
-`every`/`until`/`run_after` out of them **in Nodus**, with no host code.
-
-**One consequence matters to an embedder installing a virtual source.**
-`runtime.time_ms()` reads `time_source` too, so a guest program's own view of
-time follows the one you install — before that it read the host clock, and a
-program that slept 800 ms of virtual time measured `0.0`. Its readings are what
-a guest *subtracts*, so they must come from the clock its sleeps advance;
-`created_time`, `last_resume` and event timestamps stay on the host clock,
-because they are only ever read out (#778).
-
----
-
 ## 6.2 A bare coroutine is transient — make crash-surviving work durable (#180)
 
 Nodus has **three** units of concurrent work, and only two of them survive the
@@ -642,8 +634,8 @@ find afterwards, because none was ever written.
   after a crash, running the program again with the same key, or a `sweep()`,
   continues from the last checkpoint. **At-least-once between checkpoints:** the
   work after the last checkpoint may run again. It needs a store whose claims are
-  exclusive across processes, which today means `NODUS_WORKFLOW_STORE_BACKEND=sqlite`
-  (see §6.1); it refuses the JSON store. Cancel one with `nodus workflow cancel
+  exclusive across processes, which means SQLite, the default store since 6.0.0
+  (see §6.1); it refuses the JSON store (`NODUS_WORKFLOW_STORE_BACKEND=local`). Cancel one with `nodus workflow cancel
   --key <key>`: cooperative, at its next checkpoint or claim renewal, `finally`
   blocks run. Experimental. Guide:
   [docs/guide/durable-coroutines.md](../guide/durable-coroutines.md).
@@ -796,6 +788,74 @@ is also what pre-flights the declarations.
 
 ---
 
+## 6.4 Replacing the scheduler's clock (#182)
+
+The scheduler reads time and waits for timers through one object,
+`scheduler.time_source`. Both operations, deliberately together — a clock
+nothing can wait on is not a seam.
+
+```python
+from nodus.runtime.time_source import HostTimeSource, VirtualTimeSource
+```
+
+| source | `now_ms()` | `wait(seconds)` |
+|---|---|---|
+| `HostTimeSource` (default) | monotonic process time | sleeps |
+| `VirtualTimeSource` | whatever it was last set to | **advances the clock** |
+
+On a virtual clock, waiting *is* advancing: a scheduler with nothing runnable
+and a timer due at T has nothing to do but arrive at T. So a coroutine that
+sleeps 800 ms resolves with no real time passing, and the run is deterministic
+rather than dependent on how fast the box is.
+
+**`NodusRuntime` has no public way to install one.** `run_source` and `run_file`
+build a fresh VM on every call, with a `HostTimeSource`, and nothing in their
+arguments reaches its scheduler before the program runs. `active_vm()` is `None`
+before the first run, and after a run it is that finished run's VM: assigning
+`active_vm().scheduler.time_source` changes nothing about the next run, which
+measured 825 ms of real time for an 800 ms sleep. `new_vm()` returns a VM whose
+`scheduler.time_source` can be assigned, but running a program on a VM you hold is
+not a supported embedding surface (§3.3.2). Where a virtual clock is in use today
+is the `nodus test` harness, which installs one per test for `test.advance_clock`.
+
+**Why you cannot do this by setting `clock_fn` alone.** That older spelling still
+works and still redirects reads, but a bare callable says how to *read* time and
+nothing about how to *wait* — so waiting stays on the host, and a frozen clock
+makes `run_loop()` spin forever waiting for a `now` that never moves. That
+behaviour is preserved on purpose: an existing caller that only meant to change
+where time is read should not silently get virtual waiting too. Assign
+`time_source`, not `clock_fn`.
+
+**Two clocks remain, and the split is intentional.** Event timestamps, a
+coroutine's `created_time` and its `last_resume` still read the host clock —
+they answer *when did this really happen*, and virtual timestamps would make a
+trace unreadable against a log. None of the three is compared against anything;
+they are reported.
+
+**A step's `timeout_ms` is on the source you install** (#778). It was briefly in
+the group above and did not belong there, because it is the one reading that is
+*compared*: a step that virtually slept past its deadline measured real elapsed
+time, found about a millisecond, and completed. So a virtual clock gives you
+deterministic step timeouts as well as deterministic sleeps — a step that
+advances the clock past its own deadline fails, with no real time spent. On the
+default `HostTimeSource` nothing changes, since its `now_ms()` is
+`runtime_time_ms()`.
+
+This is the seam #182 asks for; the program-facing half shipped on top of it and
+did not change it. `sleep_until(deadline_ms)` waits to an instant rather than for
+a duration, `spawn_after(ms, fn)` defers a spawn, and `std:loop` builds
+`every`/`until`/`run_after` out of them **in Nodus**, with no host code.
+
+**One consequence matters to an embedder installing a virtual source.**
+`runtime.time_ms()` reads `time_source` too, so a guest program's own view of
+time follows the one you install — before that it read the host clock, and a
+program that slept 800 ms of virtual time measured `0.0`. Its readings are what
+a guest *subtracts*, so they must come from the clock its sleeps advance;
+`created_time`, `last_resume` and event timestamps stay on the host clock,
+because they are only ever read out (#778).
+
+---
+
 ## 7. Companion library notes
 
 ### nodus-mcp
@@ -812,9 +872,9 @@ When embedding with nodus-mcp (`pip install nodus-mcp`):
 no nodus-lang dependency and no HTTP server.
 
 The A2A **wire-protocol adapter** (`A2AHttpServer.serve_in_thread()`, `token_validator`,
-Agent Card discovery, message-only v0.1 scope) is a different codebase and is **not on
-PyPI**. It lives at
-[`nodus-a2a-wire`](https://github.com/Masterplanner25/nodus-a2a-wire); install from git.
+Agent Card discovery, message-only v0.1 scope) is a different codebase, published on
+PyPI as `nodus-a2a-wire` (`pip install nodus-a2a-wire`; source at
+[`nodus-a2a-wire`](https://github.com/Masterplanner25/nodus-a2a-wire)).
 
 Earlier revisions of this runbook documented the wire adapter's API under
 `pip install nodus-a2a`. Following it would produce an `ImportError`. Verified against

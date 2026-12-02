@@ -70,7 +70,6 @@ and bytecode. Required reading for contributors and embedders.
 | `FAILURE_AND_DEGRADATION_MODEL.md` | Failure categories, error shapes, host guidance |
 | `OPERATOR_OR_EMBEDDER_RUNBOOK.md` | Setup, monitoring, troubleshooting, upgrade procedure |
 | `ARCHITECTURE.md` | Full runtime pipeline and component overview |
-| `ARCHITECTURE_ANALYSIS.md` | Assessment of the architecture: subsystem strengths, the compile-time module model, and lifecycle placement |
 | `BYTECODE_REFERENCE.md` | **The opcode authority** — one entry per opcode with category, stack effect and edge cases. Checked against the live VM dispatch table by `nodus_gate --opcodes` |
 | `SERVER_MODE.md` | `nodus serve` HTTP server mode |
 | `TASK_GRAPHS.md` | Low-level task graph runtime |
@@ -256,7 +255,8 @@ matter and stay there:
 
 Documents that said what was true on a particular day and are not maintained:
 the 2026-05-29 docset sweep, superseded version plans, old release notes, and
-analyses pinned to a released version. See [`history/README.md`](history/README.md)
+analyses pinned to a released version (among them `ARCHITECTURE_ANALYSIS.md`,
+formerly in `runtime/`). See [`history/README.md`](history/README.md)
 — in particular for why the paths *inside* those records were left pointing at
 where files used to be.
 

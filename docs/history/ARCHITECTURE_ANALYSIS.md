@@ -2,6 +2,11 @@
 
 **Last reviewed:** 2026-09-07, against 5.12.0
 
+> **A dated record, not maintained.** An audit result, moved from
+> `docs/runtime/` to `docs/history/` on 2026-12-02. Do not update it to match
+> the tree; see [`history/README.md`](README.md). The current description of the
+> runtime is [`runtime/ARCHITECTURE.md`](../runtime/ARCHITECTURE.md).
+
 ## 1. Executive Summary
 Nodus is a bytecode-compiled, stack-based scripting runtime implemented in Python. It targets automation and orchestration use cases with real language features (control flow, functions, closures, lists/maps/records, imports/exports), plus runtime services (task graphs, workflows/goals, coroutines/channels, event tracing). The system is beyond a toy VM and sits in an early practical runtime stage with strong tooling but a compile-time module model that will limit scale until redesigned.
 

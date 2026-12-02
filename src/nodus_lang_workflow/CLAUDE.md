@@ -90,8 +90,8 @@ and the fix does not give `cleanup` a preview. To see what it would take, count
 first (`ls .nodus/graphs | wc -l`) and compare after.
 
 Measured at the 5.11.0 cut, clearing a checkout: **56M → 7.0M**, 11,851 graph
-files → 5. What it keeps is deliberate — `running` and `failed` records survive
-`--force`, so the 273 that remained are not a failure of the command.
+files → 5. `--force` removes every run that has graph state, whatever its status
+(`running` and `failed` included), together with its run record.
 
 `rm -rf .nodus/workflow_framework/runs` is safe **in this repo's root** (test
 artifacts only) — but it is not a general cleanup: a run is split across that
