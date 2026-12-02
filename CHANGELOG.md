@@ -156,6 +156,21 @@
 
 ### Tooling
 
+- **`docs/migration/what-can-stop-working.md`: every change since 5.0.0 that
+  can break a working setup, release by release.** The table was in
+  `.claude/commands/release-sequence.md`, a maintainer file that
+  `COMPATIBILITY.md` and `CLAUDE.md` sent users to. It moved to the migration
+  guides, with a "read before upgrading" section and the two superseded
+  releases (5.0.3, 5.7.0). It gains two rows it never had, both from 5.0.3: two
+  `NodusRuntime`s in one process no longer share `memory_put` state (#185,
+  `share_process_state=True` restores it), and a bare `VM()` is capped at 10,000
+  frames (#387). Releases with nothing to list (5.0.1, 5.0.2, 5.0.4, 5.2.0,
+  5.7.1, 5.9.0, 5.15.1) are named with the reason, and
+  `tests/test_migration_upgrade_table.py` fails if a released version is in
+  neither table, or if a copy of the table reappears in the maintainer file.
+  `docs/migration/README.md` says which guide covers which upgrade path, and
+  `llms.txt` lists the 5.0, 6.0 and new guides.
+
 - **`docs/onboarding/` checked against 6.1.0, and the doc gate now scans it.**
   `NODUS.md`, which `llms.txt` links as the project summary, said the current
   version was 4.1.1, listed `foreach` (removed at BUG-014), called channels

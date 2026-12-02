@@ -1,0 +1,146 @@
+# What can stop working when you upgrade (5.0.1 onward)
+
+**Last reviewed:** 2026-12-02, against 6.1.0. Releases append to this file; it
+is the record maintainers write a release's rows into, so it is current with the
+latest release, not a snapshot.
+
+Most releases only add things. This page lists the changes since 5.0.0 that
+can make a setup that worked stop working, release by release, and what to do
+about each. It answers one question fast: **is this symptom a release, or is it
+my change?**
+
+The two majors have their own guides, which go into more depth than a table row:
+
+- **5.0.0**: [v5.0-deny-by-default.md](v5.0-deny-by-default.md). Embedded
+  runtimes deny subprocess, network and environment access unless granted.
+- **6.0.0**: [v6.0-staged-flips.md](v6.0-staged-flips.md). Seven behaviours that
+  warned through 5.x became errors, and four deprecated surfaces were removed.
+
+Every other change in these releases is additive, or repairs something that did
+not work, so nothing could have depended on it. Each release below with no row
+is listed under [Releases with no rows](#releases-with-no-rows), with the reason.
+
+**A release with a row is a minor, even if it adds no feature**, so a patch
+release can be taken without reading this page. Two patches broke that rule
+before it was enforced: 6.0.1 and 6.0.2 each have one row.
+
+---
+
+## Read these before upgrading
+
+- **Embedding with a capability policy: do not stay below 5.6.0.** Before it, a
+  policy could be bypassed by calling the async form of a gated function (#616).
+- **Running `nodus serve`: read 5.10.0 and 6.1.0.** Code submitted to the server
+  is denied subprocess, network and environment access, and from 6.1.0 that
+  covers the builtins called directly as well as the `std:` modules. Grant with
+  `--allow-subprocess` / `--allow-network` / `--allow-env`, narrowed with
+  `--allowed-commands` / `--allowed-hosts`. `nodus run` is unchanged.
+- **Workflow runs in the JSON store: read the 6.0.0 store row before upgrading.**
+  It is the one row about stored *state* rather than code. Run
+  `nodus workflow migrate-store --to sqlite --dry-run` first to see what it would
+  move.
+- **Embedding with `run_source(source, filename=...)` against a real file name:
+  read 5.1.0.** Before it, the file ran instead of `source`.
+
+## Superseded releases
+
+Do not pin either of these. Both are on PyPI and cannot be withdrawn.
+
+- **5.0.3** breaks `nodus-sdk`: it assigns a `memory_store` attribute that
+  `NodusSDKRuntime` defines as a read-only property, so every construction of
+  that subclass raises. Fixed in 5.0.4.
+- **5.7.0**: `nodus check` rejects correct code (#662). Fixed in 5.7.1.
+
+---
+
+## Release by release
+
+Newest first. "Intended" means the old behaviour was the defect.
+
+| Release | What stopped working | Restore / fix |
+|---|---|---|
+| 6.1.0 | code submitted to `nodus serve` can no longer call `subprocess_run`, the `http_*` builtins or `env_*` directly; and a workflow resumed under a `NodusRuntime` that denies them no longer gets them either | intended, and the reason this is a minor and not a patch. 5.10.0 (#754) refused only the `std:` module forms; the direct calls kept working. Grant with `--allow-subprocess` / `--allow-network` / `--allow-env`, or `allow_*=True` embedded. `nodus run` is unchanged |
+| 6.0.2 | `NodusRuntime.sweep(rebuild_effects=...)` with an unknown mode raises `ValueError` even when no run needs resuming (#1043) | intended: it was checked only when a run was resumed, so a misspelt mode passed every empty sweep and failed on the first real one. Pass one of the modes the error lists |
+| 6.0.1 | an error with an underscored kind prints `Workflow error at ...`, not `Workflow_error error at ...` | intended; only the text. Match on `error["kind"]` (unchanged, `"workflow_error"`), never on the rendered prefix. Every other prefix (`Type error`, `Syntax error`, ...) reads as before |
+| 6.0.0 | with no backend configured, workflow runs go to SQLite, and if the JSON store holds runs SQLite lacks, opening the default store fails with `StrandedRunsError` (every `nodus workflow` command, `nodus run` of a workflow, `nodus serve`, embedded `run_workflow()`) (#797) | intended, and the one row about *state*. `nodus workflow migrate-store --to sqlite` (non-destructive; the refusal does not stop it), or `NODUS_WORKFLOW_STORE_BACKEND=local` to keep the JSON store. An explicit `sqlite` keeps its 5.x path and only warns |
+| 6.0.0 | an unrecognised type name is a syntax error (`fn f(a: itn)`) (#609) | fix the spelling; the error names the near miss and the known types |
+| 6.0.0 | two distinct records with equal fields are `==` (#545) | intended; only `false` becomes `true`. Code using `==` as an identity test compares a unique field. `Record` is unhashable on the Python side; use `id(record)` |
+| 6.0.0 | two unordered steps writing one undeclared cell, losing an update, fail the run with `workflow_error` (#547) | declare `with { merge: "sum" }` / `"append"` to combine, or `merge: "any"` for deliberate last-write-wins |
+| 6.0.0 | a `worker:` declaration with no registered dispatcher fails the workflow before any step runs (#798) | run under `nodus serve` with a worker, pass `worker_dispatcher=`, or remove the declaration |
+| 6.0.0 | resuming a stored run refuses a top-level effect instead of repeating it (#917) | move the effect into `main()` or mark the host function `rebuild_safe=True`; `NODUS_REBUILD_EFFECTS=allow` for a run stored before the fix |
+| 6.0.0 | `run_loop()` from library code raises a runtime error (#1021) | `wait(task)`; `run_loop()` in the entry file is unchanged |
+| 6.0.0 | `.tl` files, `language.py` / `.bat` / `nodus.main.language`, `nodus.tooling.tiny_vm_lang_functions` and `NodusRuntime._last_vm` are gone (D2, D3) | rename to `.nd`; use the `nodus` command; import from `nodus`; `active_vm()` |
+| 5.21.0 | `std:async.parallel` and `series` no longer finish the caller's other coroutines: a coroutine spawned before the call may still be pending when they return (#1021) | intended. They called `run_loop()`, which drained the whole program's queue; they now stop when their own tasks settle. Return value, failure reporting and the running of every task are unchanged. Call `run_loop()` (or `wait(task)`) yourself after them for work of your own. Inside a coroutine they now park instead of re-entering the scheduler |
+| 5.20.0 | `nodus serve`, `nodus test` and the tools layer (`runner.run_source`, which the service's API uses too) compile hot functions to Python by default (#976 follow-up) | intended, and as for 5.19.0 results are unchanged by design; timing differs, and so does `vm._pycompile` on those VMs. `NODUS_COMPILE_FUNCTIONS=0` restores the old behaviour for the whole process. An observer keeps it off: `nodus profile`, and `nodus test --coverage` |
+| 5.19.0 | `nodus run` and `NodusRuntime` compile hot functions to Python by default (#976) | intended, and results are unchanged by design: the same output, errors, stack traces, instruction counts and limits. What can differ is timing, and anything reading `active_vm()._pycompile`, which is now set. To restore the old behaviour: `nodus run --no-compile`, `NodusRuntime(compile_functions=False)`, or `NODUS_COMPILE_FUNCTIONS=0` for the whole process. If a program behaves differently with that variable set, that is a defect to report |
+| 5.18.0 | an embedded run with `max_memory_mb` that goes past the ceiling and then ends, or returns from a coroutine or module call, within 256 instructions now fails with kind `sandbox` (#999) | intended: it returned `ok=True` with the oversized value, so the ceiling was not a ceiling. Raise `max_memory_mb` if the run genuinely needs the memory. The CLI has no memory flag, so `nodus run` is unaffected |
+| 5.18.0 | `std:strings.join` on a map of two or more entries is a `type` error, not a `key` error; a non-string separator's message names `str_join` (#998) | the kinds of every other error, and every result that worked, are unchanged. Nothing could depend on joining a map: it failed either way |
+| 5.17.0 | code in an imported module, the stdlib included, now runs within the caller's step limit and deadline, so a program that finished under `nodus run` only because its stdlib calls went uncounted now stops: on the 200 ms deadline, or on the 10,000,000-instruction step budget | intended: a module call's child VM inherited no bounds and its instructions were never counted. `--time-limit N` (seconds) **and** `--step-limit N`: `s.repeat("a", 800000i)` (~10.4M instructions) stops on the step budget even with a generous time limit. Embedded, raise `max_steps` / `timeout_ms` |
+| 5.17.0 | `let` is lexical (#957): a read of a name before a block's own `let` of it sees the outer value, and `fn f(x) { let x = x + 1i }` reads the parameter | intended: each of these read `nil` silently, so nothing that *worked* breaks unless it depended on that `nil`. Two local closures that call each other now fail with `Undefined function` instead of calling `nil`; use top-level `fn`s |
+| 5.17.0 | a durable-coroutine continuation saved by an earlier version refuses to resume (#969) | `BYTECODE_VERSION` moved 4 → 5, which changes the program fingerprint. Durable coroutines are Experimental; finish or cancel parked ones before upgrading. Cached bytecode simply recompiles once |
+| 5.16.0 | `nodus workflow resume` / `replay`, `goal-resume` and the legacy `workflow-resume` **exit 1** when the run is not found, cannot be rebuilt or is not a workflow (#920) | intended: they printed `{"ok": false, ...}` and exited 0, so a script testing the exit code read every failure as success. The answer is still printed. A script that relied on 0 was reading a failure as a pass |
+| 5.16.0 | resuming a stored run prints a `StagedFlipWarning` for each top-level call with an effect (#917) | a warning, not a refusal, until 6.0.0. The call really did run again on every resume; it was silent. Move it into `main()`, register a host function with `rebuild_safe=True`, or pass `rebuild_effects="allow"` to the sweep for a run stored before the fix |
+| 5.16.0 | `let checkpoint = 1; checkpoint "x"` **on one line** is a syntax error | the only program refused: it evaluated a variable and discarded a string. `checkpoint` is otherwise not reserved, so a variable, function, parameter or field of that name still works |
+| 5.15.0 | a program doing **two or more** `resume_workflow` calls under the `nodus run` default now times out (#873) | intended: a resume child inherited no bounds at all, so a guest escaped its instruction budget *and* its deadline by parking and resuming. A resume costs ~99 ms against the 200 ms default, so one still fits and two do not. `--time-limit N` (seconds) is the fix, as it already is for anything else needing more than 200 ms |
+| 5.15.0 | `max_terminal_runs` deletes **more** than it used to (#875) | it is the documented hard ceiling on a store's size and was not one: a cap of 2 left 6 files, and the survivors were the oldest. Opt-in: the default is `None`, and an unset cap still deletes nothing, so only a host that asked for a ceiling is affected. Live runs are untouched at any age. Unset the cap to keep the old retention |
+| 5.15.0 | `resume_workflow(id, "checkpoint", {payload})` on a waiting run replays instead of being refused (#870) | a restoration, not a restriction: the refusal (#482) was based on the payload being "silently discarded", and it was not. Nothing can have depended on an error. `resume_workflow(id, "checkpoint")` with no payload is still refused |
+| 5.14.0 | `POST /workflow/run`, `POST /goal/run`, `nodus workflow run` and `nodus goal-run` no longer run a self-running program's flow a second time (#858) | intended; the second run was the defect (two Slack posts per webhook). A program that *defines* a flow is run for it as before; one that calls `run_workflow(w)` itself now gets its own run reported |
+| 5.14.0 | the hidden legacy `workflow-run --time-limit N` means N **seconds**, as every other `--time-limit` does (#857) | it passed the value through as milliseconds, so `--time-limit 30` was a 30 ms budget that timed out every real workflow. A script that passed a large number to get a real budget now gets a much larger one; nothing that *worked* breaks |
+| 5.14.0 | a step past the budget under `nodus serve` returns `ok: false` instead of hanging the request (#862) | a repair: the request thread used to wedge |
+| 5.13.0 | code submitted to `nodus serve` can no longer read or write outside the server's working directory (#843) | `--allow-paths` widens it. It did not work before 5.13.0 either: the roots were compared unnormalised, so on Windows it refused every path, including the ones it was given |
+| 5.13.0 | a workflow `state` cell **owns** its value (#822) | intended, and the reason the conflict checks work: a step can no longer change a cell by mutating what it read or what it assigned from. `cell[i] = v` is recorded as a write now, so a program relying on the untracked mutation behaves differently |
+| 5.13.0 | `fs.ensure_dir` returns `io_error` where it used to return the path (#845) | it reported success for every failure, so nothing that *worked* breaks, but code that ignored the result now has a result worth checking. An existing directory still succeeds; a **file** at the target is the case that now refuses |
+| 5.12.0 | an **undeclared CLI flag is refused** instead of silently dropped (#791) | remove it, or spell it correctly. `--help` lists what each command takes and the error suggests a near miss. This is the fix for `workflow cleanup --dry-run` **deleting**, but any script passing a flag that did nothing now exits 1, including `--flag=value`, which was taken as the *filename* |
+| 5.12.0 | four `nodus test` flags are gone: `--watch`, `--parallel`, `--seed`, `--coverage-per-test` (#794) | nothing to restore: they were declared, printed by `--help`, and read by no code. `nodus test --watch` ran once and exited |
+| 5.11.0 | `runtime.time_ms()` reads the **scheduler's** clock, not the host clock (#182) | only observable to a host that installs a non-default `TimeSource`; on the default `HostTimeSource` it is the same clock |
+| 5.10.0 | code submitted to `nodus serve` can no longer run subprocesses, open sockets or read the environment (#754) | `--allow-subprocess` / `--allow-network` / `--allow-env`, narrowed with `--allowed-commands` / `--allowed-hosts`. `nodus run` is unchanged |
+| 5.10.0 | an unconfigured local workflow store holding runs warns once per process (#174) | migrate with `nodus workflow migrate-store --to sqlite`, or set `NODUS_WORKFLOW_STORE_BACKEND=local` to mean it |
+| 5.8.0 | a function assigning to a module-top-level `let` now updates it, where the write used to vanish (#671) | intended; nothing can have depended on a write disappearing |
+| 5.8.0 | a named import of a builtin name is refused at load instead of silently ignored (#680) | import the module and qualify: `import "std:async" as async` |
+| 5.7.0 | `nodus check` rejects a dependency read in any file declaring an `extern` (#662) | upgrade to 5.7.1 |
+| 5.6.0 | an unrecognised type name is reported, not silently `any` (#609) | a **warning** until 6.0.0, an error from it: fix the annotation |
+| 5.5.0 | a step body can no longer be called directly: `build["steps"][1]["fn"](nil)` raises (#394) | never supported; call the workflow |
+| 5.5.0 | `nodus.tooling.loader` dropped `resolve_with_extensions` / `try_resolve_with_extensions` (#598) | nothing outside the runtime consumed them |
+| 5.4.0 | `nodus graph` no longer executes the file it inspects (#400) | `--execute` for a graph built at runtime |
+| 5.4.0 | `nodus workflow cleanup` gained a **30-day default retention**; unset used to mean forever | `NODUS_WORKFLOW_RETENTION_SECONDS=0` |
+| 5.3.0 | `nodus.toml` refuses a table or key Nodus does not read (#490) | the error names the word and suggests the match |
+| 5.1.0 | `run_source(filename=)` is a label and no longer selects the program (#521) | intended: if a file of that name existed, it ran instead of `source`. `run_file` runs a file; `filename` only decides where relative imports resolve from |
+| 5.0.3 | two `NodusRuntime` instances in one process no longer share `memory_put` / `memory_get` state (#185) | intended: one runtime's guest could read another's. `share_process_state=True` restores the shared store, or pass the same `memory_store=` to both. Agents and the workflow runner stay shared by default; the CLI and a bare `VM` keep the process-global store |
+| 5.0.3 | a directly constructed `VM()` is capped at 10,000 call frames (#387) | intended: it had no cap, and unbounded recursion grew until the OS killed the process. Pass `max_frames=` to raise it. `nodus run` and `NodusRuntime` already had this cap |
+
+## Releases with no rows
+
+Checked, not assumed. Each adds surface or repairs something that did not
+work.
+
+| Release | Why nothing that worked stops working |
+|---|---|
+| 5.0.1 | adds `GATED_BUILTINS`, `active_vm()` and the stated denial contract (#441, #442, #444) |
+| 5.0.2 | `@exactly_once` and `@retry` can no longer be redirected by a user `fn` named after their machinery (#411), and the bytecode cache is keyed on the version (#449), so cached files recompile once |
+| 5.0.4 | the fix for 5.0.3's `nodus-sdk` break |
+| 5.2.0 | adds folded state cells, `nodus doctor`, `nodus completion` and `nodus graph show`. `nodus publish --project-root` publishes that directory instead of the current one (#532), which is what the flag always claimed; the concurrent-write warning fires only when an update was actually lost |
+| 5.7.1 | the fix for 5.7.0's `nodus check` regression |
+| 5.9.0 | additive only |
+| 5.15.1 | a run-state id that traverses out of its directory is treated as not found (#891), and the declared Python 3.10 floor works (#893) |
+
+---
+
+## Telling a release from your change
+
+Pin the previous version in a scratch environment and run the same thing:
+
+```bash
+python -m venv /tmp/nodus-prev
+/tmp/nodus-prev/bin/pip install "nodus-lang==6.0.2"
+/tmp/nodus-prev/bin/nodus run your_script.nd
+```
+
+If the old version behaves differently, find the releases between the two
+versions in the table above. If none of their rows explains it, it may be a
+regression: [open an issue](https://github.com/Masterplanner25/Nodus/issues)
+with both outputs.
+
+**For maintainers:** write a release's rows here before choosing its version
+number (`.claude/commands/release-sequence.md`, step 2), or add it to *Releases
+with no rows* with the reason. `tests/test_migration_upgrade_table.py` fails if
+a released version in `CHANGELOG.md` is in neither table.

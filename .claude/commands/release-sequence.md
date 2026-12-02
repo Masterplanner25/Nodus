@@ -192,7 +192,7 @@ is only what the changelog cannot tell you at a glance.
 ### A release with a row below is a minor
 
 **Decide the version from this table, not only from "is there a feature".** If the
-release adds a row to "What is *not* additive", it is a **minor**, even when it adds no
+release adds a row to `docs/migration/what-can-stop-working.md`, it is a **minor**, even when it adds no
 feature and every row is a fix. A patch reads as *safe to take blindly*, and a row says
 something that worked can stop. Decided by the maintainer at 5.15.0, which went out as a
 minor where the feature rule pointed at a patch. Reaffirmed on 2026-11-29.
@@ -202,60 +202,17 @@ The rule was recorded only in a session handoff until then, and two releases bro
 patch. Both are published and immutable; the rows stand as they are. Check this before
 step 2's bump: write the release's rows first, then pick the number.
 
-### What is *not* additive, 5.3.0 onward
+### What is *not* additive: `docs/migration/what-can-stop-working.md`
 
-Everything else in those releases adds a way to *say* something. These are the
-changes that can break a reader's working setup, so the table answers one question
-fast: **is this symptom a release, or is it my change?**
+**The table lives there, in front of users, and only there.** It answers one
+question fast: **is this symptom a release, or is it my change?** It was here
+until 2026-12-02, in a maintainer file users were sent to read
+(`COMPATIBILITY.md` pointed at it), and it had no rows for 5.0.3's two behaviour
+changes. Every release must now appear in it, either with rows or under
+*Releases with no rows* with the reason; `tests/test_migration_upgrade_table.py`
+fails otherwise, and also fails if a copy of the table reappears in this file.
 
-| Release | What stopped working | Restore / fix |
-|---|---|---|
-| 6.1.0 | code submitted to `nodus serve` can no longer call `subprocess_run`, the `http_*` builtins or `env_*` directly; and a workflow resumed under a `NodusRuntime` that denies them no longer gets them either | intended, and the reason this is a minor and not a patch. #754 (5.10.0) refused only the `std:` module forms; the direct calls kept working. Grant with `--allow-subprocess` / `--allow-network` / `--allow-env`, or `allow_*=True` embedded. `nodus run` is unchanged |
-| 6.0.2 | `NodusRuntime.sweep(rebuild_effects=...)` with an unknown mode raises `ValueError` even when no run needs resuming (#1043) | intended: it was checked only when a run was resumed, so a misspelt mode passed every empty sweep and failed on the first real one. Pass one of the modes the error lists |
-| 6.0.1 | an error with an underscored kind prints `Workflow error at ...`, not `Workflow_error error at ...` | intended; only the text. Match on `error["kind"]` (unchanged, `"workflow_error"`), never on the rendered prefix. Every other prefix (`Type error`, `Syntax error`, ...) reads as before |
-| 6.0.0 | with no backend configured, workflow runs go to SQLite, and if the JSON store holds runs SQLite lacks, opening the default store fails with `StrandedRunsError` (every `nodus workflow` command, `nodus run` of a workflow, `nodus serve`, embedded `run_workflow()`) (#797) | intended, and the one row about *state*. `nodus workflow migrate-store --to sqlite` (non-destructive; the refusal does not stop it), or `NODUS_WORKFLOW_STORE_BACKEND=local` to keep the JSON store. An explicit `sqlite` keeps its 5.x path and only warns. **On this box the release probes run from `%TEMP%`: move stale JSON runs there aside first** (EXP-014) |
-| 6.0.0 | an unrecognised type name is a syntax error (`fn f(a: itn)`) (#609) | fix the spelling; the error names the near miss and the known types |
-| 6.0.0 | two distinct records with equal fields are `==` (#545) | intended; only `false` becomes `true`. Code using `==` as an identity test compares a unique field. `Record` is unhashable on the Python side; use `id(record)` |
-| 6.0.0 | two unordered steps writing one undeclared cell, losing an update, fail the run with `workflow_error` (#547) | declare `with { merge: "sum" }` / `"append"` to combine, or `merge: "any"` for deliberate last-write-wins |
-| 6.0.0 | a `worker:` declaration with no registered dispatcher fails the workflow before any step runs (#798) | run under `nodus serve` with a worker, pass `worker_dispatcher=`, or remove the declaration |
-| 6.0.0 | resuming a stored run refuses a top-level effect instead of repeating it (#917) | move the effect into `main()` or mark the host function `rebuild_safe=True`; `NODUS_REBUILD_EFFECTS=allow` for a run stored before the fix |
-| 6.0.0 | `run_loop()` from library code raises a runtime error (#1021) | `wait(task)`; `run_loop()` in the entry file is unchanged |
-| 6.0.0 | `.tl` files, `language.py` / `.bat` / `nodus.main.language`, `nodus.tooling.tiny_vm_lang_functions` and `NodusRuntime._last_vm` are gone (D2, D3) | rename to `.nd`; use the `nodus` command; import from `nodus`; `active_vm()` |
-| 5.21.0 | `std:async.parallel` and `series` no longer finish the caller's other coroutines: a coroutine spawned before the call may still be pending when they return (#1021) | intended. They called `run_loop()`, which drained the whole program's queue; they now stop when their own tasks settle. Return value, failure reporting and the running of every task are unchanged. Call `run_loop()` (or `wait(task)`) yourself after them for work of your own. Inside a coroutine they now park instead of re-entering the scheduler |
-| 5.20.0 | `nodus serve`, `nodus test` and the tools layer (`runner.run_source`, which the service's API uses too) compile hot functions to Python by default (#976 follow-up, PR #1013) | intended, and as for 5.19.0 results are unchanged by design; timing differs, and so does `vm._pycompile` on those VMs. `NODUS_COMPILE_FUNCTIONS=0` restores the old behaviour for the whole process. An observer keeps it off: `nodus profile`, and `nodus test --coverage` |
-| 5.19.0 | `nodus run` and `NodusRuntime` compile hot functions to Python by default (#976) | intended, and results are unchanged by design: the same output, errors, stack traces, instruction counts and limits. What can differ is timing, and anything reading `active_vm()._pycompile`, which is now set. To restore the old behaviour: `nodus run --no-compile`, `NodusRuntime(compile_functions=False)`, or `NODUS_COMPILE_FUNCTIONS=0` for the whole process. A suspected compiled-code bug is the case to reach for the variable: if a program behaves differently with it set, that is a defect to report |
-| 5.18.0 | an embedded run with `max_memory_mb` that goes past the ceiling and then ends, or returns from a coroutine or module call, within 256 instructions now fails with kind `sandbox` (#999) | intended: it returned `ok=True` with the oversized value, so the ceiling was not a ceiling. Raise `max_memory_mb` if the run genuinely needs the memory. The CLI has no memory flag, so `nodus run` is unaffected |
-| 5.18.0 | `std:strings.join` on a map of two or more entries is a `type` error, not a `key` error; a non-string separator's message names `str_join` (#998) | the kinds of every other error, and every result that worked, are unchanged. Nothing could depend on joining a map: it failed either way |
-| 5.17.0 | code in an imported module, the stdlib included, now runs within the caller's step limit and deadline, so a program that finished under `nodus run` only because its stdlib calls went uncounted now stops: on the 200 ms deadline, or on the 10,000,000-instruction step budget | intended: a module call's child VM inherited no bounds and its instructions were never counted. `--time-limit N` (seconds) **and** `--step-limit N`: Stage 5 found the second one missing from the release notes, because `s.repeat("a", 800000i)` (~10.4M instructions) stops on the step budget even with a generous time limit. Embedded, raise `max_steps` / `timeout_ms` |
-| 5.17.0 | `let` is lexical (#957): a read of a name before a block's own `let` of it sees the outer value, and `fn f(x) { let x = x + 1i }` reads the parameter | intended: each of these read `nil` silently, so nothing that *worked* breaks unless it depended on that `nil`. Two local closures that call each other now fail with `Undefined function` instead of calling `nil`; use top-level `fn`s |
-| 5.17.0 | a durable-coroutine continuation saved by an earlier version refuses to resume (#969) | `BYTECODE_VERSION` moved 4 → 5, which changes the program fingerprint. Durable coroutines are Experimental; finish or cancel parked ones before upgrading. Cached bytecode simply recompiles once |
-| 5.16.0 | `nodus workflow resume` / `replay`, `goal-resume` and the legacy `workflow-resume` **exit 1** when the run is not found, cannot be rebuilt or is not a workflow (#920) | intended: they printed `{"ok": false, ...}` and exited 0, so a script testing the exit code read every failure as success. The answer is still printed. A script that relied on 0 was reading a failure as a pass |
-| 5.16.0 | resuming a stored run prints a `StagedFlipWarning` for each top-level call with an effect (#917) | a warning, not a refusal, until 6.0.0. The call really did run again on every resume; it was silent. Move it into `main()`, register a host function with `rebuild_safe=True`, or pass `rebuild_effects="allow"` to the sweep for a run stored before the fix |
-| 5.16.0 | `let checkpoint = 1; checkpoint "x"` **on one line** is a syntax error | the only program refused: it evaluated a variable and discarded a string. `checkpoint` is otherwise not reserved, so a variable, function, parameter or field of that name still works |
-| 5.15.0 | a program doing **two or more** `resume_workflow` calls under the `nodus run` default now times out (#873) | intended, and the reason it is a row: a resume child inherited no bounds at all, so a guest escaped its instruction budget *and* its deadline by parking and resuming -- measured, 8 resumes and ~800 ms inside a 300 ms budget, and ~270,000 instructions inside 5,000. A resume costs ~99 ms against the 200 ms default, so one still fits and two do not. `--time-limit N` (seconds) is the fix, as it already is for anything else needing more than 200 ms |
-| 5.15.0 | `max_terminal_runs` deletes **more** than it used to (#875) | it is the documented hard ceiling on a store's size and was not one: it chose what to delete from the age-bounded listing, and terminal is exactly what it deletes, so a cap of 2 left 6 files and the survivors were the oldest. Opt-in -- the default is `None` and an unset cap still deletes nothing -- so only a host that asked for a ceiling is affected. Live runs are untouched at any age. Unset the cap to keep the old retention |
-| 5.15.0 | `resume_workflow(id, "checkpoint", {payload})` on a waiting run replays instead of being refused (#870) | a restoration, not a restriction: #482 refused it on the stated grounds that the payload was "silently discarded", and it was not -- it reached the replayed step. Nothing can have depended on an error. `resume_workflow(id, "checkpoint")` with no payload is still refused, which is the part #482 earned |
-| 5.14.0 | `POST /workflow/run`, `POST /goal/run`, `nodus workflow run` and `nodus goal-run` no longer run a self-running program's flow a second time (#858) | intended -- the second run was the defect (two Slack posts per webhook). A program that *defines* a flow is run for it as before; one that calls `run_workflow(w)` itself now gets its own run reported. Nothing could have relied on the double except by accident |
-| 5.14.0 | the hidden legacy `workflow-run --time-limit N` means N **seconds**, as every other `--time-limit` does (#857) | it passed the value through as milliseconds, so `--time-limit 30` was a 30 ms budget that timed out every real workflow. A script that passed a large number to get a real budget now gets a much larger one; nothing that *worked* breaks |
-| 5.14.0 | a step past the budget under `nodus serve` returns `ok: false` instead of hanging the request (#862) | a repair, and the reason `--time-limit` could ship: raising the budget with the hang in place would have turned every timeout into a wedged request thread |
-| 5.13.0 | code submitted to `nodus serve` can no longer read or write outside the server's working directory (#843) | `--allow-paths` widens it, as it always could -- except that it did not: the roots were compared unnormalised, so on Windows it refused every path including the ones it was given. That half is a repair, not a restriction |
-| 5.13.0 | a workflow `state` cell **owns** its value (#822) | intended, and the reason the conflict machinery works at all: a step can no longer change a cell by mutating what it read or what it assigned from. `cell[i] = v` is recorded as a write now, so a program relying on the untracked mutation behaves differently |
-| 5.13.0 | `fs.ensure_dir` returns `io_error` where it used to return the path (#845) | it reported success for every failure, so nothing that *worked* breaks -- but code that ignored the result now has a result worth checking. An existing directory still succeeds; a **file** at the target is the case that now refuses |
-| 5.12.0 | an **undeclared CLI flag is refused** instead of silently dropped (#791) | remove it, or spell it correctly. `--help` lists what each command takes and the error suggests a near miss. This is the fix for `workflow cleanup --dry-run` **deleting** — but any script passing a flag that did nothing now exits 1, including `--flag=value`, which was taken as the *filename* |
-| 5.12.0 | four `nodus test` flags are gone: `--watch`, `--parallel`, `--seed`, `--coverage-per-test` (#794) | nothing to restore — they were declared, printed by `--help`, and read by no code. `nodus test --watch` ran once and exited, which looks exactly like a watcher that saw no changes |
-| 5.11.0 | `runtime.time_ms()` reads the **scheduler's** clock, not the host clock (#182) | only observable to a host that installs a non-default `TimeSource`; on `HostTimeSource` it *is* `runtime_time_ms()`. It was the incoherence, not the fix: under a virtual clock a program's own 800 ms sleep measured `0.0` |
-| 5.10.0 | code submitted to `nodus serve` can no longer run subprocesses, open sockets or read the environment (#754) | `--allow-subprocess` / `--allow-network` / `--allow-env`, narrowed with `--allowed-commands` / `--allowed-hosts`. `nodus run` is unchanged |
-| 5.10.0 | an unconfigured local workflow store holding runs warns once per process (#174) | migrate with `nodus workflow migrate-store --to sqlite`, or set `NODUS_WORKFLOW_STORE_BACKEND=local` to mean it |
-| 5.8.0 | a function assigning to a module-top-level `let` now updates it, where the write used to vanish (#671) | intended; nothing can have depended on a write disappearing |
-| 5.8.0 | a named import of a builtin name is refused at load instead of silently ignored (#680) | import the module and qualify — `import "std:async" as async` |
-| 5.7.0 | `nodus check` rejects a dependency read in any file declaring an `extern` (#662) | upgrade to 5.7.1 |
-| 5.6.0 | an unrecognised type name is reported, not silently `any` (#609) | it is a **warning** until 6.0.0 — fix the annotation |
-| 5.5.0 | a step body can no longer be called directly — `build["steps"][1]["fn"](nil)` raises (#394) | never supported; call the workflow |
-| 5.5.0 | `nodus.tooling.loader` dropped `resolve_with_extensions` / `try_resolve_with_extensions` (#598) | nothing outside the runtime consumed them |
-| 5.4.0 | `nodus graph` no longer executes the file it inspects (#400) | `--execute` for a graph built at runtime |
-| 5.4.0 | `nodus workflow cleanup` gained a **30-day default retention**; unset used to mean forever | `NODUS_WORKFLOW_RETENTION_SECONDS=0` |
-| 5.3.0 | `nodus.toml` refuses a table or key Nodus does not read (#490) | the error names the word and suggests the match |
-| 5.1.0 | `run_source(filename=)` is a label and no longer selects the program (#521) | `run_file` to run a file — see the embedding section |
+**At step 2, write the release's rows there first, then pick the number.**
 
 Some of these ask something of you rather than just explaining a symptom.
 (No count here on purpose — it went stale twice, and one of the entries below
@@ -292,24 +249,24 @@ tooling). The security entry is the whole reason for the release: `nodus serve`
 refused the `std:` module forms of subprocess, network and environment access
 since #754 and ran the same capabilities called directly. It was found while
 re-checking `docs/security/SECURITY_MATRIX.md` by running each row, and fixed
-before it was disclosed. It has one row above, and that row is why the release
+before it was disclosed. It has one row in that table, and that row is why the release
 is a minor: the first release to follow the rule after 6.0.1 and 6.0.2 broke it.
 
 6.0.2 took its four entries (three fixes, one
 performance), all found after 6.0.1: `nodus fmt` deleting annotations (#1052)
 and flow parameters (#1048), a raising workflow left `running` (#1043), and
 dynamic functions staying interpreted inside module calls (#1050). It has one
-row above, the `sweep` mode check.
+row in that table, the `sweep` mode check.
 
 6.0.1 took its five entries (three fixes, two
 tooling), all found after 6.0.0: the SQLite store recovering from a deleted file
 (#1035), the background sweep reporting a failure, the error prefix, the
 register targeting 7.0.0, and the dependent-suite gate isolating run state. It
-has one row above, the prefix text.
+has one row in that table, the prefix text.
 
 6.0.0 took its eight entries (seven flips and
 one removal entry, all under Changed). It is the major the 5.x staged warnings
-were for, and it adds no features, so it is all rows: eight above, one per
+were for, and it adds no features, so it is all rows: eight in that table, one per
 entry. The staged-flip register is empty after it (0 staged, 7 landed).
 
 5.21.0 took three entries (one change, two
@@ -317,14 +274,14 @@ fixes). It is the last 5.x release by decision (D4, 2026-11-27): it carries the
 seventh 6.0.0 flip's notice, a `run_loop()` call from library code (#1021),
 and `std:async` stops being an instance of it. `nodus check --staged` scans
 imports (#1022) and coverage stops counting borrowed lines (#1018). It has one
-row above. The library warning is not a row: it is a warning, and nothing stops
+row in that table. The library warning is not a row: it is a warning, and nothing stops
 working until 6.0.0. After it, `main` takes the flip PRs and is 6.0.0 only.
 
 5.20.0 took two entries (one change, one
 fix). Compile-to-Python reaches the remaining entry points (`nodus serve`,
 `nodus test`, the shared runner), and `nodus test --coverage` works for the
 first time (#1015): nothing had ever sent the collector a line. It has one row
-above. #1015 was checked and is not a row: a coverage run is slower now, since
+in that table. #1015 was checked and is not a row: a coverage run is slower now, since
 it runs the instrumented loop, but nothing that worked stops working. A
 `--coverage-min` that failed every run on 0% now judges real figures.
 
@@ -333,20 +290,20 @@ fixes). Its theme is compile-to-Python graduating: on by default for `nodus run`
 and `NodusRuntime` (#976), Mostly Stable, with `--no-compile`,
 `compile_functions=False` and `NODUS_COMPILE_FUNCTIONS=0` as the opt-outs; the
 fused instructions it depends on promoted to stable (#969); and the gap without
-the optimizer closed first (#1007). It has one row above. #1004 is a message
+the optimizer closed first (#1007). It has one row in that table. #1004 is a message
 change that keeps the prefix and kind embedders match on.
 
 5.18.0 took six entries (one security, two
 fixes, two performance, one tooling). No single theme: the four smaller issues
 left after 5.17.0 (#975, #978, #991, #992), plus #998 and #999, both found while
-fixing them. It has two rows above, checked rather than assumed; `str_join` was
+fixing them. It has two rows in that table, checked rather than assumed; `str_join` was
 verified shadowable by a user `fn` of that name.
 
 5.17.0 took twenty-three entries (three changes,
 eleven fixes, four performance, five tooling). Its theme is throughput (#173):
 compile-to-Python (Experimental, opt-in), pooled module-call VMs (#987), fused
 instructions (#969), and the defects that writing a Nodus frontend in Nodus
-turned up (#949, #952, #957). It has three rows above, checked rather than
+turned up (#949, #952, #957). It has three rows in that table, checked rather than
 assumed; `substring`, `str_span` and `str_span_until` were verified shadowable
 by a user `fn` of each name.
 
@@ -380,8 +337,8 @@ An absence recorded as checked is worth more than an absence.
 (#174); everything else it ships is additive. #754 is *behaviour-changing but not
 breaking* by this project's own definition — `docs/release.md` lists "security
 patches that restrict previously-permitted behavior" among the non-breaking
-examples — which is why 5.10.0 is a minor. Keep the two ideas apart: the table
-above answers "will this surprise me?", and semver answers "must the major move?".
+examples — which is why 5.10.0 is a minor. Keep the two ideas apart: that table
+answers "will this surprise me?", and semver answers "must the major move?".
 
 **The check that keeps being worth running, for any release adding a builtin:**
 guest code can still shadow a builtin name with its own `fn`, so a new global

@@ -80,9 +80,10 @@ For any release:
 - **What changed:** `CHANGELOG.md`, which every release is built from. A
   change that can break a working setup is under that version's `Changed`
   heading.
-- **What is not additive, from 5.3.0 on:** the table "What is *not* additive"
-  in `.claude/commands/release-sequence.md`. It lists each release that can
-  break a setup that worked, and what to do about it.
+- **What is not additive, from 5.0.1 on:**
+  [`docs/migration/what-can-stop-working.md`](../migration/what-can-stop-working.md).
+  It lists each release that can break a setup that worked, and what to do
+  about it, and names the releases with nothing to list.
 - **What is deprecated now, and when it goes:** the *Deprecated* section above,
   which is still maintained. What changes at 6.0.0, and what each change costs,
   is in `V6_0_PLAN.md`. `nodus_gate --flips` checks that every 6.0.0 promise in

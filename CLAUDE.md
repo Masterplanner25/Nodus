@@ -743,8 +743,7 @@ working. Decided by the maintainer at 5.15.0 and reaffirmed 2026-11-29. Details 
 `.claude/commands/release-sequence.md`, SemVer policy.
 
 What each release added is in `CHANGELOG.md`. If a working setup broke and you need to know
-whether the cause is a release or your change, see "What is *not* additive" in
-`.claude/commands/release-sequence.md`.
+whether the cause is a release or your change, see `docs/migration/what-can-stop-working.md`.
 
 ## Embedding API — known blockers and operational traps
 
