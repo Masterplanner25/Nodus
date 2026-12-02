@@ -80,7 +80,8 @@ def report() -> dict:
             },
             {
                 "name": "Claude Code skill",
-                "what": "drop in .claude/commands/ — idioms, gotchas, verified examples",
+                "what": "save as .claude/skills/nodus/SKILL.md — idioms, gotchas, "
+                        "verified examples",
                 "where": f"{base}/skills/nodus.skill",
                 "local": False,
             },

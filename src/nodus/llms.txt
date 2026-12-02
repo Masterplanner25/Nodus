@@ -61,7 +61,7 @@ group from an installed wheel too — they ship inside the package.
 
 ## AI Assistant Assets
 
-- [skills/nodus.skill](https://github.com/Masterplanner25/Nodus/blob/main/skills/nodus.skill): Claude Code skill for Nodus v4 with language rules, error patterns, stdlib guidance, and verified examples
+- [skills/nodus.skill](https://github.com/Masterplanner25/Nodus/blob/main/skills/nodus.skill): Claude Code skill for Nodus (save as `.claude/skills/nodus/SKILL.md`) with language rules, error patterns, stdlib guidance, and verified examples
 - [skills/project-CLAUDE.md](https://github.com/Masterplanner25/Nodus/blob/main/skills/project-CLAUDE.md): Project-root `CLAUDE.md` template for Nodus projects
 - [skills/nodus/SKILL.md](https://github.com/Masterplanner25/Nodus/blob/main/skills/nodus/SKILL.md): Codex skill entrypoint for Nodus v4
 - [skills/project-AGENTS.md](https://github.com/Masterplanner25/Nodus/blob/main/skills/project-AGENTS.md): Project-root `AGENTS.md` template for Codex sessions

@@ -153,8 +153,8 @@
   used undefined names; the new one runs. Both files told Claude Code users to
   put `nodus.skill` in `.claude/commands/`, where a non-`.md` file is not
   loaded; they now say `.claude/skills/nodus/SKILL.md`, and so do `README.md`,
-  `skills/project-CLAUDE.md` and `docs/guide/getting-started.md`, which gave
-  the same instruction. The README is the PyPI page, so the correction shows
+  `skills/project-CLAUDE.md`, `docs/guide/getting-started.md`, `llms.txt` and
+  `nodus docs`, which gave the same instruction or none. The README is the PyPI page, so the correction shows
   there from the next release.
 
 - **`docs/policy/error-surfaces.md` checked against 6.1.0, by running each
