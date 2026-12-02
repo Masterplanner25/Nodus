@@ -193,6 +193,12 @@ def _run_one_file(
                 )
             ]
 
+        # #1119: after the filter, which a failure outside every case would
+        # otherwise never match.
+        outside = runner.outside_case_failures()
+        if outside is not None:
+            results.append(outside)
+
         return results
     finally:
         if coverage_collector is not None:

@@ -44,6 +44,11 @@ class TestRunner:
         self._rvm = root_vm
         self._source_path = source_path
         self._results: list[TestResult] = []
+        # #1119: ids of spawned-coroutine failures a case has answered for, so
+        # the rest can be reported against the file.
+        self._attributed: set[int] = set()
+        # The failure of an async case's own coroutine, which already fails it.
+        self._case_own_failure: BaseException | None = None
 
     def run_all(self) -> list[TestResult]:
         """Run all registered suites and return results."""
@@ -136,6 +141,10 @@ class TestRunner:
             test_fixture_cache, test_fixture_cleanups,
         )
 
+        # #1119: a spawned coroutine that fails unjoined while this case runs
+        # (its hooks and fixtures included) is this case's failure.
+        failures_before = len(self._rvm.scheduler.spawned_failures())
+        self._case_own_failure = None
         t0 = _time.monotonic()
         try:
             # before_each hooks
@@ -187,7 +196,46 @@ class TestRunner:
             if isolated and snapshot is not None:
                 _restore_snapshot(self._rvm, snapshot)
 
+        self._fail_on_spawned(result, failures_before)
         self._results.append(result)
+
+    def _fail_on_spawned(self, result: TestResult, failures_before: int) -> None:
+        """Fail a passing case whose spawned coroutine failed unjoined (#1119).
+
+        `nodus run` exits 1 on such a failure (#1117), from the same
+        `Scheduler.spawned_failures()`; the test runner reported the case as
+        passed, with the trace printed above the summary. A case that already
+        failed keeps its own failure; the spawned one is still attributed to it,
+        so it is not reported a second time against the file.
+        """
+        during = self._rvm.scheduler.spawned_failures()[failures_before:]
+        # All of them are this case's, its own async body included.
+        self._attributed.update(id(e) for e in during)
+        new = [e for e in during if e is not self._case_own_failure]
+        if not new or result.status != "pass":
+            return
+        result.status = "error"
+        result.failure_kind = "spawned_coroutine_error"
+        result.failure_message = _spawned_message(new)
+
+    def outside_case_failures(self) -> TestResult | None:
+        """One result for spawned failures no case answered for (#1119).
+
+        From the file's top-level code, `before_all` / `after_all`, or a suite
+        fixture's cleanup. Call after `run_all`; the CLI adds it after
+        `--filter`, which must not hide it.
+        """
+        rest = [e for e in self._rvm.scheduler.spawned_failures() if id(e) not in self._attributed]
+        if not rest:
+            return None
+        return TestResult(
+            suite_path=["(spawned coroutines)"],
+            case_name=os.path.basename(self._source_path) or "<file>",
+            status="error",
+            failure_message=_spawned_message(rest, " outside any test case"),
+            failure_kind="spawned_coroutine_error",
+            source_path=self._source_path,
+        )
 
     def _run_async_case(self, fn: Closure, args: list) -> None:
         """Run an async test case using the scheduler with virtual clock."""
@@ -227,6 +275,7 @@ class TestRunner:
         self._rvm.scheduler.time_source = HostTimeSource()
 
         if failure[0] is not None:
+            self._case_own_failure = failure[0]
             raise failure[0]
 
     def _make_ctx(
@@ -288,6 +337,12 @@ class TestRunner:
             return str(exc)
         except Exception as exc:
             return str(exc)
+
+
+def _spawned_message(errors: list, where: str = "") -> str:
+    if len(errors) == 1:
+        return f"a spawned coroutine failed{where}: {errors[0]}"
+    return f"{len(errors)} spawned coroutines failed{where}; the first: {errors[0]}"
 
 
 # -- Isolation snapshot/restore -------------------------------------------

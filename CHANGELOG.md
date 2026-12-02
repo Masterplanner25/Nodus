@@ -4,6 +4,21 @@
 
 ### Fixes
 
+- **#1119: `nodus test` fails a case whose spawned coroutine failed.** A case
+  that spawned a coroutine which failed, with nobody waiting on it, was reported
+  as passed, and `nodus test` exited 0. The trace was printed above the summary
+  and nothing else noticed. The runner now reads the record #1117 added,
+  `Scheduler.spawned_failures()`. A failure that settles while a case runs,
+  including during its hooks and fixtures, makes a passing case an error
+  (`a spawned coroutine failed: <message>`). One that settles outside every
+  case (top-level code, `before_all`, `after_all`) is reported once against the
+  file, and `--filter` does not hide it. A case that already failed keeps its
+  own failure, and an async case's own body is not counted twice.
+
+  **Not additive.** A suite that passed with a coroutine failing in the
+  background now fails. To expect a failure, `wait(task)` on it and check
+  what is thrown.
+
 - **#1117: `nodus run` exits 1 when a spawned coroutine fails with nobody
   waiting on it.** The failure was printed to stderr and the program carried
   on to the end, so the run exited 0. A script or CI step testing the exit code
@@ -19,8 +34,7 @@
   step's failure does not change the exit code, because `run_workflow` returns
   it in `failed`. A step attempt that is retried is no longer listed in
   `spawned_errors`; a step that failed twice and then completed listed two
-  errors. `nodus test`
-  still passes a case whose spawned coroutine failed. Reported (open): #1119.
+  errors. `nodus test` is covered by the #1119 entry.
 
   **Not additive.** This reverses the "exit 0" recorded in
   `docs/design/v5/06-task-handle.md` and `FAILURE_AND_DEGRADATION_MODEL.md`
