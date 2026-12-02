@@ -12,7 +12,7 @@ _GATED_MODULES: dict[str, str] = {
 }
 
 
-def _denied_reason(what: str, grant: str) -> str:
+def _denied_reason(what: str, grant: str, serve_grant: str | None = None) -> str:
     """Say how to grant the capability, not merely that it is absent.
 
     `NodusRuntime` denies these by default (#405 stage 5), so most readers of
@@ -23,8 +23,14 @@ def _denied_reason(what: str, grant: str) -> str:
     extension is granted by a list rather than a boolean (#167) and both kinds of
     group are withheld through the same stub. One sentence, each group type
     supplying its own half of it.
+
+    #1071: the refusal is the same on `nodus serve`, whose operator grants with
+    a flag, not a keyword. `serve_grant` names that flag *inside* the sentence
+    rather than replacing it: `grant` (`allow_env=True`) is the denial
+    contract embedders and downstream confinement tests match on.
     """
-    return f"{what} is not granted; pass {grant} to NodusRuntime to allow it"
+    where = f" (nodus serve: {serve_grant})" if serve_grant else ""
+    return f"{what} is not granted; pass {grant} to NodusRuntime{where} to allow it"
 
 
 def _make_blocked_stub(vm, reason: str, capability: str | None = None):
@@ -80,7 +86,9 @@ class BuiltinRegistry:
         this and any embedder enumerating the gated builtins read it.
         """
         blocked = _make_blocked_stub(
-            vm, _denied_reason(group.description, group.grant), group.capability
+            vm,
+            _denied_reason(group.description, group.grant, group.serve_grant),
+            group.capability,
         )
         for name in group.names:
             self.add(name, group.arity, blocked)

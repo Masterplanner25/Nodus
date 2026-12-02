@@ -176,9 +176,10 @@ readable but not writable"*.
 
 Denial is `kind="sandbox"` with the granting flag named in the message:
 *"Blocked: subprocess execution is not granted; pass allow_subprocess=True to
-NodusRuntime to allow it"*. The server gives the same sentence, which names the
-embedding argument rather than `--allow-subprocess`
-([#1071](https://github.com/Masterplanner25/Nodus/issues/1071)).
+NodusRuntime (nodus serve: --allow-subprocess) to allow it"*. The server gives
+the same sentence. Through 6.1.0 it named only the embedding argument
+([#1071](https://github.com/Masterplanner25/Nodus/issues/1071), fixed after
+6.1.0; `tests/closed_issues/issue_1071.py`).
 
 **Open — a granted subprocess is not itself sandboxed.** Once
 `allow_subprocess=True`, the child process is an OS process and `allowed_paths`
@@ -376,7 +377,7 @@ Re-checked at 6.1.0 against a live server, on `POST /execute`:
 | Gap | Severity | Status |
 |-----|----------|--------|
 | A granted subprocess is not itself sandboxed | MEDIUM | Open — needs an OS boundary; `allowed_commands` narrows it |
-| A server's refusal names `NodusRuntime`, not the server flag | LOW | Open — [#1071](https://github.com/Masterplanner25/Nodus/issues/1071) |
+| A server's refusal names `NodusRuntime`, not the server flag | LOW | ✅ Fixed after 6.1.0 ([#1071](https://github.com/Masterplanner25/Nodus/issues/1071)) |
 | `nodus serve` ran gated builtins called directly; a confined runtime's resume child held them | HIGH | ✅ Fixed 6.1.0 ([#1070](https://github.com/Masterplanner25/Nodus/issues/1070)) |
 | Run-state ids could traverse out of the state root | HIGH | ✅ Fixed 5.15.1 (#891) |
 | `nodus serve` unconfined filesystem | HIGH | ✅ Fixed 5.13.0 (#843) |

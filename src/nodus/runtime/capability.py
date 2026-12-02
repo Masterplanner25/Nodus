@@ -409,6 +409,18 @@ class GatedBuiltinGroup:
         """
         return f"{self.flag}=True"
 
+    @property
+    def serve_grant(self) -> str | None:
+        """The `nodus serve` flag that grants this group (#1071).
+
+        The denial is one message for every context, and its contract is the
+        `NodusRuntime` keyword (`grant`). A server operator never passes that
+        keyword, so the message also names the server's flag. Derived from
+        `flag`; `tests/closed_issues/issue_1071.py` checks each one is a flag
+        `nodus serve` declares.
+        """
+        return "--" + self.flag.replace("_", "-")
+
 
 # The registration-time gates, as data.
 #
@@ -509,6 +521,11 @@ class DomainBuiltinGroup:
     def grant(self) -> str:
         """How a host turns this back on, for the denial message."""
         return f'extensions=["{self.name}"]'
+
+    @property
+    def serve_grant(self) -> str | None:
+        """`nodus serve` has no flag for a domain extension, so none is named."""
+        return None
 
 
 #: The agentic surface, sliced into what a host might want whole or not at all.
