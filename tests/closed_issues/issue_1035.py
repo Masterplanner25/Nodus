@@ -149,10 +149,34 @@ class ServerSweepRecordsAStoreError(unittest.TestCase):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             _remove_store_files(self.service.workflow_runner.store.path)
-            time.sleep(0.3)  # fifteen sweep intervals
+            latest = self._wait_for_a_clean_sweep_after_the_deletion()
         self.assertEqual([], died, "a thread died")
         self.assertTrue(self.service._sweeper_thread.is_alive(), "the sweeper stopped")
-        self.assertNotIn("error", self.service._last_workflow_sweep)
+        self.assertNotIn("error", latest, "the sweeper did not recover within 3 s")
+
+    def _wait_for_a_clean_sweep_after_the_deletion(self) -> dict:
+        """The most recent sweep, once one that began after the deletion is clean.
+
+        #1074: this asserted on whichever sweep was last after a fixed 300 ms,
+        and once on CI that one had recorded `disk I/O error`. A sweep in
+        flight while its files are removed may fail; the claim is that the
+        sweeper *recovers*, so wait for a clean one rather than inspect a
+        sample. Each sweep stores a new dict, so the second new one seen
+        began after the deletion ended. An error that persists still fails,
+        after 3 s instead of 300 ms.
+        """
+        before = self.service._last_workflow_sweep
+        seen: list[dict] = []  # references, not ids: a freed dict's id is reused
+        latest = before
+        deadline = time.monotonic() + 3.0
+        while time.monotonic() < deadline:
+            latest = self.service._last_workflow_sweep
+            if latest is not before and (not seen or seen[-1] is not latest):
+                seen.append(latest)
+            if len(seen) >= 2 and "error" not in latest:
+                break
+            time.sleep(0.005)
+        return latest
 
 
 if __name__ == "__main__":
