@@ -46,7 +46,8 @@ nodus profile examples/demo.nd --json
 ```
 
 `nodus profile` also takes `--step-limit`, `--time-limit` and `--output-limit`,
-with `nodus run`'s defaults, including the 200 ms time limit.
+with `nodus run`'s defaults, including the 200 ms time limit. `nodus profile
+--help` lists every option.
 
 Example JSON output (illustrative values; top-level code is not reported as a
 function, and builtins such as `print` appear alongside user functions):
@@ -61,23 +62,23 @@ function, and builtins such as `print` appear alongside user functions):
     "PUSH_CONST": 120,
     "CALL": 40,
     "ADD": 25
-  }
+  },
+  "stdout": "the program's own output\n"
 }
 ```
+
+The program's own output goes in `stdout`, so the command's stdout stays a single
+JSON document. Through 6.1.0 it was dropped (#1084).
 
 ## Notes
 
 - Profiling is opt-in. If `VM.profiler` is `None` or disabled, the VM runs without profiling overhead beyond a single guard.
-- The profiler is per-VM and does not currently isolate coroutine timing.
-- Compile-to-Python is off under the profiler, so every call in the entry file is
-  interpreted and counted.
-- **Code in imported modules is not profiled** (#1084). Imported modules run on
-  their own module VMs, and the profiler is attached only to the entry file's VM.
-  A call into an imported function is counted, but it reports `0.0` ms, and the
-  opcodes it executes are not counted. For example, a 20,000-iteration loop in an
-  imported function shows as `heavy  1 call  0.000 ms` with no loop opcodes. To
-  profile such code, copy it into the entry file for the profiling run.
+- One profiler covers the whole run. It does not isolate coroutine timing.
+- Compile-to-Python is off under the profiler, so every call is interpreted and
+  counted.
+- Code in imported modules is profiled like the entry file: imported modules run
+  on their own module VMs, and each is handed the run's profiler, as it is the
+  coverage observer. Through 6.1.0 they were not (#1084): an imported function
+  reported its call count and `0.0` ms, and none of its opcodes were counted.
 - `runtime_ms` is measured from before the program is compiled, so on a short
   script it is mostly startup and compilation, not function time.
-- With `--json`, the program's own stdout is not printed, only the report (#1084).
-  `nodus profile --help` does not list the options (#1084).
