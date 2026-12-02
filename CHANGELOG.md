@@ -18,6 +18,19 @@
   the rest. Both exited 0 before. This is the positional form of the unknown
   flag refusal in 5.12.0 (#791).
 
+- **#1092: `math.pow` and `math.idiv` errors are in Nodus's words.**
+  `math.pow` put CPython's exception text into `err.message` (`math.pow error:
+  math range error`, `... math domain error`), which the Replace contract in
+  `docs/policy/error-surfaces.md` rules out. It now says `math.pow overflow:
+  result is too large`, or `math.pow domain error:` followed by the reason
+  (zero to a negative power, a negative base with a fractional exponent).
+  `math.idiv`'s type error said "got float" whatever it was given; it names
+  the actual types (`got string`, `got int and bool`). Kinds are unchanged,
+  and every message for a float argument reads as before. `math.log` had the
+  same interpolation on a path its argument checks make unreachable; it is a
+  fixed sentence too, and a source check now refuses `{exc}` in a `std:math`
+  message.
+
 - **#1084: `nodus profile` sees code in imported modules.** A function imported
   from another file reported its call count and `0.0` ms, and none of the
   instructions it executed were counted, so a profile pointed away from the
