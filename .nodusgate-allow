@@ -82,6 +82,14 @@ blockhash:docs/guide/getting-started.md:943c4c8f8cc3
 # ecosystem.md — nodus-extension example (needs the package and a host-side attach_to_runtime)
 blockhash:docs/guide/ecosystem.md:e0c00afe002a
 
+# Blocks that need an optional package CI does not install. They run locally
+# where the package is present (checked 2026-12-02); CI's runner has neither.
+# ai-primitives.md — std:retry's retry.call needs nodus-lang[retry]
+blockhash:docs/guide/ai-primitives.md:654a0565c332
+blockhash:docs/guide/ai-primitives.md:6d025130c810
+# ecosystem.md — imports the nodus-mcp package
+blockhash:docs/guide/ecosystem.md:11192b319d8a
+
 # library-entry-points.md — hypothetical package imports (nodus-example, your-library)
 blockhash:docs/guide/library-entry-points.md:0eb5cf711243
 blockhash:docs/guide/library-entry-points.md:643e43e9cd95
