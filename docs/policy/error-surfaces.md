@@ -21,11 +21,10 @@ This contract has three guarantees:
 
 1. **No Python text in err.message.** Every message follows the style `"<what
    failed>: <specific detail>"` — e.g. `"file not found: \"data/missing.json\""`.
-   One known exception: `math.pow` passes CPython's wording through
+   Through 6.1.0, `math.pow` passed CPython's wording through
    (`math.pow error: math range error`), and `math.idiv`'s type error always
-   says "got float" whatever it was given
-   ([#1092](https://github.com/Masterplanner25/Nodus/issues/1092)). The kinds are
-   as documented.
+   said "got float" whatever it was given. Both were fixed after 6.1.0
+   ([#1092](https://github.com/Masterplanner25/Nodus/issues/1092)).
 2. **Specific err.kind values.** Each failure category has a dedicated kind value
    (see Section 3). User code can branch on `err.kind` without parsing message text.
 3. **Catchall coverage.** Any unexpected Python exception in a wrapped surface
