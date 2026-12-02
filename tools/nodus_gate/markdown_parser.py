@@ -178,6 +178,10 @@ def collect_doc_files(
         # scanned this directory, so nothing said so.
         "docs/tooling/*.md",
         "docs/migration/*.md",
+        # Added 2026-12-02. llms.txt links NODUS.md as the project summary, and
+        # nothing scanned it: it called channels typed, listed a `foreach` that
+        # was removed at BUG-014, and said the current version was 4.1.1.
+        "docs/onboarding/*.md",
         "llms.txt",
         # llms-full.txt was omitted while llms.txt was listed, so the file 5.5.0
         # ships inside the wheel for agents to read was the one nothing checked.

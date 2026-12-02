@@ -92,7 +92,7 @@ nodus repl
 
 If you want assistant-specific project context for Nodus:
 
-- For **Claude Code**, copy `skills/project-CLAUDE.md` to your project root as `CLAUDE.md`, then place `skills/nodus.skill` in `.claude/commands/`.
+- For **Claude Code**, copy `skills/project-CLAUDE.md` to your project root as `CLAUDE.md`, then save `skills/nodus.skill` as `.claude/skills/nodus/SKILL.md`.
 - For **Codex**, copy `skills/project-AGENTS.md` to your project root as `AGENTS.md`, then copy `skills/nodus/` to `$CODEX_HOME/skills/nodus` or `~/.codex/skills/nodus`.
 
 Execution rule:
