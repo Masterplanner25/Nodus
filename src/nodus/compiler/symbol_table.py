@@ -43,6 +43,15 @@ class Symbol:
     scope: str  # "global", "local", "upvalue"
     index: int | None = None
     is_function: bool = False
+    # Where a top-level block local is stored, when that is not its own name
+    # (#1101). Module-level code has no frame, so a block's locals live in the
+    # globals table by name; one that shadows a visible name gets a name of its
+    # own, or its `let` would overwrite what it shadows.
+    runtime_name: str | None = None
+
+    @property
+    def storage_name(self) -> str:
+        return self.runtime_name or self.name
 
 
 @dataclass
@@ -71,6 +80,7 @@ class SymbolTable:
     def __init__(self):
         self.current = Scope(kind="module")
         self.all_symbols: set[str] = set()
+        self._shadow_counter = 0
 
     def enter_scope(self, kind: str = "block") -> None:
         self.current = Scope(self.current, kind=kind)
@@ -81,7 +91,14 @@ class SymbolTable:
 
     def define(self, name: str, is_function: bool = False) -> Symbol:
         scope_kind = "global" if self.current.kind == "module" else "local"
+        # #1101: decided before the new symbol exists, so it sees what it shadows.
+        # `#` cannot appear in a source identifier, so the name cannot collide.
+        shadows = (scope_kind == "local" and self._current_function_scope() is None
+                   and self.resolve_local(name) is not None)
         symbol = self.current.define(name, scope_kind, is_function=is_function)
+        if shadows:
+            self._shadow_counter += 1
+            symbol.runtime_name = f"{name}#{self._shadow_counter}"
         self.all_symbols.add(name)
         # Assign a slot index to local variables inside function scopes
         if scope_kind == "local":
@@ -222,11 +239,15 @@ class SymbolTable:
             # Globals are read and written directly rather than through upvalue
             # indirection, which is exactly what the `scope == "global"` branch
             # below already does -- it was simply unreachable from here.
+            #
+            # The nearest definition wins. A top-level block local is not
+            # capturable (#416), and walking past one to a global of the same
+            # name read the variable it shadows (#1101).
             scope = func_scope.parent
             while scope:
                 symbol = scope.symbols.get(name)
-                if symbol is not None and symbol.scope == "global":
-                    return symbol
+                if symbol is not None:
+                    return symbol if symbol.scope == "global" else None
                 scope = scope.parent
             return None
 

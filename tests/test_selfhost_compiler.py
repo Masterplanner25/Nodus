@@ -69,6 +69,20 @@ _REFUSED = {
         'let ok = 1i\n'
         'let __nodus_builtin__v = 1i\n'
     ),
+    'capture a top-level shadow': (
+        'let x = 1i\n'
+        'if (true) {\n'
+        '    let x = 2i\n'
+        '    let f = fn() { return x }\n'
+        '}\n'
+    ),
+    'assign a top-level shadow': (
+        'let x = 1i\n'
+        'if (true) {\n'
+        '    let x = 2i\n'
+        '    let f = fn() { x = 3i }\n'
+        '}\n'
+    ),
     'duplicate fn': (
         'fn f() {\n'
         '    return 1i\n'

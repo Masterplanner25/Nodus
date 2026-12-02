@@ -226,6 +226,28 @@ print(match counter {
     3i => "three",
     _ => "not",
 })
+// A top-level block's `let` of a visible name is stored apart from it (#1101):
+// let, for, catch, destructuring, nested blocks, a call through the shadow,
+// and assignment to it.
+if (true) {
+    let counter = 5i
+    counter = counter + 1i
+    if (true) {
+        let counter = 6i
+        print(counter)
+    }
+    let [ratio, other_name] = [1i, 2i]
+    let top_fn = fn(q) { return q }
+    print(top_fn(counter + ratio + other_name))
+}
+for counter in [1i] {
+    print(counter)
+}
+try {
+    throw "x"
+} catch counter {
+    print(counter)
+}
 
 // Names the compile errors must not refuse. A builtin's name used as a local
 // elsewhere is still the builtin here, and a call whose arguments define its

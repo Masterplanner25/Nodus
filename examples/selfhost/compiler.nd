@@ -51,11 +51,20 @@ fn new_scope(parent, kind) {
 }
 
 fn new_symbol(name, where, index, is_function) {
-    return record {name: name, scope: where, index: index, is_function: is_function}
+    return record {name: name, scope: where, index: index, is_function: is_function, runtime_name: nil}
+}
+
+// `Symbol.storage_name` (#1101): a top-level block local that shadows a
+// visible name is stored under a name of its own.
+fn storage(symbol, name) {
+    if (symbol != nil && symbol.runtime_name != nil) {
+        return symbol.runtime_name
+    }
+    return name
 }
 
 fn new_symtab() {
-    return record {current: new_scope(nil, "module"), all: {}}
+    return record {current: new_scope(nil, "module"), all: {}, shadows: 0i}
 }
 
 fn enter_scope(st, kind) {
@@ -95,8 +104,14 @@ fn define(st, name, is_function) {
     if (st.current.kind == "module") {
         where = "global"
     }
+    // #1101: decided before the new symbol exists, so it sees what it shadows.
+    let shadows = where == "local" && current_fn_scope(st) == nil && resolve_local(st, name) != nil
     let symbol = new_symbol(name, where, nil, is_function)
     st.current.symbols[name] = symbol
+    if (shadows) {
+        st.shadows = st.shadows + 1i
+        symbol.runtime_name = name + "#" + str(st.shadows)
+    }
     st.all[name] = true
     if (where == "local") {
         let fs = current_fn_scope(st)
@@ -140,11 +155,14 @@ fn resolve_upvalue_in(st, fs, name) {
         // A top-level function still sees the module's globals (#671).
         let scope = fs.parent
         while (scope != nil) {
+            // The nearest definition wins: a block local is not capturable
+            // (#416), and the global behind it is the one it shadows (#1101).
             if (has_key(scope.symbols, name)) {
                 let found = scope.symbols[name]
                 if (found.scope == "global") {
                     return found
                 }
+                return nil
             }
             scope = scope.parent
         }
@@ -358,7 +376,7 @@ fn store_name(c, name) {
     if (is_frame_slot(c, symbol)) {
         emit(c, ["STORE_LOCAL_IDX", symbol.index])
     } else {
-        emit(c, ["STORE", name])
+        emit(c, ["STORE", storage(symbol, name)])
     }
 }
 
@@ -367,7 +385,7 @@ fn load_name(c, name) {
     if (is_frame_slot(c, symbol)) {
         emit(c, ["LOAD_LOCAL_IDX", symbol.index])
     } else {
-        emit(c, ["LOAD", name])
+        emit(c, ["LOAD", storage(symbol, name)])
     }
 }
 
@@ -803,7 +821,7 @@ fn compile_stmt_body(c, stmt) {
         } else {
             compile_expr(c, lower_goal_pursuit(stmt))
         }
-        emit(c, ["STORE", stmt[1i]])
+        emit(c, ["STORE", storage(resolve(c.symbols, stmt[1i]), stmt[1i])])
         return nil
     }
     if (kind == "Import" && in_nested_scope(c)) {
@@ -840,7 +858,7 @@ fn compile_let(c, stmt) {
     if (is_frame_slot(c, symbol)) {
         emit(c, ["STORE_LOCAL_IDX", symbol.index])
     } else {
-        emit(c, ["STORE", name])
+        emit(c, ["STORE", storage(symbol, name)])
     }
 }
 
@@ -887,7 +905,7 @@ fn compile_for_each(c, stmt) {
         emit_reset(c, symbol.index)
         emit(c, ["STORE_LOCAL_IDX", symbol.index])
     } else {
-        emit(c, ["STORE", name])
+        emit(c, ["STORE", storage(symbol, name)])
     }
     let frame = push_loop(c, true)
     compile_stmt(c, stmt[3i])
@@ -1030,7 +1048,7 @@ fn compile_expr(c, e) {
         return nil
     }
     if (kind == "Assign") {
-        compile_assign(c, e[1i], e[2i])
+        compile_assign(c, e[1i], e[2i], e)
         return nil
     }
     if (kind == "Unary") {
@@ -1097,7 +1115,7 @@ fn compile_expr(c, e) {
         return nil
     }
     if (kind == "CompoundAssign") {
-        compile_assign(c, e[1i], ["Bin", e[2i], ["Var", e[1i]], e[3i]])
+        compile_assign(c, e[1i], ["Bin", e[2i], ["Var", e[1i]], e[3i]], nil)
         return nil
     }
     if (kind == "Match") {
@@ -1130,12 +1148,16 @@ fn compile_var(c, name) {
     if (symbol == nil) {
         ensure_name_access(c, name, nil)
     }
-    emit(c, ["LOAD", name])
+    emit(c, ["LOAD", storage(symbol, name)])
 }
 
-fn compile_assign(c, name, value) {
+fn compile_assign(c, name, value, node) {
     let symbol = resolve(c.symbols, name)
     if (symbol == nil) {
+        // A write a closure cannot reach must not become its own local (#416, #1101).
+        if (is_uncapturable(c.symbols, name)) {
+            compile_error(c, "Cannot capture '\(name)': it is declared inside a top-level loop or block body, which a closure cannot capture from. Move the loop into a function, or declare '\(name)' at module top level.", node)
+        }
         define(c.symbols, name, false)
         symbol = resolve(c.symbols, name)
     }
@@ -1149,8 +1171,8 @@ fn compile_assign(c, name, value) {
         emit(c, ["STORE_LOCAL_IDX", symbol.index])
         emit(c, ["LOAD_LOCAL_IDX", symbol.index])
     } else {
-        emit(c, ["STORE", name])
-        emit(c, ["LOAD", name])
+        emit(c, ["STORE", storage(symbol, name)])
+        emit(c, ["LOAD", storage(symbol, name)])
     }
 }
 
@@ -1194,7 +1216,7 @@ fn compile_call(c, e) {
                 } else if (symbol.scope == "local" && in_function(c)) {
                     emit(c, ["LOAD_LOCAL_IDX", symbol.index])
                 } else {
-                    emit(c, ["LOAD", callee[1i]])
+                    emit(c, ["LOAD", storage(symbol, callee[1i])])
                 }
                 for arg in args {
                     compile_expr(c, arg)

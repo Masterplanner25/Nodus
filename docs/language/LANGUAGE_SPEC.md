@@ -91,12 +91,15 @@ Scope (#957):
 - So the right-hand side sees the outer binding. `let x = x + 1i` reads the
   outer `x`, and `let [a, b] = [b, a]` swaps.
 - A `let` inside a block shadows the outer name for the rest of that block
-  only. After the block, the outer binding is visible again, unchanged.
-  **At module top level this does not hold today**
-  ([#1101](https://github.com/Masterplanner25/Nodus/issues/1101)): a block's
-  `let` of a name that is already a global overwrites the global. Inside a
-  function it shadows as described. Until #1101 is fixed, use a different name
-  in top-level blocks.
+  only. After the block, the outer binding is visible again, unchanged. This
+  holds at module top level as in a function; through 6.1.0 a top-level
+  block's `let` of an existing global overwrote it
+  ([#1101](https://github.com/Masterplanner25/Nodus/issues/1101)). Assignment
+  without `let` (`x = 10i`) inside a block still writes the outer `x`.
+- A closure cannot capture a local of a top-level block, which has no frame
+  ([#416](https://github.com/Masterplanner25/Nodus/issues/416)): naming one,
+  shadowing or not, is the compile error `Cannot capture 'x'`. Move the block
+  into a function.
 - A function literal bound by `let` can call itself by that name:
   `let fact = fn(n) { ... fact(n - 1i) ... }`.
 - Two such closures cannot call each other, because the second is not
