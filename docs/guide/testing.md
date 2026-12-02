@@ -586,6 +586,17 @@ test.case_async("broken", fn() {
 })
 ```
 
+### A spawned coroutine that fails fails the case
+
+If a coroutine spawned while a case runs fails and nothing `wait`s on it, the
+case is reported as an error: `a spawned coroutine failed: <message>`. That
+holds in `case` and `case_async`, and it counts failures during the case's
+hooks and fixtures too. A failure outside every case (the file's top-level
+code, `before_all`, `after_all`) is reported once against the file as
+`(spawned coroutines) > <file>`, and `--filter` does not hide it. To expect a
+failure, `wait(task)` on it and check what is thrown. Through 6.1.0 such a
+case passed, with the trace printed above the summary (#1119).
+
 ---
 
 ## Test isolation
