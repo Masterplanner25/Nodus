@@ -81,6 +81,9 @@ group from an installed wheel too — they ship inside the package.
 
 ## Migration
 
+- [docs/migration/what-can-stop-working.md](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md): Every change since 5.0.0 that can break a working setup, release by release, with the fix
+- [docs/migration/v6.0-staged-flips.md](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/v6.0-staged-flips.md): Breaking changes 5.x → 6.0
+- [docs/migration/v5.0-deny-by-default.md](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/v5.0-deny-by-default.md): Embedded runtimes deny subprocess, network and environment access (5.0.0)
 - [docs/migration/v3-to-v4.md](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/v3-to-v4.md): Breaking changes v3.x → v4.0
 - [docs/migration/v2-to-v3.md](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/v2-to-v3.md): Breaking changes v2.x → v3.0
 
