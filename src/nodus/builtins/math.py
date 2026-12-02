@@ -46,16 +46,29 @@ def register(vm, registry) -> None:
             return vm.make_err("value_error", f"math.log base must be positive and not 1, got {base}")
         try:
             return _math.log(value, base)
-        except (ValueError, ZeroDivisionError) as exc:
-            return vm.make_err("value_error", f"math.log error: {exc}")
+        except (ValueError, ZeroDivisionError):
+            # #1092: never CPython's wording. The checks above make this
+            # unreachable today; it stays a fixed sentence if they change.
+            return vm.make_err("value_error", f"math.log has no result for {value} in base {base}")
 
     def builtin_math_pow(base_val, exp):
         vm.ensure_number(base_val, "math.pow(base, exp)")
         vm.ensure_number(exp, "math.pow(base, exp)")
+        # #1092: these interpolated CPython's exception ("math range error",
+        # "math domain error") into a message the Replace contract says carries
+        # no Python text. Each case now says what is wrong in Nodus's words.
         try:
             result = _math.pow(base_val, exp)
-        except (ValueError, OverflowError) as exc:
-            return vm.make_err("math_error", f"math.pow error: {exc}")
+        except OverflowError:
+            return vm.make_err("math_error", "math.pow overflow: result is too large")
+        except ValueError:
+            if base_val == 0 and exp < 0:
+                reason = "zero cannot be raised to a negative power"
+            elif base_val < 0:
+                reason = "a negative base with a fractional exponent has no real result"
+            else:
+                reason = f"no real result for base {base_val} and exponent {exp}"
+            return vm.make_err("math_error", f"math.pow domain error: {reason}")
         if _math.isinf(result):
             return vm.make_err("math_error", "math.pow overflow: result is infinite")
         return result
@@ -115,12 +128,18 @@ def register(vm, registry) -> None:
     def builtin_math_idiv(a, b):
         a_is_int = isinstance(a, int) and not isinstance(a, bool)
         b_is_int = isinstance(b, int) and not isinstance(b, bool)
+        # #1092: name the types given. These said "float" whatever they were
+        # given, so `idiv("a", 1i)` reported a float. The shapes are unchanged,
+        # and so is every message for a float argument.
         if not a_is_int and not b_is_int:
-            return vm.make_err("type_error", "math.idiv requires int args, got float and float")
+            return vm.make_err(
+                "type_error",
+                f"math.idiv requires int args, got {vm.builtin_type(a)} and {vm.builtin_type(b)}",
+            )
         if not a_is_int:
-            return vm.make_err("type_error", "math.idiv requires int args, got float")
+            return vm.make_err("type_error", f"math.idiv requires int args, got {vm.builtin_type(a)}")
         if not b_is_int:
-            return vm.make_err("type_error", "math.idiv requires int args, got int and float")
+            return vm.make_err("type_error", f"math.idiv requires int args, got int and {vm.builtin_type(b)}")
         if b == 0:
             return vm.make_err("math_error", "division by zero")
         # Truncation toward zero (C/Java semantics, not Python floor division)
