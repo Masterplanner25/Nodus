@@ -78,7 +78,7 @@ from nodus.cli.commands import (
     flags_for,
     render_help as _render_help,
 )
-from nodus.cli.flags import CliUsageError, parse_flags
+from nodus.cli.flags import CliUsageError, UnexpectedArgumentsError, parse_flags
 from nodus.support.staging import StagedFlipWarning
 from nodus_lang_workflow.runner import AutoSweepWarning, get_default_workflow_runner
 from nodus_lang_workflow.store import StrandedRunsError, StrandedRunsWarning
@@ -1977,8 +1977,8 @@ def _cache_clear(path: str | None) -> int:
     return 0
 
 
-def _reject_undeclared_flags(command: str, cmd_args: list[str]) -> None:
-    """Refuse a flag the table does not give `command`, before its body runs.
+def _reject_undeclared_arguments(command: str, cmd_args: list[str]) -> None:
+    """Refuse a flag or positional the table does not give `command`, before its body runs.
 
     *Before* matters: `workflow cleanup` deleted and then printed, so a check
     anywhere later would still have destroyed the state it was asked to
@@ -2005,7 +2005,24 @@ def _reject_undeclared_flags(command: str, cmd_args: list[str]) -> None:
             no_values |= set(sub_no)
     # Walked rather than scanned, so a value that looks like a flag stays a
     # value: `nodus test --filter --x` passes `--x` to `--filter`.
-    parse_flags(cmd_args, with_values, no_values)
+    positional, _flags = parse_flags(cmd_args, with_values, no_values)
+
+    # #1077: and a positional the command does not read is refused the same
+    # way. Every branch read `positional[0]` (or nothing) and dropped the rest,
+    # so `nodus install stray` and `nodus run a.nd stray` exited 0 as though
+    # the word were not there -- and `nodus add pkg "^1.0.0"` pinned a version
+    # outside the range it was given (#1064).
+    named = positional[0] if positional else None
+    if named is not None and named in entry.subcommands and cmd_args[0] == named:
+        limit = entry.subcommand_args[named]
+        operands = positional[1:]
+        signature = None
+    else:
+        limit = entry.max_args
+        operands = positional
+        signature = entry.signature
+    if limit is not None and len(operands) > limit:
+        raise UnexpectedArgumentsError(operands[limit:], limit, signature)
 
 
 def _command_label(args: list[str]) -> str:
@@ -2018,6 +2035,10 @@ def _command_label(args: list[str]) -> str:
     if not args:
         return "nodus"
     entry = COMMANDS.get(args[0])
+    if entry is None:
+        # `nodus a.nd` is the backward-compatible form of `nodus run a.nd`;
+        # an unknown word that is not a file never reaches a usage error.
+        return "nodus run"
     if entry is not None and len(args) > 1 and args[1] in entry.subcommands:
         return f"nodus {args[0]} {args[1]}"
     return f"nodus {args[0]}"
@@ -2040,7 +2061,7 @@ def main(argv: list[str] | None = None) -> int:
         message = exc.message_for(label)
         # A "did you mean ...?" hint already ends the sentence.
         _print_stderr(f"Error: {message}" + ("" if message.endswith(("?", ".")) else "."))
-        _print_stderr(f"Run '{label} --help' to see the flags it takes.")
+        _print_stderr(f"Run '{label} --help' to see what it takes.")
         return 1
     except StrandedRunsError as exc:
         # #797: any command that opens the default workflow store refuses while
@@ -2100,7 +2121,7 @@ def _dispatch(argv: list[str] | None = None) -> int:
     # `stability`, `test-examples`), and `nodus test` dispatches out of this
     # module entirely. A check that lived only in `_parse_flags` would leave
     # every one of those silently accepting anything.
-    _reject_undeclared_flags(command, cmd_args)
+    _reject_undeclared_arguments(command, cmd_args)
 
     if command == "run":
         flags_with_values, flags_no_values = flags_for("run")
@@ -2907,14 +2928,7 @@ def _dispatch(argv: list[str] | None = None) -> int:
         if not positional:
             _print_stderr("Usage: nodus add <package> [<constraint>]")
             return 1
-        # #1064: an argument past the constraint is refused by name. A dropped
-        # positional is the same silent loss as a dropped flag (#791).
-        if len(positional) > 2:
-            _print_stderr(
-                "nodus add takes a package and an optional version constraint; "
-                f"unexpected argument(s): {' '.join(positional[2:])}"
-            )
-            return 1
+        # An argument past the constraint is refused centrally (#1064, #1077).
         path = flags.get("--project-root") or flags.get("--path")
         constraint = positional[1] if len(positional) > 1 else None
         return _package_add(positional[0], constraint, path)
@@ -2923,12 +2937,6 @@ def _dispatch(argv: list[str] | None = None) -> int:
         positional, flags = _parse_flags(cmd_args, *flags_for("remove"))
         if not positional:
             _print_stderr("Usage: nodus remove <package>")
-            return 1
-        if len(positional) > 1:
-            _print_stderr(
-                "nodus remove takes one package; "
-                f"unexpected argument(s): {' '.join(positional[1:])}"
-            )
             return 1
         path = flags.get("--project-root") or flags.get("--path")
         return _package_remove(positional[0], path)

@@ -31,7 +31,7 @@ from __future__ import annotations
 import difflib
 from typing import Iterable
 
-__all__ = ["CliUsageError", "UnknownFlagError", "parse_flags"]
+__all__ = ["CliUsageError", "UnexpectedArgumentsError", "UnknownFlagError", "parse_flags"]
 
 
 class CliUsageError(ValueError):
@@ -73,6 +73,34 @@ class UnknownFlagError(CliUsageError):
 
     def message_for(self, label: str) -> str:
         return f"unknown flag {self.flag!r} for {label!r}{self._detail()}"
+
+
+class UnexpectedArgumentsError(CliUsageError):
+    """More positional arguments than the command reads (#1077).
+
+    The positional twin of `UnknownFlagError`: each dispatch branch read the
+    positionals it wanted and dropped the rest, so the command ran as though
+    they were not there and exited 0.
+    """
+
+    def __init__(self, extra: list[str], limit: int, signature: str | None = None) -> None:
+        self.extra = list(extra)
+        self.limit = limit
+        self.signature = signature
+        super().__init__(self._text("this command"))
+
+    def _text(self, label: str) -> str:
+        takes = (
+            "no arguments"
+            if self.limit == 0
+            else f"at most {self.limit} argument{'s' if self.limit != 1 else ''}"
+        )
+        usage = f" (usage: nodus {self.signature})" if self.signature and self.limit else ""
+        extra = " ".join(repr(word) for word in self.extra)
+        return f"{label!r} takes {takes}{usage}; unexpected: {extra}"
+
+    def message_for(self, label: str) -> str:
+        return self._text(label)
 
 
 class MissingFlagValueError(CliUsageError):
