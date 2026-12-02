@@ -26,22 +26,19 @@ Output:
 ```
 map
 map
-0.0
+0
 ```
 
-**Multi-line literals** work as long as each value starts on the same
-line as its key. Putting `[` or `{` on the line *after* the key causes
-a parse error:
+**Multi-line literals** work, including a value that starts on the line
+after its key:
 
 ```nd
-// Works — value starts on same line as key
 let cfg = {
     "host": "localhost",
     "items": ["a", "b", "c"]
 }
 
-// BREAKS — "Unexpected end of statement" at the [
-let bad = {
+let also_fine = {
     "items":
         ["a", "b"]
 }
@@ -182,8 +179,10 @@ Unknown
 
 ### Safe default helper
 
-`utils.coalesce` doesn't work for map access (see [Section 7](#7-footguns)).
-Use a small helper instead:
+`utils.coalesce` doesn't work for map access: its arguments are evaluated
+first, so `m["port"]` raises a `Key error` before `coalesce` runs.
+`utils.get(m, key, default)` from `std:utils` does this job. Or write a
+small helper:
 
 ```nd
 fn get_or(m, key, default_val) {
@@ -226,9 +225,10 @@ let m = { (field): 99 }     // map with key "score"
 print(keys(m))              // ["score"]
 ```
 
-Using a bare identifier where a map key is expected (e.g. inside
-`json.parse` result manipulation) is a parse error in v3.0, with a
-message naming the two correct forms.
+Mixing the two in one literal is a parse error, with a message naming
+the correct forms. `{ "a": 1, b: 2 }` gives `bare identifier "b" cannot be
+a map key`, and `{ b: 2, "a": 1 }` gives `cannot mix quoted and
+bare-identifier keys in the same literal`.
 
 ---
 
@@ -277,5 +277,21 @@ v2.2/v3.0 fixes merged:
 - BUG-030 (#31): bare identifier map key disambiguation — now a parse error with hint
 - BUG-033 (#34): collections.has_key O(n) shadow — fixed, builtin now used
 - BUG-034 (#35): coalesce eager evaluation — fixed, now lazy
+  [NOT TRUE on 6.1.0: coalesce is an ordinary fn, so both arguments are
+   evaluated first. The fix was adding utils.get(map, key, default).]
 - BUG-034 (#35): coalesce eager evaluation
+-->
+
+<!--
+RE-VERIFIED 2026-12-02 against 6.1.0 (main, dev source). Every nd block run;
+the 7 blocks with a shown output match verbatim after the fix below. The
+missing-key error was reproduced (Key error ... 2:9: Missing map key:
+"missing"), and the mixed-key parse errors were run.
+
+F-LEN (FIXED): len(keys(empty)) was shown as 0.0; len returns an int, 0.
+F-MULTILINE (FIXED): §1 still said a value on the line after its key "BREAKS"
+  with "Unexpected end of statement". It parses (F19 already said RESOLVED in
+  v3.0); the block now shows it working.
+F-COALESCE (FIXED): §6 sent readers to Section 7 for why coalesce fails on map
+  access; Section 7 never said. The reason is now given inline, with utils.get.
 -->

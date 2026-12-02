@@ -148,10 +148,13 @@ if (verdict["ok"]) {
 return "unavailable"
 ```
 
-Inside a workflow step, an unchecked read of `result` on a failed call raises
-`Missing map key`, which fails the *step* — so the step lands in `failed` and is
-absent from `steps`, while the run's own `error` stays `nil`. If a step vanished
-without an error, this is the first thing to check.
+On a failed call `result` is `nil`, so an unchecked
+`verdict["result"]["choice"]` raises `Indexing is only supported on lists, maps,
+and strings`. Inside a workflow step that fails the *step*, not the program: the
+step lands in `failed` and is absent from `steps`, the run map's `error` holds
+that message, and `run_source` still returns `ok=True` (the step's error is in
+`spawned_errors`). If a step vanished from `steps`, this is the first thing to
+check.
 
 ---
 
@@ -184,7 +187,7 @@ Both cross into host Python. They differ in what they are *for*:
 | Decides | nothing — deterministic work | the judgement the runtime cannot make |
 | Schema | declared and **enforced** | declared and **not** enforced |
 | Names | must be dotted (`myapp.greet`) | any non-empty string |
-| Failure | raises | soft — `ok: false` in the envelope |
+| Failure | bad arguments return an `error` record; a handler exception fails the run | soft — `ok: false` in the envelope |
 | Registration | `runtime.tool_registry.register({...})` | `runtime.register_agent(...)` |
 
 Reach for a tool when the host does something; reach for an agent when the host
@@ -261,10 +264,13 @@ async result: {"choice": "merge"}
 
 A host handler is arbitrary Python and cannot be preempted. `agent_timeout_ms=`
 on `NodusRuntime` bounds the **wait**, not the handler: at the deadline the call
-returns and the handler is abandoned on a daemon thread. Abandoned calls are
-recorded — `runtime.abandoned_agent_calls()` and
-`runtime.abandoned_agent_call_count()` — so an operator can answer *"is something
-stuck?"*.
+returns `ok: false` with `Agent '<name>' timed out after <N>ms; the handler is
+still running and cannot be cancelled`, and the handler is abandoned on a daemon
+thread. Abandoned calls are recorded, process-wide, by two module-level functions
+in `nodus.services.agent_runtime` (not methods on the runtime) —
+`abandoned_agent_calls()` (the most recent 100, each `{"agent", "timeout_ms"}`)
+and `abandoned_agent_call_count()` (the running total) — so an operator can
+answer *"is something stuck?"*.
 
 The tightest of a step's `timeout_ms` (minus time already spent) and this default
 wins.
@@ -279,3 +285,22 @@ wins.
   `register_function`, sandboxing, type marshaling.
 - **[workflows-and-tasks.md](workflows-and-tasks.md)** — steps, `after` edges,
   checkpoints and resume.
+
+<!--
+TESTED 2026-12-02 against 6.1.0 (main). Every nodus-no-run block run through
+NodusRuntime.run_source with the handlers shown registered; outputs match
+(agent_available() lists every agent registered in the registry, so a run with
+more agents prints more names).
+
+F1: An unchecked verdict["result"]["choice"] on a failed call raises
+    "Indexing is only supported on lists, maps, and strings" (result is nil),
+    not "Missing map key". In a step, the run map's `error` is that message,
+    not nil. A successful run map has no "error" key at all, so r["error"]
+    on a successful run is itself a Missing map key error.
+F2: abandoned_agent_calls() / abandoned_agent_call_count() are module-level
+    functions in nodus.services.agent_runtime, not NodusRuntime methods.
+F3: std:tool: a schema mismatch returns an Error record (kind "tool_error");
+    a handler exception fails the run. Not "raises" across the board.
+F4: A step's `with { timeout_ms: 300 }` bounded an agent_call whose handler
+    slept 1.5 s with agent_timeout_ms=5000: the run took 0.44 s.
+-->

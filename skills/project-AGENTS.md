@@ -38,7 +38,7 @@ nodus repl
 - Bare numbers are floats. Use `i` suffix for counters, indices, loop bounds, and workflow state.
 - Imports must be top-level only.
 - Assigning to a **module-top-level** `let` from inside a function or closure silently wrote a frame-local through 5.7.1; the top-level value never changed (#671, fixed after). A `let` declared inside a function was always captured and mutated normally. On 5.7.1 and earlier, use a map for state shared across functions at module scope.
-- `spawn()` takes a coroutine value, not a function literal.
+- `spawn()` takes a zero-argument function or a coroutine (a function since 5.10.0, #718).
 - Channels are built in. Use `channel()`, `send()`, `recv()`, `close()`. Do not import `std:channel`.
 - Workflow results are maps. Use `r["steps"]["name"]` and `r["state"]["name"]`.
 - `checkpoint` is valid only inside step bodies.

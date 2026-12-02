@@ -64,6 +64,9 @@ record
 function
 ```
 
+A record built by the standard library can report its own kind instead of
+`record`: `type()` of a `std:time` value is `"datetime"` or `"duration"`.
+
 ---
 
 ## 3. Numbers: float by default, integer opt-in
@@ -110,9 +113,11 @@ Output:
 3
 ```
 
-`10 / 2` is `5.0`, not `5`. `len()` returns `3.0`, not `3`. If you build output
-strings like `"Total: " + str(count)`, you'll get `"Total: 3.0"`. Use
-`math.to_int` or integer literals when you need exact integer output.
+`10 / 2` is `5.0`, not `5`. `len()` is the exception: it returns an `int`
+(`3`). A count you build yourself from float literals (`let count = 0`, then
+`count = count + 1`) is a float, so `"Total: " + str(count)` gives
+`"Total: 3.0"`. Use `math.to_int` or integer literals when you need exact
+integer output.
 
 ### Integer arithmetic
 
@@ -136,8 +141,10 @@ Output:
 2.0
 ```
 
-Integer `/` returns an `int` when both operands are `int` (floor division).
-For truncation toward zero instead of floor, use `math.idiv`.
+Integer `/` returns an `int` when both operands are `int` (floor division, so
+`-7i / 2i` is `-4`). For truncation toward zero instead of floor, use
+`math.idiv` (`math.idiv(-7i, 2i)` is `-3`). If either operand is a float, `/`
+returns a float: `1i / 2` is `0.5`.
 
 ### Large integers stay exact
 
@@ -267,7 +274,7 @@ String literals use double quotes. Escape sequences:
 | `\r` | Carriage return |
 | `\0` | Null byte |
 | `\xHH` | Hex byte (e.g. `\x41` → `A`) |
-| `\uXXXX` | Unicode code point (e.g. `α` → `α`) |
+| `\uXXXX` | Unicode code point (e.g. `\u03B1` → `α`) |
 
 Concatenation with `+`:
 
@@ -341,8 +348,8 @@ Output:
 40.0
 ```
 
-Lists are zero-indexed. `len()` returns a float. Accessing an index out of
-range raises an index error at runtime.
+Lists are zero-indexed. `len()` returns an `int`. Accessing an index out of
+range raises an index error at runtime (`List index out of range: 5`).
 
 The `std:collections` module provides `map`, `filter`, `reduce`, `push`,
 and `pop`:
@@ -378,7 +385,7 @@ you cannot mix up their access patterns. The error messages when you do
 are intentional:
 
 - Use dot-access on a map → `Field access is only supported on records`
-- Use bracket-access on a record → `Indexing is only supported on lists and maps`
+- Use bracket-access on a record → `Indexing is only supported on lists, maps, and strings`
 
 ### When you get a record
 
@@ -460,13 +467,13 @@ Same conceptual data, one as record, one as map:
 // Record: structured, known shape, dot-access
 let person_rec = record { name: "Bob", age: 25 }
 print(person_rec.name)
-// person_rec["name"]  ← Type error: Indexing only supported on lists and maps
+// person_rec["name"]  ← Type error: Indexing is only supported on lists, maps, and strings
 
 // Map: dynamic, discovered shape, bracket-access
 let person_map = { "name": "Bob", "age": 25 }
 print(person_map["name"])
 print(has_key(person_map, "email"))
-// person_map.name  ← Type error: Field access only supported on records
+// person_map.name  ← Type error: Field access is only supported on records
 ```
 
 Output:
@@ -521,7 +528,8 @@ Three details:
 
 Equality is not copying: assignment still binds a reference (next section).
 Records can be deduplicated now, so `state seen = [] with { merge: "union" }`
-accepts a list of records (see
+accepts a list of records. A record in a state cell still cannot be persisted,
+so such a cell also needs `durable: false` (see
 [workflows-and-tasks.md §4.0](workflows-and-tasks.md)).
 
 ### Assignment binds a reference — it does not copy
@@ -736,9 +744,11 @@ The following values are **falsy** in boolean context:
 - `0i` (the integer zero)
 - `""` (empty string)
 - `[]` (empty list)
+- `{}` (empty map)
 
 Everything else is truthy: non-zero numbers, non-zero integers, non-empty
-strings, non-empty lists, maps, records, and functions.
+strings (including `"0"`), non-empty lists, non-empty maps, records (even
+`record {}`), and functions.
 
 ```nd
 let nothing = nil
@@ -837,8 +847,8 @@ used inline as an argument or stored in a `let` binding.
 
 ## 9. Type Errors at Runtime
 
-Nodus does not check types at compile time. A type mismatch surfaces as a
-runtime error when the offending line executes.
+Without annotations (§9.1), nothing checks types before the program runs. A
+type mismatch surfaces as a runtime error when the offending line executes.
 
 ```nd
 let x = "hello"
@@ -848,7 +858,7 @@ let y = x + 42
 Output:
 
 ```
-Type error at script.nd:2:13: Cannot add string and number
+Type error at script.nd:2:13: Cannot add string and float
 Stack trace:
   at <main> (script.nd:2:13)
 ```
@@ -1012,3 +1022,27 @@ F-LEN (FIXED): two output blocks showed `len()` returning a float (3.0, 4.0).
   `len()` has returned an int since v4.0 — actual output is 3 and 4. These were
   v3-era outputs that survived the v4 rewrite.
 -->
+
+<!--
+RE-VERIFIED 2026-12-02 against 6.1.0 (main). Every nd block run with
+`nodus run` from a scratch dir; the three `nodus check` outputs re-run. In the
+v3.0 list above, item 3's "4i/2i=2.0" is no longer true: it prints 2.
+
+F1: Prose still said len() returns a float in two places (F-LEN fixed only the
+    output blocks). Fixed.
+F2: Adding a string and a float now says "Cannot add string and float", not
+    "... and number".
+F3: Bracket access on a record says "Indexing is only supported on lists, maps,
+    and strings" (strings are indexable).
+F4: `{}` (empty map) is falsy, like `[]` and `""`. `record {}` and "0" are truthy.
+F5: int `/` floors: -7i / 2i is -4; math.idiv(-7i, 2i) is -3. 1i / 2 is 0.5.
+F6: A record in a `state` cell with merge: "union" is deduplicated, but the run
+    aborts at persist time unless the cell is also `durable: false`
+    ("state cell 'seen' holds a Record, which the workflow store cannot
+    serialize").
+F7: type() of a std:time value is "datetime" / "duration", not "record".
+    Datetimes in two zones at the same instant are ==; time.minutes(60) ==
+    time.hours(1).
+F8: The \uXXXX row had lost its backslash escape and read `α` -> `α`.
+-->
+

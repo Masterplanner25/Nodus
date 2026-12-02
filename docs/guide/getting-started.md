@@ -15,7 +15,7 @@ pip install nodus-lang
 nodus --version
 ```
 
-Expected output: `Nodus 4.1.1`.
+It prints the installed version, for example `Nodus 6.1.0`.
 
 For the optional FastAPI/Uvicorn HTTP server:
 
@@ -225,7 +225,7 @@ open. Inside a project (a directory with `nodus.toml`) the prompt includes the
 project name: `nodus (myproject)>`.
 
 ```
-4.1.1 REPL (type 'exit', 'quit', or ':quit' to quit)
+6.1.0 REPL (type 'exit', 'quit', or ':quit' to quit)
 nodus> print("hello")
 hello
 nodus> let x = 6 * 7
@@ -377,11 +377,14 @@ that led there.
 > syntax error inside an *imported* module was reported against the entry file
 > at the module's line and column, naming a file that did not contain the error.
 
-**`nodus check` is parse-only.** It validates syntax and catches malformed
-code, but it does NOT detect undefined variables or type mismatches. This
-means `nodus check error_demo.nd` reports `OK` even though `y` is
-undefined — the error only surfaces at runtime when `nodus run` hits that
-line.
+**`nodus check` does not run your code, and it does not catch an undefined
+name.** It reports syntax errors, imports that do not resolve, violations of
+type *annotations* you wrote, and workflow structure errors (see
+`nodus check --help` for the full list). A name defined nowhere passes,
+because it could be a function the host registers. So
+`nodus check error_demo.nd` reports `OK` even though `y` is undefined — the
+error only surfaces at runtime when `nodus run` hits that line. Unannotated
+type mismatches such as `1 + "a"` also pass `check`.
 
 ```bash
 nodus check error_demo.nd
@@ -402,6 +405,8 @@ Start with the foundation guides, then pick the topic you need:
 
 **Foundation**
 
+- **[getting-started.md](getting-started.md)** — this page: install, first
+  script, syntax basics, the REPL, a two-file project.
 - **[types-and-values.md](types-and-values.md)** — records vs maps,
   float-only numbers, nil semantics, functions as values. Read this first.
 - **[error-handling.md](error-handling.md)** — try/catch/finally, err.kind
@@ -432,6 +437,8 @@ Start with the foundation guides, then pick the topic you need:
 - **[debugging.md](debugging.md)** — --trace and filter flags,
   --dump-bytecode, nodus check limitations, the interactive debugger,
   common diagnostic patterns.
+- **[testing.md](testing.md)** — `nodus test`, `std:test` assertions,
+  hooks, fixtures, async tests with a virtual clock.
 - **[embedding-nodus.md](embedding-nodus.md)** — NodusRuntime API,
   allowed_paths sandbox, register_function, on_error hook, shutdown,
   async concurrency, type marshaling.
@@ -477,7 +484,7 @@ If you use an AI coding assistant with Nodus, install the project-level context 
 These assistant assets capture the Nodus-specific rules that general-purpose models commonly miss:
 
 - record vs map access
-- closure mutation through maps instead of outer `let`
+- closure mutation of an outer `let` (a module-top-level one was broken through 5.7.1)
 - `spawn()` plus `coroutine()` plus `run_loop()`
 - workflow result bracket notation
 - top-level import requirements
@@ -526,6 +533,19 @@ F5 (2026-08-05, NOT A BUG — do not "fix"): In the dev environment the REPL
     override and a stale .venv install these disagree — banner showed 4.0.8
     while --version showed 4.1.1. Verified against a clean `pip install
     nodus-lang==4.1.1` venv: both report 4.1.1. Dev-environment artifact only.
+
+RE-VERIFIED 2026-12-02 against nodus-lang 6.1.0 (main, dev source). All 13
+examples above re-run; outputs unchanged except the version strings.
+`nodus --version` prints "Nodus 6.1.0"; the REPL banner is "6.1.0 REPL ...";
+REPL :help still lists exactly the 7 commands in the table.
+
+F6 (2026-12-02): "nodus check is parse-only" was no longer true. `check` also
+    reports unresolved imports ("Import error ... Import not found"),
+    type-annotation violations ("Type error ... expected int but got string")
+    and workflow structure. An undefined name and an unannotated `1 + "a"`
+    still pass. Prose corrected.
+F7 (2026-12-02): §7 did not list testing.md or this page; both added, so the
+    index covers all 17 files in docs/guide/.
 
 HISTORICAL FINDINGS (tested against v2.1.1; all resolved in v3.0)
 F1: 'else if' was not valid syntax in v2.x. RESOLVED in v3.0.

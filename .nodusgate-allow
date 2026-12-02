@@ -35,7 +35,7 @@ blockhash:docs/guide/modules-and-imports.md:bcb77c39a4e7
 
 # debugging.md — intentional error demonstrations (missing key, non-top-level import)
 blockhash:docs/guide/debugging.md:36d75083c4e0
-blockhash:docs/guide/debugging.md:984af355e326
+blockhash:docs/guide/debugging.md:7690e91565f6
 
 
 # error-surfaces.md — illustrative snippet showing return-outside-function pattern
@@ -48,13 +48,12 @@ blockhash:docs/guide/types-and-values.md:6eb546d2aef5
 # #722: a deliberate error demo -- the refusal IS the documented output.
 blockhash:docs/guide/workflows-and-tasks.md:ce898428e97d
 blockhash:docs/guide/workflows-and-tasks.md:3121318e2bb0
-blockhash:docs/guide/workflows-and-tasks.md:5dea727297e5
 blockhash:docs/guide/workflows-and-tasks.md:645e392994ea
 blockhash:docs/guide/workflows-and-tasks.md:3121318e2bb0
 
 # working-with-json.md — context-dependent snippets
 blockhash:docs/guide/working-with-json.md:b2301aa723ac
-blockhash:docs/guide/working-with-json.md:33df301296ee
+blockhash:docs/guide/working-with-json.md:9512c531f6cc
 blockhash:docs/guide/working-with-json.md:91f18cc7e070
 
 # LANGUAGE_SPEC.md — illustrative pattern code with implicit context
@@ -80,28 +79,12 @@ blockhash:README.md:287d267d54e0
 blockhash:docs/guide/getting-started.md:30b9a1ead393
 blockhash:docs/guide/getting-started.md:943c4c8f8cc3
 
-# ai-primitives.md — context-dependent blocks (require companion state/imports).
-# NOT all of them: the std:tool registration example is self-contained and gate-
-# checked as of #624, which is how it was caught teaching the wrong handler shape
-# (`fn(query)` used as if the parameter were the schema key). An entry below may
-# now be dead; `--migrate-allowlist` drops those.
-blockhash:docs/guide/ai-primitives.md:440e0992c5fd
-blockhash:docs/guide/ai-primitives.md:899d30806393
-
-# ecosystem.md — multi-file examples (client module, nodus-extension host install required)
-blockhash:docs/guide/ecosystem.md:8171416ea616
-blockhash:docs/guide/ecosystem.md:846381fd739f
-
-# error-handling.md — intentional reserved-keyword syntax demo and intentional missing-file sandbox demo
-blockhash:docs/guide/error-handling.md:2d77fe7af1e7
-blockhash:docs/guide/error-handling.md:042ad3c6c0ac
+# ecosystem.md — nodus-extension example (needs the package and a host-side attach_to_runtime)
+blockhash:docs/guide/ecosystem.md:e0c00afe002a
 
 # library-entry-points.md — hypothetical package imports (nodus-example, your-library)
 blockhash:docs/guide/library-entry-points.md:0eb5cf711243
 blockhash:docs/guide/library-entry-points.md:643e43e9cd95
-
-# standard-library.md — intentional missing-file demo, context-dependent subprocess/time snippets
-blockhash:docs/guide/standard-library.md:383ab94a6966
 
 # LANGUAGE_SPEC.md — illustrative pattern code with undefined context variable
 blockhash:docs/language/LANGUAGE_SPEC.md:a16a20d9ab88
@@ -111,19 +94,11 @@ blockhash:docs/language/LANGUAGE_SPEC.md:6efd02b93559
 
 # --- Re-pointed after doc-reformat PRs #273/#276 shifted line numbers (#293) ---
 
-# ai-primitives.md — context-dependent primitive snippets (undefined host functions,
-# record-vs-map memory values, sys.v1 namespace, partial agent-step context)
-blockhash:docs/guide/ai-primitives.md:ec4ab34a2320
-blockhash:docs/guide/ai-primitives.md:9b4925658b40
-blockhash:docs/guide/ai-primitives.md:2e1b2d76a691
-blockhash:docs/guide/ai-primitives.md:c1c542fbfeaa
-blockhash:docs/guide/ai-primitives.md:74aa0fb1b491
-
 # standard-library.md — std:bool snippet uses undefined context variable 'some_value'
 blockhash:docs/guide/standard-library.md:822703bb54e3
 
 # workflows-and-tasks.md — intentional WRONG/RIGHT record-vs-map error demo
-blockhash:docs/guide/workflows-and-tasks.md:a8c62f3b6461
+blockhash:docs/guide/workflows-and-tasks.md:54df65312e88
 
 # STYLE_GUIDE.md — illustrative style fragments that call helpers they do not
 # define (`compute_value`, `condition`, `compute_a`, ...). Re-reviewed 2026-12-02;

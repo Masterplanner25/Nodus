@@ -5,8 +5,9 @@
 integration, agent coordination, memory, observability, circuit breaking, auth,
 queuing, SQL persistence, and more.
 
-All packages are at `github.com/Masterplanner25` and published on PyPI — 37
-projects counting `nodus-lang` itself. `nodus-workflow` is also on PyPI, but as a
+All packages are published on PyPI — 37 projects counting `nodus-lang`
+itself. Their source is at `github.com/Masterplanner25`; `nodus-container`
+has no repository of its own and lives in the Nodus repo's `packages/`. `nodus-workflow` is also on PyPI, but as a
 deprecated alias for `nodus-flow`, so it is not counted. Two further artifacts ship outside PyPI:
 the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=MasterplanInfiniteWeave.nodus-lang)
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
@@ -25,19 +26,21 @@ pip install nodus-sdk[fastapi]                 # + FastAPI bridge
 pip install nodus-sdk[agent,sql,fastapi]       # everything
 ```
 
-`nodus-sdk` auto-wires the packages it installs: when you create a
-`NodusSDKRuntime`, the relevant bridges connect automatically.
+`create_runtime` returns a `NodusSDKRuntime` (a `NodusRuntime` subclass) and
+attaches only what you name: `memory`, `events`, `extensions`, `auth`,
+`observability`. The SQL, vector, scheduler and webhook bridges attach with
+`rt.attach_*`. Confinement matches a bare `NodusRuntime`.
 
 ```python
 from nodus_sdk import create_runtime
+from nodus_sdk.bridges.sql import SqlBridge
 
-rt = create_runtime(
-    http=True,         # enable http bridge
-    llm=True,          # enable LLM client
-    sql="sqlite:///db.sqlite3",  # SQL store
-)
+rt = create_runtime(memory=True, timeout_ms=None)
+rt.attach_sql(SqlBridge("sqlite:///db.sqlite3"))   # needs nodus-sdk[sql]
 result = rt.run_source(source)
 ```
+
+Bridge host functions return maps, not records: use `r["key"]`, not `r.key`.
 
 ---
 
@@ -54,13 +57,14 @@ pip install nodus-mcp
 
 ```nd
 import "nodus-mcp" as mcp
+import "std:tool" as tool
 
-let client = mcp.client()
-let conn = client.connect("https://mcp.example.com", bearer_token="sk-...")
-let tools = conn.tools()
+// The host connects in Python (McpClient.connect()); each server tool is
+// then registered as mcp.<alias>.<tool>.
+let result = tool.invoke("mcp.srv.my_tool", {x: 42})
 ```
 
-Full bidirectional MCP client + server implementing the 2026-07-28 RC
+The connection is made from Python, not from `.nd`. Full bidirectional MCP client + server implementing the 2026-07-28 RC
 specification. Supports stdio and HTTP transports, elicitation, roots,
 and sampling. Bearer-token auth in v0.1; OAuth 2.0 + PKCE in v1.0.
 
@@ -76,11 +80,13 @@ pip install nodus-extension
 ```nd
 import "nodus-extension" as ext
 
-ext_load("/path/to/my-plugin")
-let result = ext_invoke("my-plugin", "tool.name", "{\"key\": \"value\"}")
+ext.ext_load("/path/to/my-plugin")
+let result = ext.ext_invoke("my-plugin", "tool.name", "{\"key\": \"value\"}")
 ```
 
-Typed, versioned, sandboxed plugin framework. Third-party developers write
+The host must call `attach_to_runtime(runtime, registry)` first; it registers
+the `_ext_*` host functions these wrappers call. `ext_invoke` takes its
+arguments as a JSON string. Typed, versioned, sandboxed plugin framework. Third-party developers write
 `nodus-extension.json` + `extension.py`; the framework loads them via
 subprocess. Supports capability gating and ABI versioning.
 
@@ -171,48 +177,58 @@ with `NodusRuntime` or work standalone.
 | Package | What it does |
 |---------|-------------|
 | `nodus-jupyter` | Jupyter kernel for `.nd` files — JupyterLab, Notebook, VS Code notebooks. Install: `pip install nodus-jupyter && python -m nodus_jupyter install` |
-| `nodus-mcp-server` | Standalone MCP server exposing Nodus to Claude Desktop (stdio) and ChatGPT Desktop (HTTP/SSE). Six tools: run_goal, run_workflow, resume_workflow, store_memory, recall, list_graphs. Install: `pipx install nodus-mcp-server` |
+| `nodus-mcp-server` | Standalone MCP server exposing Nodus to Claude Desktop (stdio) and to HTTP clients such as ChatGPT (streamable HTTP at `/mcp`). Seven tools: `nodus_remember`, `nodus_recall`, `nodus_forget`, `nodus_run_goal`, `nodus_run_workflow`, `nodus_resume_workflow`, `nodus_exec`. Install: `pipx install nodus-mcp-server` |
 | `nodus-container` | Orchestrates container execution with Docker, Podman or any CLI-compatible engine, through the `std:subprocess.run` its Nodus caller passes in |
 
 ---
 
 ## Install Tiers
 
-The packages have layered dependencies:
+The packages have layered dependencies. Most do not depend on `nodus-lang`;
+the ones that do are in Tier 3 and 4. Required dependencies are in
+parentheses, optional extras are marked.
 
 ```
-Tier 0: nodus-lang (core — all other packages depend on this)
+Tier 0: nodus-lang (core)
 
-Tier 1: Zero-dep standalone
+Tier 1: No required dependencies
   nodus-circuit-breaker, nodus-retry, nodus-channels, nodus-protocol,
   nodus-schema, nodus-approvals, nodus-context, nodus-state, nodus-session,
-  nodus-governance, nodus-agent, nodus-flow, nodus-a2a, nodus-store-sql
-
-Tier 2: Requires Tier 1
-  nodus-auth (PyJWT, passlib, bcrypt<5.0)
-  nodus-observability (python-json-logger optional)
-  nodus-queue (tenacity; redis optional)
+  nodus-governance, nodus-agent, nodus-flow, nodus-a2a, nodus-a2a-wire,
+  nodus-extensions, nodus-container,
+  nodus-observability (logging/otel/metrics optional)
   nodus-events (redis optional)
   nodus-router (nodus-session optional)
-  nodus-delivery (nodus-channels)
-  nodus-http (httpx)
   nodus-llm (openai/anthropic optional)
   nodus-gateway (websockets optional)
-  nodus-observability-framework (nodus-observability)
-  nodus-adapter-base (nodus-channels)
+  nodus-memory (pgvector/openai optional)
+  nodus-native-memory-engine (PyO3/Maturin wheel; nodus optional)
 
-Tier 3: Requires nodus-lang on PyPI
+Tier 2: Third-party or Tier 1 dependencies
+  nodus-store-sql (sqlalchemy)
+  nodus-auth (PyJWT, passlib, bcrypt<5.0, pydantic, pydantic-settings)
+  nodus-queue (tenacity; redis optional)
+  nodus-http (httpx)
+  nodus-delivery (nodus-channels)
+  nodus-adapter-base (nodus-channels)
+  nodus-observability-framework (nodus-observability)
+
+Tier 3: Requires nodus-lang
   nodus-extension (nodus-lang, pydantic)
-  nodus-memory (nodus-events; pgvector/openai optional)
   nodus-mcp (nodus-lang, httpx)
-  nodus-native-memory-engine (PyO3/Maturin wheel)
+  nodus-workflow-ai (nodus-lang)
+  nodus-jupyter (nodus-lang, ipykernel, jupyter-client)
+  nodus-mcp-server (nodus-lang, mcp)
 
 Tier 4: Unified SDK
   nodus-sdk (nodus-lang, nodus-schema, nodus-protocol, nodus-retry)
 ```
 
-**Note:** `nodus-retry` and `nodus-circuit-breaker` are required dependencies
-of `nodus-lang` itself (they back `std:retry` and `std:circuit_breaker`).
+**Note:** `nodus-retry` and `nodus-circuit-breaker` back `std:retry` and
+`std:circuit_breaker`, but they are optional: `nodus-lang` installs neither.
+Install `nodus-lang[retry]` for `nodus-retry`, and `nodus-circuit-breaker`
+on its own. Without them those two modules do not work (`std:circuit_breaker`
+answers with `kind: "dependency_error"`).
 
 ---
 
@@ -239,3 +255,34 @@ for the complete authoring guide.
 - [library-entry-points.md](library-entry-points.md) — how to publish a Nodus library
 - [embedding-nodus.md](embedding-nodus.md) — NodusRuntime and nodus-sdk integration
 - `docs/governance/ECOSYSTEM_READINESS_ASSESSMENT.md` — readiness status per package
+
+<!--
+TESTED 2026-12-02 against nodus-lang 6.1.0 (main, dev source) and the local
+companion checkouts under C:\dev (each repo's pyproject.toml, README and
+source). PyPI was not checked.
+
+F1: The nodus-sdk example called create_runtime(http=True, llm=True,
+    sql=...): TypeError "create_runtime() got an unexpected keyword argument
+    'http'". create_runtime takes memory/events/extensions/auth/observability;
+    SqlBridge attaches with rt.attach_sql. The replacement was run:
+    sql_query("select 1 as one", []) -> [{"one": 1}].
+F2: The nodus-mcp .nd example called mcp.client(): "Missing module export:
+    client". The module's index.nd exports only _version; connection happens
+    in Python and tools are reached with tool.invoke("mcp.<alias>.<tool>").
+    The new block was not run (it needs a live MCP server).
+F3: nodus-extension's wrappers are module members: bare ext_load is
+    "Undefined variable"; ext.ext_load reaches "_ext_list"-style host
+    functions that only attach_to_runtime registers.
+F4: Install tiers were wrong in several places: Tier 0 said every package
+    depends on nodus-lang (six do); nodus-store-sql is not zero-dep;
+    nodus-memory has no nodus-events or nodus-lang dependency;
+    nodus-native-memory-engine does not require nodus-lang; six packages were
+    missing from the tiers.
+F5: nodus-retry and nodus-circuit-breaker are optional imports in nodus-lang
+    (try/except ImportError), not required dependencies.
+F6: nodus-mcp-server has seven tools, named nodus_*, and streamable HTTP at
+    /mcp (COMPANION_REPOS.md and the repo's server.py). docs/ecosystem/
+    README.md still says "6 tools ... HTTP/SSE".
+F7: Package count 36 checked against docs/ecosystem/README.md: every package
+    named on this page appears there and vice versa.
+-->
