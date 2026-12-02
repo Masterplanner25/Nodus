@@ -1,6 +1,8 @@
 # Nodus Style Guide
 
-**Last reviewed:** 2026-09-08, against 5.12.0. Recommendations for humans; the
+**Last reviewed:** 2026-12-02, against 6.1.0: every block was parsed, the
+runnable ones run, and the ones shown as house style checked against `nodus fmt`.
+Recommendations for humans; the
 mechanical rules `nodus fmt` enforces are `FORMAT.md`. §12 deliberately points at
 the formatter rather than restating its rules, which is why the two have not
 drifted.
@@ -93,12 +95,11 @@ Function names should describe actions.
 Use lower_snake_case for fields.
 
 ```nd
-user = {
-    name: "Alice",
-    age: 30,
-    is_active: true
-}
+let user = record {name: "Alice", age: 30, is_active: true}
 ```
+
+Bare-identifier keys make a record; `nodus fmt` writes it with the `record`
+keyword and on one line, as above.
 
 ### Constants
 
@@ -129,14 +130,18 @@ fn example() {
 
 Recommended maximum line length: 100 characters.
 
-Break long expressions across lines.
+Shorten a long expression by naming its parts, not by breaking it across lines.
+A newline ends a statement, so `let result =` at the end of a line, or a
+trailing `+`, is a syntax error (`expression is incomplete`). An expression
+wrapped in parentheses may continue onto the next line, but `nodus fmt` joins it
+back onto one. A call's arguments and a list literal must stay on one line.
 
 Example:
 
 ```nd
-let result =
-    compute_value(a, b, c)
-    + compute_value(d, e, f)
+let first = compute_value(a, b, c)
+let second = compute_value(d, e, f)
+let result = first + second
 ```
 
 ## 6. Spacing Rules
@@ -203,7 +208,6 @@ fn process(value) {
     if (value == nil) {
         return
     }
-
     print(value)
 }
 ```
@@ -213,9 +217,13 @@ condition:
 
 ```nd
 // preferred
-for n in [1, 2, 3, 4, 5] {
-    if (n == 2) { continue }
-    if (n == 4) { break }
+for n in [1i, 2i, 3i, 4i, 5i] {
+    if (n == 2i) {
+        continue
+    }
+    if (n == 4i) {
+        break
+    }
     print(n)
 }
 ```
@@ -248,10 +256,8 @@ let numbers = [1, 2, 3]
 Use records for named fields (bare identifier keys), maps for dynamic key/value pairs (quoted keys).
 
 ```nd
-let config = {
-    host: "localhost",
-    port: 8080
-}
+let config = record {host: "localhost", port: 8080i}
+let headers = {"Content-Type": "application/json"}
 ```
 
 Avoid deeply nested data structures unless necessary.
@@ -264,10 +270,9 @@ Example:
 
 ```nd
 fn load_config(path) {
-    if !exists(path) {
+    if (!exists(path)) {
         throw "missing config"
     }
-
     return read_file(path)
 }
 ```
@@ -345,12 +350,16 @@ value = condition and compute_a() or compute_b()
 Prefer explicit code:
 
 ```nd
+let value = nil
 if (condition) {
     value = compute_a()
 } else {
     value = compute_b()
 }
 ```
+
+Declare `value` before the `if`: a `let` inside a branch is local to that
+branch.
 
 ## 16. Tooling Integration
 
@@ -380,6 +389,8 @@ wrap it in a workflow construct rather than looking for a retry option.
 Idiomatic — retries are a **step option**, declared with `with { … }`:
 
 ```nd
+import "std:http" as http
+
 workflow fetch_with_retry {
     step attempt with { retries: 3, retry_delay_ms: 1000 } {
         let r = http.get(url)

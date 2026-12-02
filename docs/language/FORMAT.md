@@ -1,10 +1,12 @@
 # Nodus Formatting Guide
 
-**Last reviewed:** 2026-09-08, against 5.12.0. Written 2026-03-15 for v1.0 and
-unreviewed until now, so the style rules had not heard of `match`, `break`,
-`continue`, compound assignment or the orchestration blocks, and the node-coverage
-section named 45 of the 66 AST nodes. Both corrected; the rules below were
-checked by running `nodus fmt` rather than by reading it.
+**Last reviewed:** 2026-12-02, against 6.1.0, by running `nodus fmt` on input
+exercising each rule. That review corrected the map rule (unquoted keys are a
+record), a return type of `Int` (a syntax error since 6.0.0), and where a
+trailing comment lands, and added rules for annotations, `else if`, `match`
+arms, option blocks and step-modifier order, which formatted correctly but were
+not written down. The 2026-09-08 review (against 5.12.0) had added `match`,
+`break`, `continue`, compound assignment and the orchestration blocks.
 
 This document defines the official formatting style for Nodus and the scope of `nodus fmt`.
 
@@ -20,7 +22,10 @@ This document defines the official formatting style for Nodus and the scope of `
 - The one exception is a **function expression**: `let g = fn(a) { a + 1i }` keeps
   its single-statement body inline, because expanding it would break the
   expression it sits inside out over four lines for no gain.
-- Blank lines: one blank line between top-level function declarations and after import groups.
+- Blank lines: one blank line before and after each top-level `fn` (and
+  `extern`), and after import groups. None is added around a `workflow` or
+  `goal`, and blank lines you wrote elsewhere are removed: three blank lines
+  between two `let`s become none.
 - Imports:
   - `import "path"`
   - `import "path" as alias`
@@ -31,26 +36,53 @@ This document defines the official formatting style for Nodus and the scope of `
   - `export { a, b }`
   - `export { a, b } from "path"`
 - Lists: `[a, b, c]`
-- Maps: `{key: value, other: value}`
+- Maps: `{"key": value, "other": value}`. Keys are quoted; unquoted keys make a
+  record, which `fmt` writes with the `record` keyword (below), so
+  `{name: "a"}` becomes `record {name: "a"}`.
+- `with { ... }` and `budget { ... }` option blocks keep a space inside the
+  braces: `with { merge: "sum" }`, `with { retries: 2, retry_delay_ms: 10 }`.
+- Type annotations: `let total: int = 5i`, `fn add(a: int, b: int) -> int`,
+  `extern host_fn(a: int) -> string`. Type names are lower-case; since 6.0.0
+  an unknown one (`Int`) is a syntax error, so `fmt` refuses the file.
+- Function annotations go on their own line above `fn`, and `export` moves onto
+  the annotation's line:
+  ```
+  export @retry(max_attempts: 3)
+  fn risky() {
+      return 1i
+  }
+  ```
+- String interpolation is kept as written: `"v=\(typed)"`.
 - Control flow:
-  - `if (cond) { ... } else { ... }`
+  - `if (cond) { ... } else { ... }`, and `} else if (cond) {` for a chain
   - `while (cond) { ... }`
   - `for (init; cond; inc) { ... }`
   - `for x in items { ... }`
   - `break` / `continue` (v4.1.0)
-  - `match value { ... }` — an expression, so it also formats in `let` position (v4.1.0)
+  - `match value { ... }` — an expression, so it also formats in `let` position
+    (v4.1.0). One arm per line, each ending in a comma:
+    ```
+    let k = match typed {
+        5i => "five",
+        _ => "other",
+    }
+    ```
   - `try { ... } catch e { ... } finally { ... }` — the parser accepts
     `catch (e)` too, and `fmt` normalises both to the unparenthesised form
 - Compound assignment: `x += 1i`, and likewise `-=`, `*=`, `/=` (v4.0.1)
 - Orchestration blocks — `workflow`, `goal`, `step`, `state`, and the goal
-  `until` / `budget` clauses — format as nested blocks like any other. The
-  step-level modifiers `after`, `each … in …`, `when`, `compensates` and
-  `with { … }` stay on the declaration line.
+  `until` / `budget` / `retry from` clauses — format as nested blocks like any
+  other. A workflow's parameters stay on its line (`workflow w(mode) {`), as do
+  a state cell's options (`state total = 0i with { merge: "sum" }`). The
+  step-level modifiers stay on the declaration line in this order:
+  `compensates`, `each … in …`, `after`, `when`, `with { … }`.
+  Inside a step, `checkpoint "label"` and `action ...` are statements like any
+  other.
 - Function calls: `name(arg1, arg2)`
 - Anonymous functions (FnExpr):
   - No params, empty body: `fn() {}`
   - Single-statement body: `fn(a, b) { a + b }` (inline)
-  - With return type: `fn(a) -> Int { return a + 1 }` (inline)
+  - With return type: `fn(a) -> int { return a + 1i }` (inline)
   - Multi-statement body formatted as a block:
     ```
     fn(a, b) {
@@ -58,14 +90,26 @@ This document defines the official formatting style for Nodus and the scope of `
         stmt2
     }
     ```
-  - As a call argument: `spawn(fn() { work() })`, `coroutine(fn(x) { x + 1 })`
+  - As a call argument: `spawn(fn() { work() })`, `coroutine(fn() { work() })`
+    (a coroutine's function takes no arguments)
 - Field assignment (FieldAssign): `obj.field = value`
 - Record literals (RecordLiteral): `record {name: "alice", age: 30}`
 - Trailing newline: files always end with a single newline.
 
 ## Comment Policy
 
-`nodus fmt` preserves line comments (`# ...` and `// ...`) by attaching them to the next statement. Trailing end-of-line comments are preserved and, by default, moved to their own line after the statement for deterministic output. Use `--keep-trailing` to keep them inline when possible.
+`nodus fmt` preserves line comments (`# ...` and `// ...`) by attaching them to the next statement. Trailing end-of-line comments are preserved too, but by default one is moved onto its own line **above the next statement**, so it ends up reading as a comment on that statement rather than the one it was written beside:
+
+```
+let x = 1 // c1          let x = 1
+fn g() { return 1 }  ->
+                         // c1
+                         fn g() {
+                             return 1
+                         }
+```
+
+Use `--keep-trailing` to keep them inline when possible.
 
 ## Formatter Regression Policy
 

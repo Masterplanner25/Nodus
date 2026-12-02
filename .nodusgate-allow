@@ -125,16 +125,13 @@ blockhash:docs/guide/standard-library.md:822703bb54e3
 # workflows-and-tasks.md — intentional WRONG/RIGHT record-vs-map error demo
 blockhash:docs/guide/workflows-and-tasks.md:a8c62f3b6461
 
-# STYLE_GUIDE.md — illustrative style fragments (undefined context vars/functions,
-# intentional paren-less control-flow snippets, multiline line-length demo)
-blockhash:docs/language/STYLE_GUIDE.md:3bf4c821423e
-blockhash:docs/language/STYLE_GUIDE.md:680944716d8d
-blockhash:docs/language/STYLE_GUIDE.md:41cf842bbfd4
-blockhash:docs/language/STYLE_GUIDE.md:74d40c269951
+# STYLE_GUIDE.md — illustrative style fragments that call helpers they do not
+# define (`compute_value`, `condition`, `compute_a`, ...). Re-reviewed 2026-12-02;
+# the blocks that only needed parentheses or a `let` were fixed, not listed.
+blockhash:docs/language/STYLE_GUIDE.md:b6aed4442b5b
+blockhash:docs/language/STYLE_GUIDE.md:44f0d71e88a9
 blockhash:docs/language/STYLE_GUIDE.md:33f59c8bae39
 blockhash:docs/language/STYLE_GUIDE.md:27097469c0ee
-blockhash:docs/language/STYLE_GUIDE.md:993f66e324a5
-blockhash:docs/language/STYLE_GUIDE.md:d386a172dc1d
 blockhash:docs/language/STYLE_GUIDE.md:afea2dd1d8b4
 
 # EMBEDDING.md — 'log' is a host-registered function (see preceding Python block), not a builtin
@@ -150,10 +147,6 @@ blockhash:docs/runtime/EMBEDDING.md:a1e94c8e2b8d
 blockhash:docs/guide/modules-and-imports.md:4d65d2486b6f
 blockhash:docs/guide/modules-and-imports.md:dd90da2bd2b5
 
-
-# STYLE_GUIDE.md §18 — the retry idiom needs an http URL and drives a workflow;
-# shown for shape, not runnable in the gate
-blockhash:docs/language/STYLE_GUIDE.md:c35b85052e78
 
 # --- docs/migration/ ---------------------------------------------------------
 # The migration docs joined the scan when v6.0-staged-flips.md was written: they
