@@ -68,7 +68,9 @@ Source Code
 -> Parser
 -> AST
 -> Bytecode Compiler
--> Stack-based VM
+-> Bytecode Optimizer (default since 5.17.0; `--no-opt`)
+-> Stack-based VM, which runs eligible functions compiled to Python
+   (default since 5.19.0; `--no-compile`)
 
 ---
 
@@ -100,9 +102,27 @@ All v1.0 near-term goals are complete as of v2.1.0:
 - Package management (`nodus install`, `nodus publish`, registry auth) ✅
 - Stability policy published (`docs/governance/STABILITY.md`) ✅
 
-## Current Release (v4.1.1)
+## Since 4.1
 
-Shipped 2026-08-05 on PyPI (`pip install nodus-lang`).
+The current release is on PyPI (`pip install nodus-lang`; `nodus --version`
+prints yours). `CHANGELOG.md` is the full record, and
+`docs/migration/what-can-stop-working.md` lists each change since 5.0.0 that
+can break a working setup. In outline:
+
+- **5.0.0** made embedded runtimes deny subprocess, network and environment
+  access unless granted.
+- **5.x** added durable workflow state (a SQLite store, park and resume,
+  `durable_spawn`), `goal ... over ...` with a budget and stopping condition,
+  timers a program drives itself (`std:loop`, `sleep_until`), a bytecode
+  optimizer, and compile-to-Python, on by default from 5.19.0. `let` became
+  lexical in 5.17.0.
+- **6.0.0** turned seven behaviours that warned through 5.x into errors and
+  removed four deprecated surfaces, with no new features
+  (`docs/migration/v6.0-staged-flips.md`).
+
+## 4.x release history
+
+Shipped on PyPI; v4.1.1 on 2026-08-05.
 
 v4.0 cycle highlights:
 - v4.0.0: AI-native stdlib (std:tool, std:identity, std:effects, std:sys, std:memory, std:retry, std:circuit_breaker), HandlerContract infrastructure, full ecosystem of 35 companion packages
@@ -121,12 +141,13 @@ v4.1 cycle highlights:
 
 Previous: v3.0.2 (shipped 2026-05-25; eval score 7.57/10).
 
-## v5.0 (planned)
+## Library ecosystem
 
-Long-term roadmap for Tier 2 infrastructure libraries and Tier 3 agent
-runtime libraries. 10 deferred items tracked on the v5.0 milestone. See
-`docs/governance/LIBRARY_ECOSYSTEM.md` for the three-tier library
-ecosystem architecture.
+The roadmap for Tier 2 infrastructure libraries and Tier 3 agent runtime
+libraries is in `docs/governance/LIBRARY_ECOSYSTEM.md`, which describes the
+three-tier architecture. (This section was "v5.0 (planned)" until 5.0.0
+shipped on 2026-08-17; milestones are no longer used, and open work is
+tracked as issues.)
 
 ## Bootstrapping
 
@@ -171,7 +192,8 @@ history.
 The rest of this section is the throughput record that led there.
 
 - **Throughput (the record).** Self-hosting means the compiler compiling itself, and the
-  pipeline is ~2,300 lines of lexer/parser/AST plus ~1,900 lines of compiler.
+  pipeline was then ~2,300 lines of lexer/parser/AST plus ~1,900 lines of
+  compiler (today `examples/selfhost/` holds 4,817 lines, optimizer included).
   Measured 2026-11-11 on CPython 3.11 and PyPy 7.3 (3.11), best of three, with
   instruction counts from the VM's own counter:
 

@@ -156,6 +156,30 @@
 
 ### Tooling
 
+- **`docs/language/` checked against 6.1.0 by running its claims.**
+  `LANGUAGE_SPEC.md` had never been reviewed. It said `nodus check` does not
+  check types and that a `--strict` flag would; `nodus check` does check them,
+  unannotated variables included, and there is no `--strict`. It also listed
+  eight type names of ten, required `catch` before `finally`, said every
+  non-string throw keeps its payload (ints, floats and bools do not), listed
+  eight of the VM's error kinds, called an import cycle a syntax error, claimed
+  an import-depth limit that nothing enforces, showed task options as a record
+  `task` refuses, required both goal budget bounds, and said `std:async.parallel`
+  runs the event loop. It gains string interpolation, comments, record `==`,
+  `@exactly_once` / `@retry`, `extern`, the `run_loop()` rule, `spawn(fn)` and the
+  newer workflow forms (parameters, `each`, `when`, `compensates`, state options,
+  `on` / `allow_failure` / `returns`). `DESIGN.md` described compile-time,
+  flattened imports, replaced by runtime module objects in 0.4.0, and a compiler
+  with "minimal optimization"; `LANGUAGE_VISION.md` called 4.1.1 current and 5.0
+  planned. `FORMAT.md` gave the map rule with unquoted keys (a record), an `Int`
+  return type (a syntax error since 6.0.0) and the wrong place for a trailing
+  comment, and now states the rules for annotations, `match`, `else if`, option
+  blocks and step-modifier order. Four `STYLE_GUIDE.md` examples did not parse
+  or run. Two bugs were found and filed, not fixed here: at module top level a
+  block's `let` overwrites an existing global (#1101), and `rt.typeof(1.0)`
+  returns `"int"` (#1102). The stability index's annotations row and
+  `nodus stability` no longer point at `--strict`.
+
 - **`docs/migration/what-can-stop-working.md`: every change since 5.0.0 that
   can break a working setup, release by release.** The table was in
   `.claude/commands/release-sequence.md`, a maintainer file that

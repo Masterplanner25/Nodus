@@ -120,7 +120,7 @@ SUMMARY: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
         "`action` expressions in steps",
         "`durable_spawn(key, fn, args)`, `checkpoint` in a function",
     )),
-    ("Experimental", "Type annotations", "accepted and kept in the AST; not enforced", (
+    ("Experimental", "Type annotations", "not enforced at run time; nodus check reports mismatches", (
         "Optional type annotations",
     )),
     ("Experimental", "Standard library", "every other std: module -- std:http, std:subprocess, std:env,", (

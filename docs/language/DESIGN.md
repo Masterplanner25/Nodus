@@ -25,7 +25,8 @@ Example implications:
 
 - a simple stack-based VM
 - explicit AST structures
-- minimal hidden compiler behavior
+- no hidden compiler behavior: the optimizer and compile-to-Python keep a
+  program's meaning, and each can be switched off
 - deterministic formatting
 
 The goal is that contributors should be able to understand the entire runtime without needing deep compiler theory.
@@ -85,9 +86,8 @@ they are easy to add and feel helpful. They are rejected because:
    identity blurs into "general-purpose language with retry built in
    everywhere."
 
-The orchestrating layer (workflows, channels, future stdlib helpers in a
-std:retry namespace if real demand surfaces) handles retry. The
-capability layer stays narrow.
+The orchestrating layer (workflows, channels, and `std:retry`, which
+shipped in 4.0.0) handles retry. The capability layer stays narrow.
 
 This boundary applies to all orchestration concerns, not just retry:
 rate limiting, circuit breaking, fan-out/fan-in patterns, conditional
@@ -95,9 +95,8 @@ execution, partial-failure recovery. All are workflow concerns. All
 compose capabilities; none extend them.
 
 See LANGUAGE_VISION.md principle #6 (Orchestration Composes; Capabilities
-Don't) for the positioning framing, and the eventual
-docs/governance/STDLIB_PHILOSOPHY.md (Phase 4 deliverable) for the
-full stdlib-design rules.
+Don't) for the positioning framing, and
+`docs/governance/STDLIB_PHILOSOPHY.md` for the stdlib-design rules.
 
 ## 2. Why a Bytecode VM
 
@@ -159,45 +158,34 @@ Reasons for explicit closure support:
 
 The closure system was designed to be explicit in the VM rather than implicit in the runtime to maintain predictable execution behavior.
 
-## 5. Why Imports are Compile-Time
+## 5. Why Imports are Runtime Module Objects
 
-Currently, imports are resolved during compilation rather than execution.
+Before 0.4.0, imports were resolved at compile time: the compiler flattened
+every module into one program and rewrote identifiers to module-qualified
+names. That kept the VM simple, with no module loader and every name resolved
+before execution, but it gave poor module isolation, made incremental
+compilation hard, and ruled out loading a module dynamically.
 
-This approach simplifies the runtime because:
+0.4.0 replaced it with a runtime module loader, and that is still the design:
 
-- the VM does not need a module loader
-- global name resolution is finalized before execution
-- bytecode instructions remain simpler
+- each module compiles and runs once, in its own global namespace, and is cached
+- `import "./m.nd" as m` binds `m` to a module object; `m.name` reads its
+  export at runtime, and a name the module does not export is a
+  `Missing module export` error
+- `export { ... }` decides what other modules can see; names are not rewritten
 
-The compiler rewrites identifiers to module-qualified names during the import resolution phase.
-
-However, this approach introduces several tradeoffs.
-
-### Tradeoffs of Compile-Time Imports
-
-Advantages:
-
-- simpler VM implementation
-- easier static analysis
-- deterministic compilation
-
-Disadvantages:
-
-- limited module isolation
-- more difficult incremental compilation
-- reduced flexibility for dynamic module loading
-
-Future versions of Nodus may move toward runtime module objects to improve scalability.
+The cost is a loader in the runtime, and that names resolve at load time
+rather than compile time. In exchange, a module is isolated from its importers,
+its compiled bytecode can be cached on its own, and the same mechanism serves
+the stdlib, project files and installed packages. `LANGUAGE_SPEC.md` (Imports)
+has the details.
 
 ## 6. Why the Compiler is Simple
 
-The compiler currently performs minimal optimization.
-
-Intentional design choices include:
+The compiler itself stays simple:
 
 - simple AST lowering
 - lightweight bytecode generation
-- limited optimization passes
 
 This approach improves:
 
@@ -205,7 +193,21 @@ This approach improves:
 - debugging clarity
 - implementation stability
 
-Heavy compiler optimizations are typically unnecessary for scripting languages focused on automation.
+Speed is added after it, in stages that do not change what a program means,
+and each can be switched off to compare:
+
+- **The bytecode optimizer** (default since 5.17.0) folds constants using the
+  VM's own operator handlers, fuses common instruction sequences, and removes
+  dead code and redundant stack operations. `--no-opt` disables it.
+- **Compile-to-Python** (default since 5.19.0) translates eligible functions to
+  Python for the VM to call. Output, errors, stack traces, instruction counts
+  and limits are the same either way. `nodus run --no-compile`,
+  `NodusRuntime(compile_functions=False)` or `NODUS_COMPILE_FUNCTIONS=0` turns
+  it off.
+
+Keeping those stages separate from the compiler is what lets the simple
+compiler stay simple: a program has one meaning, set by the compiler, and the
+later stages are held to it.
 
 ## 7. Why Orchestration Exists in the Runtime
 
@@ -272,7 +274,9 @@ Advanced capabilities are implemented in runtime services rather than expanding 
 
 ### Early Architecture vs Long-Term Scalability
 
-Some early design decisions (such as module flattening) simplified initial development but may need to evolve as the system grows.
+Some early design decisions simplified initial development and then had to
+evolve. Module flattening is the example: imports were resolved at compile
+time until 0.4.0 replaced them with runtime module objects (section 5).
 
 Documenting these decisions ensures future changes remain intentional rather than accidental.
 

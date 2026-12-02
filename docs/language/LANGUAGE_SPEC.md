@@ -1,5 +1,15 @@
 ﻿# Nodus Language Spec
 
+**Last reviewed:** 2026-12-02, against 6.1.0, by running each section's
+claims; the first review this document has had. It corrected the type-checking
+section (`nodus check` does check types; there is no `--strict`), the type-name
+list, `try`/`finally`, thrown payloads, error kinds, import cycles, a removed
+import-depth limit, task options, goal budgets and `std:async`, and added
+interpolation, comments, record `==`, function annotations, `extern`, the
+`run_loop()` rule and the newer workflow forms. It found two bugs, filed as
+#1101 (top-level block scoping) and #1102 (`rt.typeof`). The built-in, stdlib and CLI lists are deliberately partial and say
+where the full ones are.
+
 ## Language Identity
 
 Nodus is an **orchestration DSL**. Every feature in this spec exists to serve one
@@ -21,10 +31,10 @@ wires tool calls, and expresses business logic as workflow steps with checkpoint
 - `{key: value}` is a record; `{"key": value}` is a map. This is intentional and
   unambiguous (disambiguated by key syntax, not value content).
 - `42i` is an integer; `42` is a float. No automatic promotion from integer context.
-- Type annotations are hints for tooling and documentation. They do not change
-  runtime behavior. This is a deliberate design position — Nodus is dynamically
-  typed at runtime, and a `--strict` type-checking mode is the forward direction
-  for static analysis, not enforcement baked into the language.
+- Type annotations do not change runtime behavior. This is a deliberate design
+  position — Nodus is dynamically typed at runtime. Type checking lives in
+  tooling: `nodus check` reports the mismatches it can infer (see Static Types),
+  and `nodus run` does not consult annotations.
 
 ---
 
@@ -34,6 +44,8 @@ Stability: Stable (v3.0).
 - int (integer literal suffix `i`: `42i`, `0i`, `-1i`; `type()` returns `"int"`; large integers stay exact)
 - bool (`true`, `false`)
 - string (double-quoted with escapes: `\\`, `\"`, `\n`, `\t`, `\r`, `\0`, `\xHH`, `\uXXXX`)
+  - `\(expr)` interpolates any expression: `"total: \(a + b)"`. Use it rather
+    than `print`ing several values, since `print` takes one argument.
   - `\xHH` — hex byte (two hex digits, e.g. `\x41` → `A`)
   - `\uXXXX` — Unicode code point (four hex digits, e.g. `\u03B1` → `α`)
   - All escape errors (unterminated, unsupported, or malformed `\x`/`\u`) are reported as `LangSyntaxError` with source line and column.
@@ -48,6 +60,12 @@ Stability: Stable (v3.0).
 - `{ key: value }` — **record** (bare identifier key; shorthand for `record { key: value }`)
 - `{ (expr): value }` — **map** with the runtime value of `expr` as the key
 - Using a bare identifier as a map key is a **parse error** naming both correct forms.
+
+**Equality.** `==` on two records compares their fields (since 6.0.0, #545):
+two distinct records with equal fields are `==`. To test identity, compare a
+unique field. Lists and maps compare by contents as before.
+
+**Comments** are line comments, `// ...` or `# ...`.
 
 **Record vs map access:**
 - **record** — dot-access only: `r.name`, `r.field = value`. Methods called as `obj.method()`.
@@ -74,6 +92,11 @@ Scope (#957):
   outer `x`, and `let [a, b] = [b, a]` swaps.
 - A `let` inside a block shadows the outer name for the rest of that block
   only. After the block, the outer binding is visible again, unchanged.
+  **At module top level this does not hold today**
+  ([#1101](https://github.com/Masterplanner25/Nodus/issues/1101)): a block's
+  `let` of a name that is already a global overwrites the global. Inside a
+  function it shadows as described. Until #1101 is fixed, use a different name
+  in top-level blocks.
 - A function literal bound by `let` can call itself by that name:
   `let fact = fn(n) { ... fact(n - 1i) ... }`.
 - Two such closures cannot call each other, because the second is not
@@ -132,6 +155,23 @@ Stability: Stable.
 - `return expr` or bare `return` (`nil`)
 - Recursion supported.
 
+**Function annotations.** `@exactly_once` and `@retry(max_attempts: 3)` go on
+the line above `fn` and lower to `std:effects` / `std:retry` calls the compiler
+injects; a user `fn` of the same name as that machinery cannot redirect them
+(#411). See [ai-primitives.md](../guide/ai-primitives.md).
+
+**`extern` declarations** name the host functions a program needs (#489):
+
+```
+extern delegate(who: string, task: string) -> string
+```
+
+A file with any `extern` gets strict name resolution, so `nodus check` reports
+an undeclared unknown name as a typo. `NodusRuntime` refuses before executing
+anything if a declared function is not registered. Under `nodus run`, which
+registers no host functions, calling one is a name error that says it was
+declared `extern`.
+
 ## Coroutines
 Stability: Experimental.
 - Create: `let c = coroutine(fn_name)`
@@ -146,6 +186,10 @@ Stability: Experimental.
   coroutine to the scheduler and has nobody to return to (see `run_loop` below).
 - `spawn(coroutine)` schedules a coroutine to run on the event loop and **returns the
   coroutine**, so it can be waited on or cancelled. (It returned `nil` before #157.)
+  `spawn(fn() { ... })` accepts a zero-argument function directly and wraps it in
+  a coroutine for you (#718); `coroutine(fn)` is still the form to use when you
+  want the handle before spawning. Either way the function must take no
+  arguments.
 - `wait(task)` returns the task's value, driving or suspending as needed (below).
 - `cancel(task)` stops a task, running its `finally` blocks and skipping its `catch`
   blocks. Returns whether it actually stopped something; cancelling a finished or
@@ -168,6 +212,10 @@ is none to invent. That is deliberately asymmetric with `cancel`'s no-op.
   It returns a **list of error strings** for any spawned coroutine that failed, or
   `nil` if none did. That return value is the only way a program can observe such
   a failure.
+- **`run_loop()` belongs to the entry file.** Called from code in an imported
+  module it is a runtime error (since 6.0.0, #1021), because it would drain every
+  coroutine the program has spawned, not only the library's own. A library
+  waits for its own work with `wait(task)`.
 
 **The model is a worker pool, not structured concurrency.** A spawned coroutine
 is independent: there is no parent/child relationship, a spawned coroutine
@@ -191,21 +239,32 @@ Stability: Experimental.
 - Close: `close(ch)` stops future sends. `recv(ch)` on a closed empty channel returns `nil`. Any coroutines blocked in `recv(ch)` at the time of the close are woken and receive `nil`; only coroutines in `suspended` state are eligible to be woken.
 
 ## Static Types
-Stability: Experimental (syntax accepted; enforcement not yet implemented).
+Stability: Experimental (annotations not enforced at runtime; `nodus check` reports mismatches).
 
-Type annotations are optional hints for tooling and human readers. They do not
-change runtime behavior — this is intentional. Nodus is dynamically typed at
-runtime. The type system is designed to add value progressively:
+Type annotations are optional. They do not change runtime behavior — this is
+intentional. Nodus is dynamically typed at runtime: `nodus run` executes a
+program whatever its annotations say.
 
-- **Today:** Annotations are parsed and preserved in the AST. `nodus check`
-  validates syntax but not types. The LSP can use annotations for hover and
-  completion hints.
-- **Forward direction:** `nodus check --strict` will enable type inference and
-  flag assignments that violate declared types. This is tooling-layer enforcement,
-  not language-layer enforcement — the same model as TypeScript or Python `mypy`.
+Checking is tooling-layer, the same model as TypeScript or Python `mypy`.
+`nodus check` infers what types it can and reports the first mismatch as a
+`Type error`, exiting 1:
+
+- a `let` whose annotation disagrees with its value (`let s: string = 5`);
+- a `return` that disagrees with the function's declared return type;
+- a call argument that disagrees with the declared parameter type
+  (`f("x")` for `fn f(a: int)`);
+- an assignment of a different type to a variable whose type it knows, which
+  includes an **unannotated** one inferred from its initializer:
+  `let a = 1i` then `a = "s"` is reported, though `nodus run` accepts it.
+
+Where a type cannot be inferred it is `any`, and nothing is reported. There is
+no `--strict` flag. The LSP uses annotations for hover and completion hints.
 
 Supported type names:
-- `int`, `float`, `string`, `bool`, `list`, `record`, `function`, `any`
+- `int`, `float`, `string`, `bool`, `list`, `map`, `record`, `function`, `nil`, `any`
+
+Since 6.0.0 any other name is a syntax error that suggests the near miss:
+`fn f(a: strng)` gives `Unknown type name 'strng' -- did you mean 'string'?`.
 
 ```nd
 fn greet(name: string) -> string {
@@ -214,8 +273,7 @@ fn greet(name: string) -> string {
 ```
 
 Programs without annotations are fully valid and run identically to annotated
-programs. The annotation syntax is stable; the enforcement semantics will be
-specified in a design doc before `--strict` ships.
+programs.
 
 ## Iteration Protocol
 Stability: Mostly stable (protocol details may evolve).
@@ -255,12 +313,13 @@ Import resolution:
   - If none found: error naming all candidates tried.
   - If no project manifest is found, `<project_root>` falls back to the importing file's directory.
 - If no extension is provided, resolution checks in order: `.nd`, then `<path>/index.nd`. `.tl` is not resolved since 6.0.0; an import naming a `.tl` file is an import error.
-- Cyclic imports are detected and reported as `LangSyntaxError`.
-- The import chain depth is limited to 100 levels by default (override with the `NODUS_MAX_IMPORT_DEPTH` environment variable). Exceeding the limit raises a `LangSyntaxError` with a clear message rather than a Python `RecursionError`.
-- `nodus run --trace-imports` prints one `[import] Resolved "path" → /abs/path` line to stderr per resolved import. Failed imports print `[import] Failed "path" — <reason>` before the error.
+- Cyclic imports are detected and reported as an import error (`kind = "import"`):
+  `Circular import detected: a.nd -> b.nd -> a.nd`.
+- `nodus run --trace-imports` prints one `[import] Resolved "path" -> /abs/path` line to stderr per resolved import, and `[import] Cache hit ...` for a module already loaded. Failed imports print `[import] Failed "path" — <reason>` before the error.
 
 ## Projects And Packages
-Stability: Experimental (git-only, may change).
+Stability: Experimental (may change). Dependencies install from git or a local
+path; `nodus publish` / `login` and `NODUS_REGISTRY_URL` talk to a registry.
 - Manifest file: `nodus.toml`
 - Lock file: `nodus.lock`
 - Installed dependencies live under `.nodus/modules/`
@@ -292,7 +351,7 @@ import "std:async" as async
 async.sleep(50i)
 ```
 
-Thirteen stdlib functions share a builtin name (`sleep`, `len`, `exists`,
+Fourteen stdlib functions share a builtin name (`sleep`, `len`, `exists`,
 `keys`, `spawn`, `task`, …), and the namespace form is how all of them are meant
 to be reached. A module-level `fn` of the same name in your own file is a
 different question and is unaffected: it is resolved *before* builtins.
@@ -320,8 +379,16 @@ Module visibility rules:
 
 ## Built-ins
 Stability: Mixed. Core built-ins stable; orchestration/tooling built-ins experimental.
+
+The list below is the core set, not every builtin. Others are documented where
+they belong: `wait`, `cancel`, `sleep_until`, `spawn_after` and `durable_spawn`
+under Coroutines and [std:loop](../guide/standard-library.md); the `str_*`,
+`math_*` and list helpers (`range`, `copy`, `count`, `index_of`, `chr`, `ord`, ...)
+through their stdlib modules in
+[standard-library.md](../guide/standard-library.md). The authoritative set is
+`BUILTIN_NAMES` in `src/nodus/builtins/nodus_builtins.py`.
 - `clock()`
-- `type(x)` — returns `"float"` for floats, `"int"` for integer values (`42i`), `"bool"`, `"string"`, `"nil"`, `"list"`, `"map"`, `"record"`, `"function"`, `"error"`. Use `rt.typeof(x)` from `std:runtime` for the internal runtime type name.
+- `type(x)` — returns `"float"` for floats, `"int"` for integer values (`42i`), `"bool"`, `"string"`, `"nil"`, `"list"`, `"map"`, `"record"`, `"function"`, `"error"`, and for runtime objects `"channel"`, `"coroutine"`, `"task"`, `"graph"`, `"bytes"`. Use `rt.typeof(x)` from `std:runtime` for the internal runtime type name.
 - `str(x)`
 - `len(x)` for list/map/string
 - `substring(s, start, end)` — the characters from `start` up to, not
@@ -364,7 +431,7 @@ Stability: Mixed. Core built-ins stable; orchestration/tooling built-ins experim
 - `send(channel, value)`
 - `recv(channel)`
 - `close(channel)`
-- `task(fn, deps)` creates a task node (deps can be a task, list, or a map like `{ deps: [...], timeout_ms: 50, worker: "gpu", worker_timeout_ms: 1000 }`)
+- `task(fn, deps)` creates a task node (deps can be a task, list, or a map like `{"deps": [...], "timeout_ms": 50, "worker": "gpu", "worker_timeout_ms": 1000}`; the keys must be quoted, since `{deps: ...}` is a record and is refused)
   - **`name` names the step (#679).** A named generated step is indistinguishable
     from a declared one: it appears in the run result's `steps` map and in
     `plan_graph` output by name. Without a name the step has **no entry** in
@@ -403,6 +470,11 @@ Stability: Mixed. Core built-ins stable; orchestration/tooling built-ins experim
 - `runtime_event_count()`
 
 ## Standard Library Modules
+
+The functions below are the ones whose behaviour the language depends on, not
+every export. [standard-library.md](../guide/standard-library.md) is the full
+reference and covers every module in `src/nodus/stdlib/`.
+
 - `std:strings`
   - `upper(string)`
   - `lower(string)`
@@ -461,7 +533,7 @@ Stability: Mixed. Core built-ins stable; orchestration/tooling built-ins experim
   - `module_fields(module)`
   - `stack_depth()` returns the current function call depth
   - `stack_frame(index)` returns a record with `name`, `module`, `path`, `line`, and `column`
-  - `typeof(value)` returns `int`, `float`, `string`, `bool`, `list`, `record`, `module`, `function`, `nil`, or `map`
+  - `typeof(value)` returns `int`, `float`, `string`, `bool`, `list`, `record`, `module`, `function`, `nil`, `map`, or a runtime object's kind (`channel`, `coroutine`, `task`, `graph`). It reports a whole-number float such as `1.0` as `int` where `type()` says `float` ([#1102](https://github.com/Masterplanner25/Nodus/issues/1102)); use `type()` to tell ints from floats
   - `tasks()` returns a list of tracked coroutine tasks
   - `task(id)` returns task metadata or `nil`
   - `scheduler()` returns scheduler counters and queue sizes
@@ -487,8 +559,12 @@ Stability: Mixed. Core built-ins stable; orchestration/tooling built-ins experim
   - for an **absolute** deadline, the global builtin `sleep_until(deadline_ms)` waits
     until the scheduler's clock reaches an instant, and `spawn_after(ms, fn)` defers a
     spawn. `std:loop` builds `every`/`until`/`run_after` on top of them (#182)
-  - `parallel(tasks)` spawns all tasks (functions or coroutines) and runs the event loop
-  - `series(tasks)` runs tasks sequentially via the event loop
+  - `parallel(tasks)` spawns all tasks (functions or coroutines) and returns when
+    they have all settled
+  - `series(tasks)` runs tasks one after another
+  - Neither runs the whole event loop (since 5.21.0, #1021): other coroutines the
+    caller spawned may still be pending when they return; `wait(task)` or
+    `run_loop()` in the entry file finishes those
   - `queue()` returns a new channel
   - `worker_pool(worker, count)` returns a jobs channel serviced by `count` workers
   - `pipeline(stages)` returns `{input, output}` channels connected by stage functions
@@ -663,6 +739,37 @@ Supported step options:
 - `cache_key`
 - `worker`
 - `worker_timeout_ms`
+- `returns` — the step's declared output type, as a quoted name
+  (`returns: "int"`), checked by `nodus check`
+- `on` — the upstream outcomes the step runs on, e.g.
+  `on: ["completed", "failed"]` for a rollback that runs either way
+- `allow_failure` — the run tolerates this step failing
+
+An unknown key is a syntax error naming it.
+
+### More workflow forms
+
+Each is specified, with examples, in
+[workflows-and-tasks.md](../guide/workflows-and-tasks.md) (section in brackets).
+
+- **Parameters** (§3.2): `workflow build(mode) { ... }` makes one workflow
+  with several variants; steps read `mode` like any name.
+- **Mapped steps** (§3.3): `step render each page in discover { ... }` runs the
+  body once per item of a dependency's list.
+- **Conditional steps** (§4.2): `step fetch after gate when reached("fresh") { ... }`.
+- **Compensation** (§8.1): `step refund compensates charge { ... }` runs to undo
+  `charge` when the run fails.
+- **State options** (§4.0): `state total = 0i with { merge: "sum" }`.
+  - `merge` says how concurrent writes combine: `"sum"`, `"append"`, `"union"`,
+    `"once"` (a second concurrent writer is an error), or `"any"` for
+    deliberate last-write-wins. Since 6.0.0, two unordered steps writing one
+    cell without a `merge`, losing an update, fail the run.
+  - `durable: false` leaves the cell out of checkpoints, for a value such as a
+    client handle that cannot be saved.
+  - `barrier: true` makes readers of the cell wait for every step that writes it.
+
+The result's `statuses` map gives each step one of `completed`, `failed`,
+`upstream_failed`, `skipped`, `omitted`, `cancelled` or `abandoned`.
 
 ### `worker` requires a dispatcher
 
@@ -717,8 +824,9 @@ goal reach_quality over tune {
   parentheses. The label is a string literal, matching `checkpoint`'s own rule;
   that is what makes the check below exact.
 - **A checkpoint the workflow never records is a compile error.**
-- `budget { max_iterations: N, deadline_ms: M }` is **mandatory**; both bounds
-  are required. Exhausting it returns an err record with
+- A `budget { ... }` is **mandatory**, and must set at least one of
+  `max_iterations`, `deadline_ms` and `limits` (a map of named resource bounds,
+  e.g. `limits: { tokens: 100 }`). Exhausting it returns an err record with
   `payload.category: "budget_exhausted"`, never a result map.
 - Each pass resumes the workflow from a checkpoint, so `state` carries forward.
 - `over`, `until`, `budget`, `reached` and `retry` are contextual keywords —
@@ -828,7 +936,7 @@ memory.keys()              // sorted key list
 
 ### Rules
 
-- Keys must be non-empty strings. Passing any other type raises a runtime `TypeError`.
+- Keys must be non-empty strings. Passing any other type is a `type` error (`Memory keys must be non-empty strings`).
 - Values must be JSON-safe (strings, numbers, booleans, nil, lists, maps of the above).
 - `memory.get` on a missing key returns `nil` — it is not an error.
 - `memory.has` checks key existence; it returns `true` even when `nil` is stored under the key.
@@ -905,7 +1013,12 @@ Workers are considered dead if they stop heartbeating for longer than the heartb
 ## Files and CLI
 - Primary source extension: `.nd`
 - Legacy `.tl` is not accepted since 6.0.0: `nodus run x.tl` exits 1 asking for the rename to `.nd`.
-- CLI: `nodus run script.nd`, `nodus run`, `nodus repl`, `nodus check script.nd`
+- CLI: `nodus run script.nd`, `nodus run`, `nodus repl`, `nodus check script.nd`.
+  This section covers the commands that bear on the language; `nodus --help`
+  lists every command, and `nodus <command> --help` every flag it takes.
+- **`nodus run` has a 200 ms default deadline and a 10,000,000-instruction step
+  budget.** `--time-limit N` (seconds) and `--step-limit N` raise them; a program
+  that stops early with `Execution timed out` usually needs `--time-limit`.
 - Dependency graph inspection: `nodus deps`
 - Cache maintenance: `nodus cache clear`
 - Bytecode optimization runs automatically during compilation. It folds constant
@@ -917,7 +1030,7 @@ Workers are considered dead if they stop heartbeating for longer than the heartb
   instructions a breakpoint binds to.
 - Between v1.0 and #964 the optimizer was disconnected, and `--no-opt` changed
   nothing.
-- `nodus run` compiles hot functions to Python, by default since 5.19.0 (#173).
+- `nodus run` compiles hot functions to Python, by default since 5.19.0 (#976).
   `nodus run --no-compile` runs everything interpreted, as do
   `NodusRuntime(compile_functions=False)` and `NODUS_COMPILE_FUNCTIONS=0`; the
   variable, when set, decides for every VM in the process. `--compile` is still
@@ -1013,8 +1126,8 @@ Inside a `catch` block, the caught error record has these fields:
 | Field | Type | Description |
 |-------|------|-------------|
 | `err.message` | string | Human-readable error description (always present). |
-| `err.kind` | string | Error category. VM kinds: `"type"`, `"key"`, `"index"`, `"name"`, `"call"`, `"runtime"`, `"sandbox"`, `"thrown"`. Stdlib kinds (v3.0): `"io_error"`, `"parse_error"`, `"type_error"`, `"value_error"`, `"math_error"`, `"path_error"`, `"internal_error"`. |
-| `err.payload` | any | Original thrown value for non-string throws; `nil` for runtime errors and string throws. **Always present** (never absent). |
+| `err.kind` | string | Error category. VM kinds: `"type"`, `"key"`, `"index"`, `"name"`, `"call"`, `"runtime"`, `"math"` (e.g. `1i / 0i`), `"value"`, `"sandbox"`, `"thrown"`; from the scheduler, `"timeout"`, `"deadlock"` and `"cancelled"` (`wait` on a cancelled task); from the loader, `"import"` (e.g. a circular import) and `"compile"`; `"circuit_open"` from `std:circuit_breaker`. Stdlib kinds (v3.0): `"io_error"`, `"parse_error"`, `"type_error"`, `"value_error"`, `"math_error"`, `"path_error"`, `"internal_error"`. Workflow and goal failures use `"workflow_error"` / `"goal_error"`. |
+| `err.payload` | any | The original thrown value for a structured throw (record, list, map); `nil` for runtime errors and for a thrown string, int, float or bool. **Always present** (never absent). |
 | `err.path` | string | Source file path where the error occurred; empty string if unavailable. |
 | `err.line` | int | Source line number; `0` if unavailable. |
 | `err.column` | int | Source column number; `0` if unavailable. |
@@ -1023,7 +1136,8 @@ Inside a `catch` block, the caught error record has these fields:
 All explicit `throw` statements set `err.kind = "thrown"`, regardless of value type.
 The difference is in `err.payload`:
 - String throw (`throw "msg"`): `err.message` contains the string; `err.payload` is `nil`.
-- Non-string throw (`throw record { ... }`): `err.message` is a generic description; `err.payload` contains the original value.
+- Int, float or bool throw (`throw 5i`): `err.message` is its string form (`"5"`); `err.payload` is `nil`.
+- Structured throw (`throw record { ... }`, a list or a map): `err.message` is the value's string form; `err.payload` contains the original value.
 
 **Stdlib-returned vs VM-thrown err records.** The table above describes err records
 caught inside a `try/catch` block (VM-thrown errors). Stdlib functions like
@@ -1046,7 +1160,9 @@ try {
 
 ### `finally` without `catch`
 
-A `finally` clause is only valid after a `catch` clause. The `catch` block is always required.
+`try { ... } finally { ... }` is valid: the `finally` block runs, and an error
+from the `try` block continues to propagate after it. A `try` needs at least one
+of `catch` and `finally`.
 
 ## Errors
 - Lex errors (unexpected characters, malformed string escapes): `LangSyntaxError` with line/col, raised directly from the lexer.
