@@ -399,7 +399,8 @@ Separable from every line of code above, and landed first. What shipped:
    coroutine" — implying a parent/child await that does not exist. Measured
    behaviour: the trace goes to stderr, the error goes to the *scheduler's* list,
    `coroutine_status()` reports plain `finished`, `run_loop()`'s **return value**
-   is the only way a program can see it, and the run still exits `0`.
+   is the only way a program can see it, and the run still exits `0`. (Measured
+   then; the exit code is `1` since #1117, decided 2026-12-02.)
 3. **`§9.4` added** — the timeout unwind is the one cancellation path, with
    #424's un-preemptable-host-work caveat.
 4. **`LANGUAGE_SPEC.md`** — the same statement normatively, plus `run_loop()`'s

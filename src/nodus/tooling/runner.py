@@ -184,6 +184,24 @@ def _success_result(
     ).to_dict()
 
 
+def _with_spawned_errors(vm: VM, filename: str | None, extras: dict | None) -> dict | None:
+    """Add `spawned_errors` when a spawned coroutine failed unjoined (#1117).
+
+    `NodusRuntime` has reported these since the list existed; the runner, which
+    the CLI uses, did not, so `nodus run` exited 0 after printing the failure.
+    The list is `Scheduler.spawned_failures()`, the same one the embedding reads.
+    """
+    spawned = vm.scheduler.spawned_failures()
+    if not spawned:
+        return extras
+    merged = dict(extras or {})
+    merged["spawned_errors"] = [
+        coerce_error(e, stage="execute", filename=normalize_filename(filename)).to_dict()
+        for e in spawned
+    ]
+    return merged
+
+
 def run_source(
     code: str,
     filename: str | None = None,
@@ -351,7 +369,7 @@ def run_source(
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue() + (vm.scheduler.unrun_task_warning() or ""),
             result=None,
-            extras=extras,
+            extras=_with_spawned_errors(vm, filename, extras),
         ),
         vm,
     )
@@ -482,6 +500,7 @@ def debug_source(
             filename=filename,
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue(),
+            extras=_with_spawned_errors(vm, filename, None),
         ),
         vm,
     )

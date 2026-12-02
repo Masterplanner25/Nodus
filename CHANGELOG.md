@@ -4,6 +4,27 @@
 
 ### Fixes
 
+- **#1117: `nodus run` exits 1 when a spawned coroutine fails with nobody
+  waiting on it.** The failure was printed to stderr and the program carried
+  on to the end, so the run exited 0. A script or CI step testing the exit code
+  read every such failure as success. `nodus run`, `nodus profile` and
+  `nodus debug` now print `Error: N spawned coroutine(s) failed (reported
+  above).` and exit 1. The record is one list,
+  `Scheduler.spawned_failures()`, which the CLI and `NodusRuntime` both read.
+  It is now cumulative for the run. `run_loop()` used to empty it on every
+  call, so an embedded `spawned_errors` lost the failures from any earlier
+  `run_loop()` in the same program. `run_loop()` still returns only the
+  failures from its own loop. A failure joined with `wait(t)` still goes only
+  to the waiter, and an embedded `result["ok"]` is still `true`. `nodus test`
+  still passes a case whose spawned coroutine failed. Reported (open): #1119.
+
+  **Not additive.** This reverses the "exit 0" recorded in
+  `docs/design/v5/06-task-handle.md` and `FAILURE_AND_DEGRADATION_MODEL.md`
+  §9.1; the maintainer decided it on 2026-12-02. A program that tolerates a
+  coroutine failing should catch the error inside the coroutine, or `wait(t)`
+  for the task and catch it there. Reading `run_loop()`'s return value no
+  longer keeps the exit code at 0.
+
 - **#1102: `rt.typeof` returns `"float"` for a whole-number float, as `type()`
   does.** `rt.typeof(1.0)` and `rt.typeof(42)` returned `"int"`: the function
   kept its own copy of `type()`'s classification, and the copy still sorted a

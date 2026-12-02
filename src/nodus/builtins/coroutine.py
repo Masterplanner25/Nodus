@@ -402,14 +402,16 @@ def register(vm, registry) -> None:
             _refuse_library_run_loop(vm)
         on_error = getattr(vm, "on_error", None)
         scheduler = vm.scheduler
-        scheduler._coroutine_errors = []
+        # #1117: the list is the run's record, so it is not emptied here; this
+        # loop reports the failures it added.
+        first_new = len(scheduler._coroutine_errors)
         # ASYNC-MOD-001: restore the caller's module context after the loop, in
         # case the last-resumed coroutine left a swapped context behind.
         _caller_ctx = vm._capture_module_ctx() if hasattr(vm, "_capture_module_ctx") else None
         scheduler.run_loop(on_error=on_error)
         if _caller_ctx is not None:
             vm._restore_module_ctx(_caller_ctx)
-        errors = scheduler._coroutine_errors
+        errors = scheduler._coroutine_errors[first_new:]
         if errors:
             # Return error list so callers can detect partial failure without
             # crashing the session — coroutine isolation is preserved by design.

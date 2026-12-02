@@ -187,7 +187,7 @@ by the verb:
 | driving the work | failure arrives as |
 |---|---|
 | `resume(c)` | **raised** into the caller, catchable |
-| `spawn(c)` + `run_loop()` | collected — stderr, `run_loop()`'s return list, exit 0 |
+| `spawn(c)` + `run_loop()` | collected — stderr, `run_loop()`'s return list, exit 0 (exit 1 since #1117; see below) |
 | `run_workflow(w)` | **returned** in the result map (`failed: ["a"]`) |
 
 **The real argument for D6 is consistency, and it is stronger than the one it
@@ -208,6 +208,13 @@ joiner, not also into `scheduler._coroutine_errors`. An unjoined failure keeps
 today's behaviour byte for byte: stderr trace, scheduler list, `run_loop()`'s
 return value, siblings unaffected, exit 0. `join` is not the first such crossing
 and must not become a precedent for automatic ones.
+
+> **Superseded in part, 2026-12-02 (#1117).** The maintainer reversed the
+> "exit 0": `nodus run` now exits 1 when an unjoined coroutine failed, because a
+> script or CI step testing the exit code read every such failure as success.
+> The rest of the commitment stands. A joined failure still goes only to the
+> joiner, nothing propagates automatically, and an embedded `result["ok"]` is
+> still `true`.
 
 This does not make Nodus structurally concurrent. There is still no parent link,
 no scope, and no automatic propagation — cancelling a joiner does not cancel the

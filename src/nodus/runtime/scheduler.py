@@ -151,6 +151,18 @@ class Scheduler:
         if coroutine.created_time is None:
             coroutine.created_time = runtime_time_ms()
 
+    def spawned_failures(self) -> list:
+        """Every spawned coroutine that failed with nobody waiting on it (#1117).
+
+        Cumulative for the VM's life: `run_loop()` used to empty the list each
+        time it was called, so a program with two loops lost the first loop's
+        failures, and only `NodusRuntime` ever read it. `nodus run` printed the
+        error and exited 0. One list, asked by both doors, as
+        `unrun_task_warning` is (#675). A joined failure (`wait(task)`) belongs
+        to the code that asked for it and is not here.
+        """
+        return list(self._coroutine_errors)
+
     def unrun_task_warning(self) -> str | None:
         """"You spawned and never drove the scheduler" — or None if you did (#675).
 

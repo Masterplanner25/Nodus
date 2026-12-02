@@ -1043,7 +1043,7 @@ Coroutine and concurrency primitives.
 | `sleep(ms)` | Suspend current coroutine for `ms` milliseconds. Returns nil. |
 | — | For an *absolute* deadline rather than a relative delay, see `sleep_until` under [std:loop](#stdloop) — a loop of relative sleeps drifts. |
 | `queue()` | Takes **no arguments**; returns a new channel. A thin alias for `channel()`. |
-| `parallel(tasks)` | Spawn every task in `tasks` and drive until each has settled. Returns nil, *not* a list of results. A failing task is reported and the others still run. |
+| `parallel(tasks)` | Spawn every task in `tasks` and drive until each has settled. Returns nil, *not* a list of results. A failing task is reported and the others still run; `nodus run` then exits 1 (#1117). |
 | `series(tasks)` | Spawn each task in turn, in order, and drive until it has settled before starting the next. Returns nil, *not* a list of results. |
 | `worker_pool(worker, count)` | Start `count` workers reading from a jobs channel, each calling `worker(item)`. Returns the jobs channel. |
 | `pipeline(stages)` | Chain `stages` through channels, each stage a function of one argument. Returns a record `{input, output}`. |
@@ -1206,10 +1206,13 @@ from that:
 
 - **A failure does not stop its siblings.** The scheduler records it and carries
   on.
-- **It does not fail the run either** — exit code `0`, and `result["ok"]` is
-  `true` when embedded. **Check what `run_loop()` returns**; it is the only way a
-  program can see the failure. A script that ignores it cannot tell a clean run
-  from one where every coroutine died.
+- **The program carries on, but the run fails.** `run_loop()` returns the
+  failures, which is how the program itself sees them. When the program ends,
+  `nodus run` prints `Error: 1 spawned coroutine failed (reported above).` and
+  exits `1`, even if the program read that list (through 6.1.0 it exited `0`,
+  #1117). To handle a failure so it does not count, catch it inside the
+  coroutine, or `wait(t)` on the task and catch it there. Embedded,
+  `result["ok"]` stays `true` and the failure is in `spawned_errors`.
 - **Nothing is joined or cancelled for you.** `spawn` returns the coroutine, and
   `wait(t)` and `cancel(t)` act on it — but only where the program calls them.
   A scope ending does not wait for what it spawned, and a sibling failing does
@@ -1667,13 +1670,11 @@ ADDED 2026-08-30 against 5.7.1 (dev source) — "What `spawn` gives you, and wha
 it does not", run verbatim; stdout matches the documented block exactly, and the
 failing coroutine's stack trace goes to stderr.
 
-F-SPAWN-EXIT: a script whose spawned coroutines ALL fail still exits 0, and an
-  embedded result["ok"] is true. `run_loop()`'s return value — a list of error
-  strings, or nil — is the only in-language signal. This is documented rather
-  than filed: it is the worker-pool model working as designed (issue 395,
-  docs/design/v5/04-cancellation.md), not a defect. It is listed here because it
-  is the single most surprising thing in this section and a reader who skips the
-  prose will not expect it.
+F-SPAWN-EXIT: through 6.1.0 a script whose spawned coroutines ALL failed still
+  exited 0. That was recorded as the worker-pool model (issue 395,
+  docs/design/v5/04-cancellation.md); the maintainer reversed it on 2026-12-02
+  (#1117): `nodus run` now exits 1 on an unjoined coroutine failure. An embedded
+  result["ok"] is still true, with the failure in spawned_errors.
 
 F-WORKERPOOL (FIXED elsewhere): LANGUAGE_SPEC.md said worker_pool and pipeline
   were "currently non-functional" citing #339, three releases after that was
