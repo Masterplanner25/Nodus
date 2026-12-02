@@ -223,8 +223,15 @@ class TypeVsTypeofTests(unittest.TestCase):
         out = run_program("print(type(3.14))")
         self.assertEqual(out, ["float"])
 
-    def test_typeof_returns_int_for_whole(self):
+    def test_typeof_returns_float_for_a_whole_float(self):
+        # It returned "int" here, classifying a float by its value (#1102);
+        # `42` is a float literal, and `type(42)` above says so.
         src = 'import "std:runtime" as rt\nprint(rt.typeof(42))'
+        out = run_program(src)
+        self.assertEqual(out, ["float"])
+
+    def test_typeof_returns_int_for_an_int(self):
+        src = 'import "std:runtime" as rt\nprint(rt.typeof(42i))'
         out = run_program(src)
         self.assertEqual(out, ["int"])
 
