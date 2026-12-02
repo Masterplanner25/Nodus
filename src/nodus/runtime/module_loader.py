@@ -519,10 +519,13 @@ class ModuleLoader:
         graph = self._ensure_dependency_graph()
         if graph is None:
             return
+        specs = [(spec.path, spec.resolved_path) for spec in metadata.import_specs]
+        specs += [(spec.path, spec.resolved_path) for spec in metadata.export_from_specs]
         graph.update_module(
             source_path,
-            [spec.resolved_path for spec in metadata.import_specs] + [spec.resolved_path for spec in metadata.export_from_specs],
+            [resolved for _raw, resolved in specs],
             os.stat(source_path).st_mtime_ns,
+            import_specs=specs,
         )
         graph.save()
 
@@ -548,6 +551,8 @@ class ModuleLoader:
         current_mtime = os.stat(normalized).st_mtime_ns
         if current_mtime != node.last_compiled_mtime:
             return True
+        if not self._imports_resolve_as_recorded(normalized, node.import_specs):
+            return True
         for dependency in node.imported_modules:
             dep_path = os.path.abspath(dependency)
             if dep_path in self._recompiled_modules:
@@ -555,6 +560,29 @@ class ModuleLoader:
             if self._is_module_stale(dep_path, seen=seen.copy()):
                 return True
         return False
+
+    def _imports_resolve_as_recorded(self, module_path: str, specs: list[tuple[str, str]] | None) -> bool:
+        """Does every import of ``module_path`` still resolve where it did (#1106)?
+
+        The cache is keyed on the importing file's path and mtime, and staleness
+        followed the *resolved* files' mtimes. Neither changes when a module is
+        added at a path that resolves first -- `.nodus/modules/m/` and then a
+        project-local `m.nd`, or an installed package and then a local copy -- so
+        a cached run kept the old resolution until the importing file was
+        touched. Resolution is decided by `resolve_import_path`, and this asks it
+        again rather than restating its order.
+        """
+        if specs is None:
+            return False
+        base_dir = os.path.dirname(module_path)
+        for raw, resolved in specs:
+            try:
+                now = resolve_import_path(raw, base_dir, self._import_state, None, module_path)
+            except Exception:
+                return False
+            if os.path.abspath(now) != os.path.abspath(resolved):
+                return False
+        return True
 
     def _serialize_module_metadata(self, metadata: ModuleMetadata) -> dict[str, object]:
         return {
