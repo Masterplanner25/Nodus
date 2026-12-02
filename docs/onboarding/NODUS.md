@@ -35,12 +35,12 @@ The scheduler is cooperative: coroutines yield explicitly, enabling deterministi
 - numbers (float + integer `42i`), booleans, strings, nil
 - lists, maps, records
 - functions, closures, recursion
-- control flow: if/while/for/foreach/try/catch/finally/throw, plus break/continue and the match expression (v4.1.0)
+- control flow: if/while/try/catch/finally/throw; `for name in iterable` and C-style `for (init; cond; inc)`; break/continue and the match expression (v4.1.0). There is no `foreach`
 - imports, namespaces, explicit exports
 
 **Orchestration**
 - coroutines + scheduler (cooperative, deterministic)
-- channels (typed message passing between coroutines)
+- channels (message passing between coroutines; a channel carries any value)
 - task graph runtime with persistence and checkpoint/resume
 - workflow and goal DSL (lowered to task graphs)
 
@@ -56,8 +56,8 @@ The scheduler is cooperative: coroutines yield explicitly, enabling deterministi
 **I/O and data**
 - `std:http` — HTTP client with async variants and SSE streaming
 - `std:subprocess` — process execution with async concurrency
-- `std:fs` — full filesystem access
-- `std:json`, `std:math`, `std:strings`, `std:encoding`, `std:hash`
+- `std:fs` — file reads and writes, confined to the project root (or `allowed_paths` when embedded)
+- `std:json`, `std:math`, `std:strings`, `std:encoding`, `std:hash`, `std:path`, `std:collections`
 - `std:time`, `std:secrets`
 
 **Testing**
@@ -65,14 +65,14 @@ The scheduler is cooperative: coroutines yield explicitly, enabling deterministi
 
 ## Ecosystem
 
-Nodus ships as `nodus-lang` on PyPI. The surrounding ecosystem spans **32 standalone companion packages** (33 PyPI projects counting `nodus-lang`) covering agent coordination, MCP integration, memory, observability, circuit breaking, auth, queues, and more. A unified SDK installs them together:
+Nodus ships as `nodus-lang` on PyPI. The surrounding ecosystem is a set of standalone companion packages covering agent coordination, MCP integration, memory, observability, circuit breaking, auth, queues, and more; [the ecosystem guide](../guide/ecosystem.md) has the current list and count. A unified SDK installs them together:
 
 ```bash
 pip install nodus-sdk[agent,sql,fastapi]
 ```
 
 Key companion packages:
-- `nodus-mcp` — MCP 2026-07-28 client + server (v0.1.0, published on PyPI)
+- `nodus-mcp` — MCP client + server, implementing the 2026-07-28 RC specification
 - `nodus-extension` — typed, versioned, sandboxed plugin framework
 - `nodus-sdk` — unified entry point for the full ecosystem
 
@@ -83,14 +83,19 @@ Key companion packages:
 ```python
 from nodus import NodusRuntime
 
-rt = NodusRuntime(
-    allowed_paths=["/data"],
-    timeout_ms=None,
-    on_error=my_error_handler,
-)
-rt.register_function("query", my_db_fn, arity=1)
-result = rt.run_source(source)
+def lookup(key):
+    return {"alice": 42}.get(key)
+
+rt = NodusRuntime(timeout_ms=None)
+rt.register_function("lookup", lookup, arity=1)
+result = rt.run_source('print(lookup("alice"))')
+print(result["ok"], result["stdout"])  # True 42
 ```
+
+`run_source` returns a result dict rather than raising for a program error,
+so check `result["ok"]`. Subprocess, network and environment access are off
+until granted (`allow_subprocess=True` and so on), and `allowed_paths=[...]`
+confines file access.
 
 ## File Extension
 
@@ -103,7 +108,7 @@ nodus run [file]       Run a script or project
 nodus check [file]     Validate syntax and imports
 nodus fmt <file>...    Format in-place
 nodus repl             Interactive shell
-nodus test [path]      Run .nd test files (*_test.nd / test_*.nd)
+nodus test [path]      Run .nd test files (*_test.nd)
 nodus status           Show the project and entry point here
 nodus stability        Show which surfaces are stable vs experimental
 nodus init             Create a new project
@@ -125,7 +130,7 @@ nodus profile <file>   Profile execution
 Nodus ships assistant-oriented context files for the two supported coding environments:
 
 - **Claude Code**
-  Use `skills/project-CLAUDE.md` as your project-root `CLAUDE.md` and install `skills/nodus.skill` into `.claude/commands/`.
+  Use `skills/project-CLAUDE.md` as your project-root `CLAUDE.md` and save `skills/nodus.skill` as `.claude/skills/nodus/SKILL.md`. It is a Markdown file with skill frontmatter; under its own name in `.claude/commands/` it is not loaded, because only `.md` files there are.
 - **Codex**
   Use `skills/project-AGENTS.md` as your project-root `AGENTS.md` and install the `skills/nodus/` folder into `$CODEX_HOME/skills/nodus` or `~/.codex/skills/nodus`.
 
@@ -133,4 +138,4 @@ The project file provides always-on guardrails for the language. The skill provi
 
 ## Current Stage
 
-v4.1.1, published on PyPI (`pip install nodus-lang`). The v4.0 cycle added the AI-native stdlib (std:tool, std:identity, std:effects, std:sys, std:memory, std:retry, std:circuit_breaker), HandlerContract infrastructure, and the companion package ecosystem. v4.1.0 added the first new language syntax since v4.0 — the `match` expression and `break`/`continue`. See `CHANGELOG.md` for the complete version history.
+Published on PyPI (`pip install nodus-lang`); `nodus --version` prints the installed version. The v4.0 cycle added the AI-native stdlib above and the companion package ecosystem; v5 made embedded runtimes deny subprocess, network and environment access by default and added durable workflow state; 6.0.0 was a breaking release with no new features (`docs/migration/v6.0-staged-flips.md`). `nodus stability` shows which surfaces are stable and which experimental, and [`CHANGELOG.md`](../../CHANGELOG.md) has the full history.

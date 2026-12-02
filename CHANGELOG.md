@@ -144,6 +144,17 @@
 
 ### Tooling
 
+- **`docs/onboarding/` checked against 6.1.0, and the doc gate now scans it.**
+  `NODUS.md`, which `llms.txt` links as the project summary, said the current
+  version was 4.1.1, listed `foreach` (removed at BUG-014), called channels
+  typed and `std:fs` "full filesystem access" (it is confined to the project
+  root), counted 32 companions where the ecosystem guide counts 36, and said
+  `nodus test` finds `test_*.nd` files (only `*_test.nd`). Its embedding example
+  used undefined names; the new one runs. Both files told Claude Code users to
+  put `nodus.skill` in `.claude/commands/`, where a non-`.md` file is not
+  loaded; they now say `.claude/skills/nodus/SKILL.md`. `README.md` and
+  `skills/project-CLAUDE.md` still carry the old instruction.
+
 - **`docs/policy/error-surfaces.md` checked against 6.1.0, by running each
   claim.** Every listed function's failure kind and message, the export counts
   (`fs` 11, `math` 26, `path` 7), `ensure_dir` against `mkdir`, the two
