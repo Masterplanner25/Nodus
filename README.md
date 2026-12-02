@@ -258,12 +258,14 @@ them. See
 ## Using with Claude Code
 
 If you write Nodus with [Claude Code](https://claude.ai/code), a language skill is available
-that teaches Claude the idioms, gotchas, and workflow patterns specific to Nodus v4:
+that teaches Claude the idioms, gotchas, and workflow patterns specific to Nodus:
 
 1. Download [`skills/nodus.skill`](https://github.com/Masterplanner25/Nodus/blob/main/skills/nodus.skill) and [`skills/project-CLAUDE.md`](https://github.com/Masterplanner25/Nodus/blob/main/skills/project-CLAUDE.md) from this repo.
 2. Copy `project-CLAUDE.md` to your project root as `CLAUDE.md` (fill in your project name).
-3. Drop `nodus.skill` in your project's `.claude/commands/` folder.
-4. Claude will apply Nodus-specific rules automatically in every session.
+3. Save `nodus.skill` as `.claude/skills/nodus/SKILL.md` in your project. It is a Markdown
+   file with skill frontmatter; Claude Code loads only `.md` files from `.claude/commands/`,
+   so under its own name there it is ignored.
+4. The `CLAUDE.md` rules apply in every session, and Claude loads the skill when you work on Nodus code.
 
 The skill covers: record vs map distinction, the closure outer-let pattern, `spawn()` coroutine
 wrapping, workflow result bracket notation, NodusRuntime embedding defaults (timeout_ms=None,
