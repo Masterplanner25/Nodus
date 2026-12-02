@@ -354,6 +354,9 @@ class Compiler:
             return
         if self.current_module in {"<repl>"}:
             return
+        # #1101: before the module-defs check, which a shadowed global passes.
+        if self.symbols is not None and self.symbols.is_uncapturable_top_level_local(name):
+            self._raise_uncapturable(name, node)
         if name in module_info.defs:
             if self.symbols is None or self.symbols.is_defined_in_module(name):
                 return
@@ -377,20 +380,23 @@ class Compiler:
             # declared on the line above is accurate about resolution and
             # misleading about the fix, so name the actual constraint.
             if self.symbols.is_uncapturable_top_level_local(name):
-                self.raise_syntax(
-                    f"Cannot capture '{name}': it is declared inside a "
-                    f"top-level loop or block body, which a closure cannot "
-                    f"capture from. Move the loop into a function, or declare "
-                    f"'{name}' at module top level.",
-                    node=node,
-                )
+                self._raise_uncapturable(name, node)
             self.raise_syntax(f"Undefined variable: {name}", node=node)
+
+    def _raise_uncapturable(self, name: str, node) -> None:
+        self.raise_syntax(
+            f"Cannot capture '{name}': it is declared inside a "
+            f"top-level loop or block body, which a closure cannot "
+            f"capture from. Move the loop into a function, or declare "
+            f"'{name}' at module top level.",
+            node=node,
+        )
 
     def resolve_name(self, name: str) -> str:
         module_info = self.current_module_info()
         symbol = self.resolve_symbol(name)
         if symbol is not None and symbol.scope in {"local", "upvalue"}:
-            return name
+            return symbol.storage_name
         if module_info is None:
             return name
         if name in module_info.imports:
@@ -403,7 +409,7 @@ class Compiler:
         module_info = self.current_module_info()
         symbol = self.resolve_symbol(name)
         if symbol is not None and symbol.scope in {"local", "upvalue"}:
-            return name
+            return symbol.storage_name
         if module_info is None:
             return name
         if name in module_info.qualified:
@@ -888,7 +894,7 @@ class Compiler:
                 self._emit_reset(loop_var_symbol.index)
                 self.emit("STORE_LOCAL_IDX", loop_var_symbol.index)
             else:
-                self.emit("STORE", stmt.name)
+                self.emit("STORE", self.resolve_store_name(stmt.name))
             # break must pop the live iterator (GET_ITER left it on the stack);
             # continue keeps it so the loop-start ITER_NEXT can advance.
             frame = self._push_loop(break_pops=True)
@@ -984,7 +990,7 @@ class Compiler:
             if catch_var_symbol is not None and catch_var_symbol.scope == "local" and self.in_function_scope() and catch_var_symbol.index is not None:
                 self.emit("STORE_LOCAL_IDX", catch_var_symbol.index)
             else:
-                self.emit("STORE", stmt.catch_var)
+                self.emit("STORE", self.resolve_store_name(stmt.catch_var))
             self.compile_stmt(stmt.catch_block)
             if self.symbols is not None:
                 self.symbols.exit_scope()
@@ -1039,7 +1045,7 @@ class Compiler:
             if fndef_symbol is not None and fndef_symbol.scope == "local" and self.in_function_scope() and fndef_symbol.index is not None:
                 self.emit("STORE_LOCAL_IDX", fndef_symbol.index)
             else:
-                self.emit("STORE", stmt.name)
+                self.emit("STORE", self.resolve_store_name(stmt.name))
             return
 
         if isinstance(stmt, ExportList):
@@ -1133,6 +1139,10 @@ class Compiler:
         if isinstance(expr, Assign):
             symbol = self.resolve_symbol(expr.name)
             if symbol is None and self.symbols is not None:
+                # A write the closure cannot reach must not become a new local
+                # of the closure, silently (#416, #1101).
+                if self.symbols.is_uncapturable_top_level_local(expr.name):
+                    self._raise_uncapturable(expr.name, expr)
                 self.symbols.define(expr.name)
                 symbol = self.resolve_symbol(expr.name)
             self.compile_expr(expr.expr)
@@ -1335,7 +1345,7 @@ class Compiler:
             if symbol is not None and symbol.scope == "local" and self.in_function_scope() and symbol.index is not None:
                 self.emit("STORE_LOCAL_IDX", symbol.index)
             else:
-                self.emit("STORE", pattern.name)
+                self.emit("STORE", self.resolve_store_name(pattern.name))
             return
         temp = self.new_temp()
         if self.symbols is not None:

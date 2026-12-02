@@ -4,6 +4,25 @@
 
 ### Fixes
 
+- **#1101: a `let` in a top-level block shadows a global instead of
+  overwriting it.** Module-level code has no frame, so a top-level block's
+  locals are stored by name next to the globals, and `let x = 10i` inside a
+  top-level `if`, `for` or `while` wrote the global `x`: after the block,
+  `x` was 10 where the same code in a function left it 1. `for` loop
+  variables, `catch` variables, destructuring and a nested `fn` took the same
+  path, and so did imported modules. A block local that shadows a visible name
+  is now stored under a name of its own, decided once in the symbol table.
+  The self-hosted compiler (`examples/selfhost/compiler.nd`) has the same
+  change, and its parity fixture now covers it.
+
+  **Not additive.** A program that relied on the overwrite now sees the outer
+  value after the block; rename the block's variable or assign without `let`
+  (`x = 10i`), which still writes the global. A closure created in a top-level
+  block that names a shadowed variable is now the #416 compile error, `Cannot
+  capture 'x'`, as it already was for a block local that shadows nothing. It
+  used to resolve past the shadow to the global, which was the same variable
+  only because of this bug. Move the block into a function.
+
 - **#1098: `nodus stability` agrees with `LANGUAGE_STABILITY_INDEX.md`.** It
   printed text written on 2026-05-31 that never moved with the index: it listed
   `break` / `continue` as not implemented (they shipped in 4.1.0), called
