@@ -55,8 +55,8 @@ nodus repl                               # interactive REPL
 - Use a map for shared mutable state: `let s = {"n": 0i}` then `s["n"] = s["n"] + 1i`.
 
 **Coroutines and channels**
-- `spawn()` takes a coroutine value, not a function literal.
-  Pattern: `let c = coroutine(fn() { ... })` → `spawn(c)` → `run_loop()`.
+- `spawn()` takes a zero-argument function or a coroutine (a function since 5.10.0, #718).
+  Pattern: `spawn(fn() { ... })` → `run_loop()`.
 - Channels are language built-ins — `channel()`, `send()`, `recv()`, `close()`.
   Do not `import "std:channel"` — it does not exist.
 - Default execution deadline is 200ms wall-clock (including sleep).

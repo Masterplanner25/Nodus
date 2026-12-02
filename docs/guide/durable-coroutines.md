@@ -5,7 +5,7 @@ start it with `durable_spawn`, mark points in it with `checkpoint "label"`, and
 if the process dies, the next run picks the work up **at the last checkpoint**:
 what came before is not done again.
 
-> **Experimental.** New in the release after 5.15.1. The behaviour below is
+> **Experimental.** New in 5.16.0. The behaviour below is
 > tested, but the API may still change. Design and reasoning:
 > [`docs/design/v5/08-durable-coroutines.md`](../design/v5/08-durable-coroutines.md)
 > and its [stage 4 addendum](../design/v5/08a-durable-coroutines-stage4.md).
@@ -304,6 +304,10 @@ program are not affected. `tests/test_durable_clock.py` kills a real process to
 check this.
 
 A deadline that has already passed when the run resumes fires straight away.
+With the default 30-second claim (§3.2), that is the usual case for a short
+deadline. A resume half a second after a crash needs a shorter claim lifetime,
+which only an embedding host can set:
+`SQLiteWorkflowStore(path, claim_ttl_ms=...)` (§7).
 
 ---
 
@@ -514,7 +518,10 @@ $ python sweeper.py
 (`sweeper.py` ran 31 seconds after `worker.py` died, once the dead process's
 claim had expired.) What the resumed program prints is collected into
 `report["stdout"]`, as `run_source` returns it, and that includes anything a host
-function prints while it runs. `runtime.new_vm()` gives the same VM directly,
+function prints while it runs. The key is there only when something was printed:
+a sweep run before the claim expired reports the run with `'status':
+'held_elsewhere'`, prints nothing, and `report["stdout"]` raises `KeyError`, so
+use `report.get("stdout")` outside an example. `runtime.new_vm()` gives the same VM directly,
 for the other workflow calls that take a VM factory.
 
 Do not sweep with a bare `VM([], {})`. It has none of your functions, and it is
@@ -580,4 +587,31 @@ Revised 2026-11-11 for #911: a checkpoint inside a `for` over a list is now
 captured, so §4.1's first example runs to completion (re-run, verbatim) and the
 `while` workaround is gone. The refusal example uses a user-defined iterator
 instead (custom.nd, run the same day).
+
+Re-verified 2026-12-02 against 6.1.0 (main, working tree) on the default
+SQLite store, no env set, in a scratch directory. Every block re-run:
+§2 refusal (with NODUS_WORKFLOW_STORE_BACKEND=local), §3.1 kill at 4 s, §3.2
+immediate rerun (refused, "expires in 26.0s"), rerun after 32 s, and a final
+no-op rerun; §4 rekey refusal; §4.1 loop.nd and custom.nd; §4.2 checkpoint
+outside (2:5) and at module level; §5 poll.nd; §6 sweep after a kill and
+`workflow resume` on the coroutine id; §6.1 cancel by key 4.5 s in; §7 host.py;
+§7.1 worker.py then sweeper.py 31 s later. All output matched, run ids
+included (they derive from the key). Also checked: anonymous, nested and
+channel-argument refusals; a local aliasing a module-level list is refused; a
+checkpoint in an imported module's function is refused; `nodus check` warns on
+a top-level write_file. §5's cross-restart claim was checked from Python with
+claim_ttl_ms=300: armed, killed, swept 0.5 s later, woke 1.98 s after arming.
+
+F6 A resume half a second after a crash, as §5 described, cannot happen with
+   the default 30 s claim; only a host-set claim_ttl_ms allows it. Said so in §5.
+F7 runtime.sweep()'s report has a "stdout" key only when something printed. A
+   sweep before the claim expired returns status 'held_elsewhere' and
+   sweeper.py's report["stdout"] raised KeyError. Noted in §7.1.
+F8 "New in the release after 5.15.1" was 5.16.0 (CHANGELOG [5.16.0]); the
+   stability index row said "New after 5.15.1" too; it now says 5.16.0.
+F9 `nodus workflow --help` does not list `cancel --key` (it is accepted:
+   cli/commands.py), and its cancel line says a run "stops at its next step
+   boundary", which is the workflow wording, not the coroutine one. Filed as #1116.
+F10 A refused checkpoint inside a coroutine (custom.nd) prints the error but
+   `nodus run` exits 0, as for any failed spawned coroutine. Filed as #1117.
 -->

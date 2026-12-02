@@ -7,7 +7,7 @@ handling in Nodus.
 
 ---
 
-## 1. Three categories of error
+## 1. Four categories of error
 
 **Parse errors** happen before your code runs. `nodus run` or `nodus check`
 reports them. They are not catchable in code — `try/catch` cannot intercept
@@ -288,12 +288,13 @@ value, which is rarely useful. Prefer `err.payload` for structured errors.
 
 | `err.kind` | What triggers it | Example message |
 |------------|-----------------|-----------------|
-| `"type"` | Type mismatch in operation | `Cannot add number and string` |
+| `"type"` | Type mismatch in operation | `Cannot add float and string` |
 | `"key"` | Missing map key | `Missing map key: "field"` |
 | `"index"` | List index out of range | `List index out of range: 10` |
 | `"name"` | Undefined variable | `Undefined variable: x` |
 | `"call"` | Wrong arity, call a non-function | `add expected 2 args, got 1` |
-| `"runtime"` | VM-level failures not covered by other kinds | `Execution limit exceeded` |
+| `"math"` | Division or modulo by zero | `Float division by zero` |
+| `"runtime"` | VM-level failures not covered by other kinds | `send on closed channel` |
 | `"sandbox"` | Call stack overflow, path traversal | `Call stack overflow` |
 | `"thrown"` | Any `throw` statement | the thrown value as string |
 
@@ -305,22 +306,28 @@ value, which is rarely useful. Prefer `err.payload` for structured errors.
 | `"type_error"` | Argument is the wrong type for the operation | `math.idiv requires int args, got float` |
 | `"value_error"` | Argument is the right type but an invalid value | `math.sqrt requires a non-negative number, got -1` |
 | `"math_error"` | Domain or arithmetic error in a math operation | `division by zero` |
-| `"io_error"` | File or path operation failed for an I/O reason | `file not found: "/missing/file.txt"` |
+| `"io_error"` | File or path operation failed for an I/O reason | `file not found: "missing/file.txt"` |
 | `"path_error"` | Path manipulation failed structurally | (path.relative mixing rel/abs) |
 | `"internal_error"` | Unexpected Python exception inside a wrapped stdlib function | `unexpected internal error in fs.read` |
 
 **Important distinctions:**
 
 - `"runtime"` is the VM catch-all for failures not covered by a specific kind.
-- **Division and modulo by zero** raise `runtime_error("math", "Division by zero")`
-  for both `int` and `float` operands. Use `try/catch` to handle it, or guard the
-  divisor explicitly. See also [v3-to-v4 migration §4](../migration/v3-to-v4.md#4-division-and-modulo-by-zero-raise-runtime_errormatch-).
+- **Division and modulo by zero** raise kind `"math"` for both `int` and `float`
+  operands (`Integer division by zero`, `Float division by zero`,
+  `Float modulo by zero`, ...). Use `try/catch` to handle it, or guard the
+  divisor explicitly. See also [v3-to-v4 migration §4](../migration/v3-to-v4.md#4-division-and-modulo-by-zero-raise-runtime_errormath-).
 - `"type_error"` (from stdlib) is different from `"type"` (from the VM). Both
   describe type mismatches; the VM raises `"type"` for operators like `+`; stdlib
   functions return `"type_error"` err records.
-- `"sandbox"` is also used for execution step-limit and time-limit exceeded, but
-  those cannot be caught from inside the script — they terminate execution
-  immediately.
+- `"sandbox"` is also used for execution step-limit and time-limit exceeded
+  (`Execution step limit exceeded`, `Execution timed out`), but those cannot be
+  caught from inside the script — they terminate execution immediately.
+- A file path outside the allowed roots is a thrown `"sandbox"` error, not a
+  returned `"io_error"`. `nodus run` without `--allow-paths` allows only the
+  project root (the directory holding `nodus.toml`, or the current directory
+  when there is none), so `fs.read("/etc/hosts")` gives
+  `read_file(path) blocked: path '/etc/hosts' escapes the project root`.
 - Import errors (`Import not found: ...`) have kind `"import"` but are NOT
   catchable. See [Section 6](#6-what-is-not-catchable).
 
@@ -348,7 +355,7 @@ record. Alternatively, branch on `err.kind`:
 import "std:fs" as fs
 
 let content = fs.read("config.json")
-if (type(content) == "error" and content.kind == "io_error") {
+if (type(content) == "error" && content.kind == "io_error") {
     print("I/O failure: " + content.message)
 }
 ```
@@ -453,9 +460,9 @@ in `err.message`. Concrete examples:
 ```nd
 import "std:fs" as fs
 
-let r = fs.read("/missing/file.txt")
+let r = fs.read("missing/file.txt")
 print(r.kind)     // io_error
-print(r.message)  // file not found: "/missing/file.txt"
+print(r.message)  // file not found: "missing/file.txt"
 ```
 
 ```nd
@@ -514,3 +521,26 @@ F-STACK (FIXED): the err.stack example showed `script.nd:3:5`. Two errors — th
   path in a stack entry is ABSOLUTE (see #342), and the column points at the
   indexing expression, so it is 3:7 not 3:5.
 -->
+
+<!--
+RE-VERIFIED 2026-12-02 against nodus-lang 6.1.0 (main, dev source). Every nd
+block run; outputs above match.
+
+F1 (FIXED in doc): the `and` operator does not exist — the io_error branch
+  example was a syntax error ("Expected ')', got identifier ('and')"). Now `&&`.
+F2 (FIXED in doc): `fs.read("/missing/file.txt")` under `nodus run` is a
+  thrown "sandbox" error ("escapes the project root"), not a returned
+  io_error. The CLI confines fs.* to the project root (nodus.toml dir, else
+  CWD) when --allow-paths is not given. Examples now use a relative path.
+F3 (FIXED in doc): VM kind table lacked "math"; type message is
+  "Cannot add float and string"; "runtime" example "Execution limit exceeded"
+  does not exist (limits are "sandbox": "Execution step limit exceeded",
+  "Execution timed out"). Division messages are "Integer/Float division by
+  zero", not "Division by zero". Migration-guide anchor typo (errormatch).
+F4: re-throwing a caught error (`catch e { throw e }`, and so also
+  `try/finally` without catch) re-stamps line/column/stack to the re-throw
+  site. A `throw` at line 2 caught and re-thrown at line 5 reaches the outer
+  handler with err.line == 5. Filed as #1109, not documented as intended.
+-->
+
+

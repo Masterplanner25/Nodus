@@ -30,14 +30,15 @@ print(m["missing"])
 
 ```
 $ nodus run runtime_err.nd
-Key error at /abs/path/runtime_err.nd:4:9: Missing map key: "missing"
-Stack trace:
-  at <main> (runtime_err.nd:4:9)
 42.0
+Key error at /abs/path/runtime_err.nd:5:9: Missing map key: "missing"
+Stack trace:
+  at <main> (/abs/path/runtime_err.nd:5:9)
 ```
 
 The output before the error (`42.0`) is printed — Nodus runs until the error
-fires, not before. The exit code is 1.
+fires, not before. The exit code is 1. The `// runtime_err.nd` comment is
+line 1, so the failing index is on line 5. Stack-trace paths are absolute.
 
 **Error kinds and what they mean:**
 
@@ -49,7 +50,8 @@ fires, not before. The exit code is 1.
 | `Key error` | Missing map key or record field |
 | `Index error` | List index out of range |
 | `Call error` | Wrong argument count, or calling a non-function |
-| `Runtime error` | Division by zero, stdlib failures |
+| `Math error` | Division or modulo by zero |
+| `Runtime error` | VM failures with no more specific kind, e.g. `send on closed channel` |
 | `Sandbox error` | Step limit, time limit, stdout limit, path restriction |
 | `Import error` | Module not found or circular import |
 
@@ -86,13 +88,13 @@ try {
 ```
 key
 Missing map key: "missing"
-7
-at inner (err_fields.nd:7:7)
-called from outer (err_fields.nd:2:5)
+8
+at inner (/abs/path/err_fields.nd:8:7)
+called from outer (/abs/path/err_fields.nd:3:5)
 ```
 
 `err.line`, `err.column`, `err.path`, and `err.stack` are always present on
-caught errors, even though they are not yet in the language spec. See
+caught errors. See
 [error-handling.md §2](error-handling.md#2-try--catch--finally) for the full
 field reference.
 
@@ -111,13 +113,16 @@ On a syntax error, it prints the location and exits 1:
 
 ```
 $ nodus check bad.nd
-Syntax error at /abs/path/bad.nd:2:9: Unexpected character '@'
+Syntax error at /abs/path/bad.nd:2:9: Unexpected '@' in expression
 ```
 
-**`nodus check` is parse-only.** It validates syntax and catches import
-resolution failures, but it does not detect:
-- Undefined variable or function references (runtime, not parse-time)
-- Type errors
+**`nodus check` does not run the script.** It catches syntax errors, import
+resolution failures, violations of type annotations you wrote, and workflow
+structure errors (`nodus check --help` lists them). It does not detect:
+- References to a name defined nowhere — it could be a host-registered
+  function. A file that declares its host surface with `extern` gets strict
+  name resolution (see `nodus check --help`).
+- Type errors in unannotated code (`1 + "a"`)
 - Missing map keys
 
 This means a script can pass `nodus check` and still fail at runtime. Use
@@ -127,10 +132,12 @@ to catch logic errors.
 ### Checking an entire project
 
 `nodus check` with no argument checks the project in the current directory
-(requires a `nodus.toml`). With a directory argument it checks that project:
+(requires a `nodus.toml`). With a directory argument it checks that project.
+The directory must hold the `nodus.toml`; a subdirectory such as `src/` is
+refused with `No Nodus project in 'src/': no nodus.toml`:
 
 ```
-$ nodus check src/
+$ nodus check myproject/
 ```
 
 ---
@@ -153,15 +160,19 @@ fn process(items) {
 }
 ```
 
+Called as `process([10, 20, 30, 40])`:
+
 ```
-item 0.0: 10.0 (number)
-item 1.0: 20.0 (number)
-item 2.0: 30.0 (number)
-item 3.0: 40.0 (number)
+item 0.0: 10.0 (float)
+item 1.0: 20.0 (float)
+item 2.0: 30.0 (float)
+item 3.0: 40.0 (float)
 ```
 
-`type()` returns one of: `"string"`, `"number"`, `"int"`, `"bool"`, `"nil"`,
-`"list"`, `"map"`, `"record"`, `"function"`, `"error"`.
+`type()` returns one of: `"string"`, `"float"`, `"int"`, `"bool"`, `"nil"`,
+`"list"`, `"map"`, `"record"`, `"function"`, `"error"`, `"coroutine"`,
+`"channel"`, `"task"`, `"graph"`, `"bytes"` — or `"unknown"` for anything
+else, such as a module or a stdlib function (`type(math.sqrt)`).
 
 For map inspection, `keys(m)` and `values(m)` let you dump the structure of
 an unknown map without accessing specific fields.
@@ -174,19 +185,25 @@ an unknown map without accessing specific fields.
 understand evaluation order, see which branch runs, or confirm a function
 is being called:
 
+For the `script.nd` shown in §6:
+
 ```
 $ nodus run script.nd --trace
+[trace] JUMP            line ?  target=6
 [trace] PUSH_CONST      line 4  val=3.0
 [trace] PUSH_CONST      line 4  val=4.0
 [trace] CALL            line 4  fn=add
-[trace] FRAME_SIZE      line 1
-[trace] STORE_ARG       line 1
-[trace] STORE_ARG       line 1
+[trace] ENTER           line 1
 [trace] LOAD_LOCAL_IDX  line 2
 [trace] LOAD_LOCAL_IDX  line 2
 [trace] ADD             line 2
 [trace] RETURN          line 2
 [trace] STORE           line 4  name=x
+[trace] LOAD            line 5  name=x
+[trace] CALL            line 5  fn=print
+7.0
+[trace] POP             line 5
+[trace] HALT            line ?
 ```
 
 `--trace` is high-volume on any non-trivial script. Use the filtering flags:
@@ -201,15 +218,17 @@ $ nodus run script.nd --trace
 $ nodus run script.nd --trace --trace-filter CALL
 [trace] CALL            line 4  fn=add
 [trace] CALL            line 5  fn=print
+7.0
 ```
 
 ```
 $ nodus run script.nd --trace --trace-limit 5
-[trace] JUMP            line ?  target=10
+[trace] JUMP            line ?  target=6
 [trace] PUSH_CONST      line 4  val=3.0
 [trace] PUSH_CONST      line 4  val=4.0
 [trace] CALL            line 4  fn=add
-[trace] FRAME_SIZE      line 1
+[trace] ENTER           line 1
+7.0
 ```
 
 `--trace-imports` is a separate flag that shows import resolution at startup
@@ -218,6 +237,7 @@ time — it is not part of the instruction trace:
 ```
 $ nodus run main.nd --trace-imports
 [import] Resolved "./utils" -> /path/to/utils.nd
+[import] Cache hit "/path/to/utils.nd"
 ```
 
 Once the on-disk bytecode cache is warm the paths come from the cached unit
@@ -350,8 +370,8 @@ have no effect, or a bug you already fixed appears to come back.
 
 ```
 $ nodus doctor
-[  ok  ] nodus package: 5.1.0 from source checkout at /path/to/src/nodus
-[  ok  ] version sync: installed nodus-lang==5.1.0 matches the imported module
+[  ok  ] nodus package: 6.1.0 from source checkout at /path/to/src/nodus
+[  ok  ] version sync: installed nodus-lang==6.1.0 matches the imported module
 [  ok  ] interpreter: CPython 3.11.9 at /path/to/.venv/bin/python
 [  ok  ] optional extras: nodus-retry is installed (@retry uses the durable effect store)
 [  ok  ] project: no nodus.toml in /path/to/project (running in script mode)
@@ -363,7 +383,7 @@ No problems found.
 A mismatch is reported as a failure and the command exits 1:
 
 ```
-[ FAIL ] version sync: imported module is 5.2.0 but installed nodus-lang is 5.1.0
+[ FAIL ] version sync: imported module is 6.1.0 but installed nodus-lang is 6.0.2
 ```
 
 Other checks worth knowing:
@@ -378,29 +398,34 @@ Other checks worth knowing:
 no writes: it will not create `.nodus/`, touch the bytecode cache, or migrate
 anything, so it is safe to run against an installation you suspect is broken.
 
-### "Undefined variable" but the name looks right
+### "import statements must be at the top level"
 
-The most common cause is an import placed inside a function or block. Imports
-must be at the file's top level. An import inside a function body compiles
-successfully but the alias is never bound at call time:
+Imports must be at the file's top level. An import inside a function or block
+is a syntax error, reported before anything runs:
 
 ```nd
 // WRONG
 fn do_work() {
-    import "./helpers" as h   // silently fails
-    return h.ping()           // Name error: Undefined variable: h
+    import "./helpers" as h   // Syntax error at <file>:3:5
+    return h.ping()
 }
 ```
 
-Fix: move the import to the top of the file. See
+```
+Syntax error at /abs/path/do_work.nd:3:5: import statements must be at the top level of a module; move this import to the top of the file
+```
+
+Older versions accepted this and left `h` undefined at call time. Fix: move
+the import to the top of the file. See
 [modules-and-imports.md §6](modules-and-imports.md#6-constraints).
 
-### A caught error has no `payload` field
+### A caught error's `payload` is `nil`
 
-`err.payload` is only present when you `throw` a non-string value (a record
-or list). On runtime errors and string throws, accessing `err.payload` raises
-`Key error: Missing record field: payload`. Use `has_key(err, "payload")` to
-check before accessing.
+`err.payload` is always present. It holds the thrown value only when you
+`throw` a non-string value (a record or list). On runtime errors and string
+throws it is `nil`, so check `err.payload != nil` before reading fields from
+it. (`has_key` does not work here: `err` is a record, and `has_key` takes a
+map.)
 
 ### Stack overflow error
 
@@ -428,9 +453,9 @@ deep nesting — 9,981 elided frames is a runaway, 12 is not.
 > truncated it; Nodus did not. On 4.1.1 or earlier, redirect it with
 > `nodus run deep.nd 2> trace.txt` and read the head of the file.
 >
-> With the default 200 ms deadline you usually get `Execution timed out`
-> instead, because the run dies before recursion reaches the stack limit. Pass
-> `--time-limit 10000` to see the actual overflow.
+> With the default 200 ms deadline a slow machine can report
+> `Execution timed out` instead, because the run dies before recursion reaches
+> the stack limit. Pass `--time-limit 30` (seconds) to see the actual overflow.
 >
 > **The error payload is deliberately not capped** — only the rendered text is.
 > `result["errors"][0]["stack"]` from `NodusRuntime` carries every frame, so you
@@ -451,7 +476,7 @@ deep nesting — 9,981 elided frames is a runaway, 12 is not.
 - [error-handling.md](error-handling.md) — `err.kind` reference, `try/catch`, throw patterns
 - [modules-and-imports.md §6](modules-and-imports.md#6-constraints) — import placement constraints and their error messages
 - [DEBUGGING.md](../tooling/DEBUGGING.md) — interactive debugger and DAP reference
-- [REPL.md](../tooling/REPL.md) — REPL inspection commands (`:dis`, `:trace`, `:modules`)
+- [REPL.md](../tooling/REPL.md) — REPL inspection commands (`:ast`, `:dis`, `:type`, `:modules`)
 
 ---
 
@@ -517,4 +542,32 @@ F27: FIXED — filed as #348, closed 2026-08-15. --trace-imports used to emit
      warm second run prints `[import] Resolved (from bytecode cache) ...`. Not the same as #51 (closed/completed),
      which was the in-memory cache within a single run. See the
      modules-and-imports.md findings block for the mechanism.
+
+RE-VERIFIED 2026-12-02 against nodus-lang 6.1.0 (main, dev source). Every
+command and block re-run; changes made:
+F35: §1/§2 outputs were computed as if the `// file.nd` comment line were not
+     in the block. With it, the errors are at 5:9 and 8:7 / 3:5. Stack-trace
+     entries are absolute paths. stdout (`42.0`) comes before the error.
+F36: --trace output: the callee prologue is one ENTER now, not
+     FRAME_SIZE + STORE_ARG x2 (those appear only with --no-opt). The program
+     starts with `JUMP ... target=6`.
+F37: `type()` returns "float", never "number"; the full set (vm.builtin_type)
+     also has coroutine, channel, task, graph, bytes.
+F38: an import inside a function is a syntax error, not a silent unbound
+     alias. §9's "Undefined variable" section described older behaviour.
+F39: `err.payload` is always present (nil for runtime errors and string
+     throws). `has_key(err, "payload")` is a Type error (has_key takes a map).
+F40: `nodus check src/` (a subdirectory with no nodus.toml) is refused:
+     "No Nodus project in 'src/': no nodus.toml". `nodus check` also catches
+     type-annotation violations and workflow structure; it is not parse-only.
+F41: Division by zero is "Math error", not "Runtime error".
+F42: deep recursion now reaches "Call stack overflow" inside the default
+     200 ms deadline on this machine (3 of 3 runs, also with --no-compile).
+     The timed-out note is kept as a possibility on slower machines.
+F43: REPL has no `:trace` command.
+F44: `--trace-imports` on a cold first run also prints
+     `[import] Cache hit "<path>"` after the Resolved line.
+F45: `@` is now a token, so the §3 syntax error reads
+     "Unexpected '@' in expression"; "Unexpected character" is still the
+     message for `$` or a backtick.
 -->

@@ -188,6 +188,32 @@
 
 ### Tooling
 
+- **`docs/guide/` checked against 6.1.0 by running its claims.** Every example
+  and printed output in the 17 guides was re-run, and the prose checked against
+  the code. `ai-primitives.md` was the worst: most of its examples failed. It
+  taught `std:effects`, `std:retry` and `std:sys` call shapes that do not
+  exist, retry policy keys that are silently ignored, and a circuit-breaker
+  key that does not exist. Among the rest:
+  - `workflows-and-tasks.md` named CLI commands that do not exist
+    (`nodus goal run`, `nodus workflow plan`).
+  - `embedding-nodus.md` said `initial_globals` does not inject names and
+    `run_file` raises on a missing file. Both are false, and its result-dict
+    and error-kind tables were out of date.
+  - `real-world-integration.md`'s store setup could not find any waiting run
+    since 6.0.0 made SQLite the default store.
+  - `library-entry-points.md` taught a `get_nd_root()` that returned the wrong
+    directory.
+  - `standard-library.md` described `clock()` as milliseconds (it is seconds),
+    and `http.post`'s second argument as the body (it is the options map). It
+    now lists the functions each module exports that it had left out.
+  - `getting-started.md` showed 4.1.1 as the current version, and its guide
+    index missed two files.
+
+  All seven allowlisted `ai-primitives.md` blocks now run, and twelve dead
+  allowlist entries are gone. Stale `spawn()` advice ("takes a coroutine, not
+  a function", false since 5.10.0) is corrected in the shipped skills. Twelve
+  bugs turned up along the way. Reported (open): #1106 to #1117.
+
 - **`docs/language/` checked against 6.1.0 by running its claims.**
   `LANGUAGE_SPEC.md` had never been reviewed. It said `nodus check` does not
   check types and that a `--strict` flag would; `nodus check` does check them,

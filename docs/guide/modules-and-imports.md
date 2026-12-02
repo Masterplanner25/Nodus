@@ -62,7 +62,11 @@ import "./path/to/module" as alias
 
 The `as alias` clause is required for access. An import without `as` loads
 the module (running any top-level code) but does not bind any name — you
-cannot access it afterward.
+cannot access it afterward. Trying to says what to do:
+
+```
+Name error at main.nd:3:7: Undefined variable: 'math'. Module './math' was imported without an alias — add 'as math' to the import to use 'math.method()' syntax
+```
 
 ### Named imports
 
@@ -187,8 +191,7 @@ to the `.nodus/modules/` and stdlib candidates. `.tl` files are not searched
 since 6.0.0, and importing one by name says so:
 
 ```
-Import error: Import './old.tl': .tl source files are no longer supported.
-Rename the module to ./old.nd and import that.
+Import error: Import './old.tl': .tl source files are no longer supported. Rename the module to ./old.nd and import that.
 ```
 
 ---
@@ -442,6 +445,10 @@ F28: STILL PRESENT. import "./path" with no 'as' clause executes the module
      (side effects run) but binds no name, and reports nothing. Verified on
      4.1.1. Unfiled — arguably intentional for side-effect-only imports, but
      undocumented in LANGUAGE_SPEC either way.
+     [2026-12-02, 6.1.0: the import itself is still silent, but using the
+      module's name afterwards now fails with a hint: "Undefined variable:
+      'math'. Module './math' was imported without an alias — add 'as math'
+      ...". §2 shows it.]
 
 Error messages re-confirmed verbatim on 4.1.1 (all now carry ABSOLUTE paths,
 see #342):
@@ -453,4 +460,21 @@ see #342):
    (re-checked 2026-11-28 on main for 6.0.0: `.tl` candidates gone, D2; the
    `.tl` import refusal above was run verbatim)
 - "Key error at <abs>/main.nd:2:7: Missing module export: _internal"
+
+RE-VERIFIED 2026-12-02 against 6.1.0 (main, dev source). Every example project
+rebuilt from the blocks and run: §1, §3 (cfg.ENV / 3.0 / url, and the
+_secret key error at 5:7), §5 three-file project (config.nd runs once, checked
+with a print), named imports (7.0, 3.14159), re-export through a facade,
+index.nd directory import, explicit .nd extension, bare "helpers" (project
+root) and bare "strings" (stdlib), `../` refused without a manifest and
+working with a nodus.toml, import not found, .tl refusal, all three misplaced
+imports (2:5 / 3:5 / 2:5 syntax errors), A -> B -> A cycle, and
+`import { add as plus }` (Syntax error: Expected '}', got 'as').
+
+F-TL (FIXED): the .tl refusal was shown wrapped over two lines; it prints one.
+F-NOAS (ADDED): the no-'as' hint, see F28.
+F-REEXPORT: re-exporting a name the source does not export fails with
+  "Import error at <abs>/base.nd:1:1: Re-export failed: <abs>/base.nd does not
+  export hidden" — the location names the SOURCE module, not the facade line
+  that asked for the name. Filed as #1113.
 -->

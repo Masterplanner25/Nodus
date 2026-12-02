@@ -1608,13 +1608,13 @@ let fn_name = fn() {
 
 ---
 
-### `spawn(coroutine) expects a coroutine`
-**Context:** `spawn(fn() { ... })`.
-**Meaning:** `spawn()` requires a coroutine value, not a function literal.
-**Fix class:** WRAP-IN-COROUTINE
+### `spawn(fn) expects a zero-argument function`
+**Context:** `spawn(fn(x) { ... })`, or `spawn(42)` (`spawn(value) expects a coroutine or a zero-argument function`).
+**Meaning:** `spawn()` takes a zero-argument function (since 5.10.0, #718) or a coroutine. Arguments are not passed through.
+**Fix class:** CLOSE-OVER-ARGUMENTS
 ```nd
-let c = coroutine(fn() { ... })
-spawn(c)
+let x = 1i
+spawn(fn() { print(x) })
 run_loop()
 ```
 

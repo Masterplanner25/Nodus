@@ -20,6 +20,11 @@ AST rewrite, spin up a task graph scheduler, and persist snapshots to
 `.nodus/graphs/`. That overhead pays off when you need the runtime
 guarantees; it doesn't pay off for one-off scripts.
 
+`nodus run` stops the whole program after 200 ms of wall time by default. A
+small workflow fits, but one that runs several passes, nested workflows or a
+resume can go over, especially on a busy machine. Pass `--time-limit SECS`
+when it does.
+
 ---
 
 ## 2. A minimal workflow
@@ -85,7 +90,7 @@ print(plan["levels"])
 ```
 
 The plan is exact for a workflow with no guards. Once any step carries a
-`when` (§4.2) the levels become a **superset** — every step that *could* run,
+`when` (§5.3) the levels become a **superset** — every step that *could* run,
 not every step that will.
 
 ### 3.1 An `after` edge carries the dependency's value
@@ -258,7 +263,7 @@ must be a real one; unlike a function annotation, a misspelling here is an
 relying on it being ignored:
 
 ```
-step `returns:` names unknown type 'itn' -- did you mean 'int'?
+step `returns:` names unknown type 'itn' -- did you mean 'int'? Known types: any, bool, float, function, int, list, map, nil, record, string.
 ```
 
 **It describes the step, not the edge.** A step that declares `returns: "int"`
@@ -270,7 +275,7 @@ a step that may be skipped is not an error.
 
 ---
 
-## 3.3 Mapping a step over a list
+## 3.4 Mapping a step over a list
 
 A step can run once per item another step produced:
 
@@ -304,8 +309,9 @@ the two to disagree.
 Three things follow from that one line, and they are the reason to write it
 instead of a `for` loop inside a single step:
 
-* **The items run concurrently.** Four steps that sleep 120ms each finish in
-  about 120ms, not 480ms.
+* **The items run concurrently.** Four items that sleep 120ms each finish in
+  about the time one does, not 480ms (measured with the run's own overhead:
+  one item 218ms, four items 265ms).
 * **`render` is still one step.** `steps`, `statuses` and `failed` all name
   steps, so `render` appears once in each however many items it ran over. Its
   result is the list of item results, **in the producer's order** rather than
@@ -435,12 +441,12 @@ print(r["state"])
 ```
 
 ```
-extracted 3.0 records
+extracted 3 records
 transformed
 load: alice@example.com
 load: bob@example.com
 load: carol@example.com
-{"records": ["alice@example.com", "bob@example.com", "carol@example.com"], "summary": "loaded 3.0 records"}
+{"records": ["alice@example.com", "bob@example.com", "carol@example.com"], "summary": "loaded 3 records"}
 ```
 
 - `state name = expr` declares an initial value
@@ -448,8 +454,13 @@ load: carol@example.com
 - `workflow_state()` returns the current state as a plain map
 - Final state is in `r["state"]`; step return values are in `r["steps"]`
 
-Steps don't receive prior steps' return values as arguments — use state
-variables to pass data between steps.
+A step reads a dependency's return value through its `after` edge (§3.1). Use
+state for data that is not on an edge, or that must survive a resume.
+
+A state cell owns its value: reading one hands back a copy. So
+`list_push(records, x)` in a step changes only that copy and the cell is
+unchanged, with no error. Assign the cell (`records = ...`), or contribute with
+`+=` under `merge: "append"` (§4.0).
 
 ### 4.0 State policies — `merge` and `durable`
 
@@ -527,8 +538,17 @@ back lose one of the writes:
 ```nd-no-run
 step a { let seen = counter; sleep(20i); counter = seen + 1i }
 step b { let seen = counter; sleep(20i); counter = seen + 1i }
-// counter is 1, not 2 — one increment is gone
+// counter would be 1, not 2 — one increment is gone, so the run is refused
 ```
+
+The refusal names what happened:
+
+```
+steps a and b both wrote state 'counter' while running concurrently and each read it before writing, so one update was lost; only b's write would survive. Declare `with { merge: "sum" }` (or "append") to combine them, or `merge: "any"` if you meant last-write-wins.
+```
+
+It is raised from the `run_workflow` call, so the script stops unless you catch
+it; the caught error's `kind` is `"workflow_error"`.
 
 Nothing atomic about the assignment can fix that: the read and the write are
 separated by arbitrary code, so the window is opened by the *step*, not by the
@@ -827,9 +847,9 @@ nothing to stderr — measured, both streams, 2026-08-16.
 (ms between retries), `timeout_ms` (per-step timeout), `cache` (skip on re-run
 if result is cached), `cache_key` (override the cache key), `on` (which
 dependency outcomes satisfy this step's join — see below), `allow_failure`
-(this step failing, after its retries, does not fail the run — see §4.2).
+(this step failing, after its retries, does not fail the run — see §5.2).
 
-### 4.2 `allow_failure` — a step the run tolerates failing
+### 5.2 `allow_failure` — a step the run tolerates failing
 
 `with { allow_failure: true }` declares that this step's failure (after its
 retries are exhausted) is not the run's failure (#475). The semantics keep
@@ -845,7 +865,7 @@ history and verdict separate:
 Use it for side-quests — a notification, a best-effort cache warm, an optional
 enrichment — not for steps whose value a dependent needs.
 
-### 4.1 `on` — running a step when something failed
+### 5.1 `on` — running a step when something failed
 
 `step b after a` means *run b once a has produced a value*. `on` is how a step
 says otherwise:
@@ -877,10 +897,15 @@ rolling back
 The valid outcomes are **`completed`**, **`failed`** and **`skipped`** — the three
 states a dependency can reach while the run is still going. The default is
 `["completed"]`, which is what `after` has always meant, so existing workflows are
-unchanged. An outcome that is not one of those is refused at the point of
-declaration rather than quietly never matching.
+unchanged. An outcome that is not one of those is refused rather than quietly
+never matching. The refusal comes when `run_workflow` builds the graph, before
+any step runs; `nodus check` does not catch it:
 
-`skipped` pairs with [`when`](#42-when--running-a-step-only-under-a-condition):
+```
+workflow step 'b' option on: unknown outcome 'upstream_failed'. Valid outcomes are completed, failed, skipped.
+```
+
+`skipped` pairs with [`when`](#53-when--running-a-step-only-under-a-condition):
 `step cleanup after ship with { on: ["skipped"] }` runs exactly when `ship`'s guard
 was not met.
 
@@ -903,7 +928,7 @@ A dependency that failed passes `nil` to the step, since it produced no value.
 The step is not told *why*; see
 [#468](https://github.com/Masterplanner25/Nodus/issues/468).
 
-### 4.2 `when` — running a step only under a condition
+### 5.3 `when` — running a step only under a condition
 
 `on` is about *how a dependency finished*. `when` is about whether the step
 should run at all:
@@ -1021,9 +1046,10 @@ Code that follows this convention reads like the problem it solves: a
 `goal release` communicates intent differently from a `workflow release`,
 even though the runtime treats them identically.
 
-CLI commands mirror the keyword: `nodus workflow run` / `nodus workflow plan` /
-`nodus workflow resume` for workflows; `nodus goal run` / `nodus goal plan` /
-`nodus goal resume` for goals. `nodus workflow run` prints step stdout then
+CLI commands mirror the keyword: `nodus workflow run` / `nodus workflow-plan` /
+`nodus workflow resume` for workflows; `nodus goal-run` / `nodus goal-plan` /
+`nodus goal-resume` for goals. There is no `nodus goal` command and no
+`nodus workflow plan` subcommand. `nodus workflow run` prints step stdout then
 a JSON result payload. Using `nodus run` with `run_workflow()` in the script
 gives you control over what to print.
 
@@ -1108,8 +1134,8 @@ That check is exact rather than best-effort, because neither `checkpoint` nor
 you — a planner can watch checkpoints as they happen, but it cannot refuse to
 start.
 
-**`budget` is mandatory** — `max_iterations` and `deadline_ms` both. An unbounded
-goal is a hang.
+**`budget` is mandatory**, with at least one bound (see *Bounding a goal by what
+it spends* below). An unbounded goal is a hang.
 
 **Running out of budget is a failure.** The goal returns an err record rather
 than a result, so it cannot be mistaken for success:
@@ -1142,7 +1168,7 @@ if (type(r) == "error") {
 Output:
 
 ```
-goal 'find_it' exhausted its budget after 2 iteration(s) without satisfying its condition
+goal 'find_it' exhausted its budget (after 2 iteration(s)) without satisfying its condition
 budget_exhausted
 ["looked"]
 ```
@@ -1158,7 +1184,7 @@ pass leaves work that must be redone.
 Current limits, all of which would extend the surface and so are not yet
 implemented: the workflow must be declared in the same file as the goal; `until`
 reads *which* checkpoints were reached, not the state at them, and not their
-order; and there is no cost bound. See
+order; and a cost bound needs a meter the host registers (below). See
 [`docs/design/v5/01-goal-stopping-condition.md`](../design/v5/01-goal-stopping-condition.md).
 
 ---
@@ -1194,14 +1220,14 @@ the declared limit before each pass and stops the loop when it is reached; the
 breach names the meter:
 
 ```
-goal 'reach' exhausted its budget (meter 'tokens' reached 300 of 300) without satisfying its condition
+goal 'reach' exhausted its budget (meter 'tokens' reached 300 of 300.0) without satisfying its condition
 ```
 
 **A limit with no registered meter is an error, not an unbounded run** — refused
 before the first iteration, so nothing is spent:
 
 ```
-goal 'reach' declares budget limit(s) 'tokens' but no accountant is registered for them.
+goal 'reach' declares budget limit(s) 'tokens' but no accountant is registered for them. Register one on the runtime (`runtime.register_meter(name, reader)`) or drop the limit. A declared bound nobody can measure is not a bound.
 ```
 
 Two things worth knowing. A meter is only a bound while it **moves** — if none of
@@ -1231,7 +1257,7 @@ workflow long_job {
 
 let r = run_workflow(long_job)
 print(r["checkpoints"])
-// [{"label": "after-phase1", "step": "phase1", "task_id": "task_1", ...}, ...]
+// [{"label": "after-phase1", "step": "phase1", "timestamp": ..., "task_id": "task_1"}, ...]
 ```
 
 To resume after a partial failure, completed steps are skipped:
@@ -1277,20 +1303,22 @@ $ nodus workflow resume <graph_id> --checkpoint after-phase1
 > **Keep module top level side-effect-free in a script you intend to resume.**
 > A resume in a *different process* has nothing in memory, so it rebuilds the
 > graph by **re-executing your module** to re-bind the workflow and function
-> definitions. `run_workflow`, `run_goal` and `print` are suppressed during that
-> rebuild — nothing else is. An `fs.write`, `http.post` or `subprocess.run` at
-> module top level therefore runs again, **once per resume**, on completed runs
-> as well:
+> definitions. During that rebuild `fn main()`, `print`, `run_workflow`,
+> `run_goal`, `durable_spawn` and the scheduling builtins (`spawn`,
+> `spawn_after`, `run_loop`, `wait`) are skipped. Any other top-level call that
+> reaches outside the program, such as an `fs.write`, `http.post`,
+> `subprocess.run` or host function, is **refused**, and the resume fails naming
+> the call and its line (#917, since 6.0.0; through 5.x it ran again once per
+> resume):
 >
 > ```
-> after the run:      X
-> after one resume:   XX
-> after two resumes:  XXX
+> {"ok": false, "error": "Could not rebuild run 'g_3ddb8f23': re-executing the module to rebuild 'job' failed: LangRuntimeError: a rebuild re-ran builtin `append_file` at /abs/path/fx.nd:2:1, which reaches outside the program, and rebuild effects are refused. To resume a run whose stored source does this, set NODUS_REBUILD_EFFECTS=allow (or pass rebuild_effects=\"allow\"); to stop doing it, move the call into `fn main()`, which a rebuild skips.", "graph_id": "g_3ddb8f23", "category": "workflow_rebuild_failed"}
 > ```
 >
-> Put effects inside steps, where the graph tracks whether they already ran, or
-> behind `@exactly_once`. Definitions, imports and pure setup at top level are
-> fine — that is what the re-execution is for.
+> `nodus check` warns about such calls before you run anything. Put effects
+> inside steps, where the graph tracks whether they already ran, or in
+> `fn main()`. Definitions, imports and pure setup at top level are fine — that
+> is what the re-execution is for.
 >
 > If the rebuild fails, the resume now tells you why
 > (`Could not rebuild run '<id>': …`). Before #399 every rebuild failure was
@@ -1416,7 +1444,8 @@ as `after` binds a dependency — `refund` reads `charge` and gets `"ch-1"`.
 
 **A handler is not part of the forward graph.** It never runs in the forward
 pass, and never appears in `steps`, `statuses` or `failed`. Because that is
-derivable from the declaration, `plan_workflow` shows it before anything runs.
+derivable from the declaration, `plan_workflow` already shows it: a handler is absent
+from its `nodes` and `levels`, which list the forward steps only.
 
 What is refused at declaration, because each could only be inert or ambiguous: a
 handler with `after` (there is nothing in the forward graph for it to wait on),
@@ -1445,8 +1474,10 @@ Four behaviours worth knowing:
 
 **Fan-out / fan-in:** One setup step, parallel processors, one aggregator.
 Declare `proc_a`, `proc_b`, `proc_c` all `after input` with no dependency
-on each other, then `aggregate after proc_a, proc_b, proc_c`. Use a state
-list to collect results; each processor appends to it.
+on each other, then `aggregate after proc_a, proc_b, proc_c`. Collect results in
+a state list declared `with { merge: "append" }`, and have each processor
+contribute with `results += [value]`. Not `list_push(results, value)`: that
+changes a copy and the cell stays empty (§4).
 
 **Step caching:** Add `with { cache: true, cache_key: "v1-label" }` to any
 expensive step. On re-runs, the step is skipped and the cached result is
@@ -1515,7 +1546,7 @@ goal until_valid over plan_then_act {
 The same handoff re-runs until the edit validates, with the failure carried in
 `state` for the next pass to read. For a bounded validated retry around a *single
 call* rather than a whole workflow, see `retry.until` in
-[standard-library.md](standard-library.md) — the same idea one altitude down.
+[ai-primitives.md](ai-primitives.md) — the same idea one altitude down.
 
 A runnable version is `examples/plan_then_act.nd`.
 
@@ -1536,7 +1567,7 @@ string keys** to create a map — bare identifier keys create a record, not
 a map, and `task()` expects a map:
 
 ```nd
-// WRONG: {deps: ...} is a record literal in v3.0, not a map
+// WRONG: {deps: ...} is a record, not a map: "task(fn, deps) expects a task"
 let t3 = task(my_fn, {deps: [t1, t2]})
 
 // RIGHT: quoted key creates a map
@@ -1545,8 +1576,8 @@ let t3 = task(my_fn, opts)
 ```
 
 **Conditional routing and iteration via composition:** A single workflow is a
-static, acyclic DAG — every declared step runs, and `after` deps cannot form a
-cycle (§11). To *route* to one of several multi-step pipelines, or to *loop* a
+static, acyclic DAG — a step can be skipped by its `when` guard (§5.3), but
+no step is added at run time, and `after` deps cannot form a cycle (§11). To *route* to one of several multi-step pipelines, or to *loop* a
 pipeline, compose: call `run_workflow` (or `run_goal`) on a sub-workflow from
 inside a step, chosen by ordinary control flow. Only the selected sub-workflow
 runs, and each is a real DAG with its own steps.
@@ -1594,7 +1625,8 @@ ran: {"validate": "ok", "refund": "refunded"}
 
 The same shape iterates a sub-workflow with a `while` — each pass is a real
 sub-DAG (this is how you express a "loop back to an earlier node" that the acyclic
-`after` graph cannot):
+`after` graph cannot). Four workflow runs go over `nodus run`'s 200 ms default,
+so run it with `--time-limit`:
 
 ```nd
 import "std:memory" as memory
@@ -1665,8 +1697,8 @@ script including the `run_workflow()` call.
 
 ## 11. Known limits
 
-**A single workflow is a static, acyclic DAG** — every declared step runs (there
-is no per-step `when`/guard clause), and `after` deps cannot form a cycle. This is
+**A single workflow is a static, acyclic DAG** — a step's `when` guard (§5.3)
+can skip it, but cannot add one, and `after` deps cannot form a cycle. This is
 not a routing/iteration limit: express **conditional routing** and **iteration** by
 *composition* — control flow (`match`/`while`) selecting nested `run_workflow`
 calls (see §9). Within a single step body you can also branch/loop with plain
@@ -1766,4 +1798,52 @@ Operationally ready for sequential and parallel step pipelines. BUG-022 print fi
 retry/cache/checkpoint features all work correctly. Two gaps before production use:
 (1) cyclic dependency detection is silent, and (2) retry state is not isolated per
 attempt. Both are documented above and workable with care.
+[2026-12-02: (1) is no longer true; see F34. A cycle returns an err record
+"Dependency cycle detected: a -> b -> a" and `nodus workflow run` exits 1.]
+
+RE-VERIFIED 2026-12-02 against nodus-lang 6.1.0 (main, working tree), Windows,
+default SQLite store, every nd block run in its own scratch directory; fragments
+run in a minimal harness. Box had 1.8 GB free, so timings are loose.
+
+F37: The etl example printed "extracted 3 records" / "loaded 3 records", not
+     "3.0": len() returns an int and str() of an int has no ".0". Fixed.
+F38: §4 said steps do not receive prior steps' return values, contradicting
+     §3.1 (`after` binds them). Fixed. Also: a state cell hands back a copy, so
+     list_push(cell, x) in a step leaves the cell unchanged with no error
+     ({"a": 0, "b": 0}, state {"records": []}). §4 and §9's fan-in pattern,
+     which said "each processor appends to it", now say to use merge: "append".
+F39: The folding example's comment "counter is 1, not 2" predates #547: since
+     6.0.0 the run is refused, raised from run_workflow (catchable, kind
+     workflow_error). Message added verbatim.
+F40: §8's top-level-effects note said only run_workflow/run_goal/print are
+     suppressed and fs/http/subprocess calls re-run per resume. Since 6.0.0
+     (#917) such a call is refused and the resume fails naming it; nodus check
+     warns. Rewritten with the real output (fs.append at top level).
+F41: CLI names: there is no `nodus goal` command and no `nodus workflow plan`.
+     The commands are workflow-plan, goal-run, goal-plan, goal-resume (hidden
+     from `nodus --help`). Fixed.
+F42: §7.1 said budget needs max_iterations and deadline_ms both; the section
+     below says at least one, and a goal with only deadline_ms ran. Fixed.
+     "there is no cost bound" contradicted budget limits:; fixed.
+F43: Budget-exhausted message is "exhausted its budget (after 2 iteration(s))
+     without ..." (parenthesised); the no-accountant message continues past
+     "for them." and the meter message prints the limit as 300.0. Fixed verbatim.
+F44: on: with an inadmissible outcome is refused when run_workflow builds the
+     graph, not by `nodus check` (it reports OK). Doc said "at declaration".
+F45: Section numbers: three subsections of §5 were numbered 4.1/4.2/4.2 and two
+     sections were 3.3. Renumbered to 5.1-5.3 and 3.4; the one in-file anchor
+     link updated (no other file links to these anchors).
+F46: §9 and §11 said every declared step runs and there is no per-step `when`
+     clause; `when` exists (§5.3). Fixed.
+F47: retry.until is documented in ai-primitives.md, not standard-library.md.
+     Link fixed.
+F48: plan_workflow does NOT show compensation handlers (keys: workflow,
+     graph_id, nodes, edges, conditional_edges, edge_conditions, levels,
+     parallel_groups, tasks; nodes lists only forward steps). §8.1 now says the
+     plan shows a handler by leaving it out, which is what "shows it" meant.
+F49: At the 200 ms nodus run default, the nested refine loop timed out 3/3
+     and the resume and goal examples timed out intermittently. Note added in
+     §1 and at the refine example.
+F50: Fan-out timing: 1 item 218 ms, 4 items 265 ms, 8 items 312 ms (scheduler
+     clock, overhead included) - concurrent, but not "about 120ms". Reworded.
 -->

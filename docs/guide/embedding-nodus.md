@@ -66,12 +66,15 @@ error: None
 | `ok` | `bool` | `True` if the script completed without error |
 | `stdout` | `str` | Everything printed by `print()` |
 | `stderr` | `str` | Diagnostic output (usually empty) |
-| `stage` | `str` | Last stage reached: `"parse"`, `"compile"`, or `"execute"` |
+| `stage` | `str` | Where it ended: `"parse"` or `"execute"`; `"check"` when the program declares an `extern` the runtime has not registered; `"load"` when `run_file` could not read the file |
 | `filename` | `str` | Source path (`"<memory>"` for `run_source`) |
-| `result` | `any` | Return value of the top-level expression (usually `None`) |
-| `errors` | `list` | Structured parse errors (populated for `stage="parse"`) |
+| `result` | `any` | Always `None` today; read output from `stdout` |
+| `errors` | `list` | Structured errors, one per failure (populated for a parse or run failure; empty when `run_file` cannot read the file, `stage: "load"`) |
 | `diagnostics` | `list` | Warnings and hints (usually empty) |
 | `error` | `dict\|None` | First fatal error; `None` on success (see below) |
+
+When a spawned coroutine dies with an uncaught error, the dict also carries a
+`spawned_errors` list (see §11); the run itself can still be `ok`.
 
 The `ok` field is the primary success indicator. Always check `result["ok"]`
 before accessing `result["stdout"]` — on failure, `stdout` captures whatever
@@ -132,16 +135,16 @@ print("error:", r3["error"])
 === Syntax error ===
 ok: False
 stage: parse
-error: {'type': 'syntax', 'message': "Unexpected character '@'", 'path': '<memory>', 'line': 1, 'column': 9}
+error: {'type': 'syntax', 'message': "Unexpected '@' in expression", 'path': '<memory>', 'line': 1, 'column': 9}
 
 === Runtime error ===
 ok: False
 stage: execute
-error: {'type': 'runtime', 'kind': 'type', 'message': 'Indexing is only supported on lists and maps', 'path': '<memory>', 'line': 2, 'column': 9, 'stack': ['at <main> (<memory>:2:9)']}
+error: {'type': 'runtime', 'message': 'Indexing is only supported on lists, maps, and strings', 'path': '<memory>', 'line': 2, 'column': 9, 'stack': ['at <main> (<memory>:2:9)'], 'kind': 'type'}
 
 === Division by zero ===
 ok: False
-error: {'type': 'runtime', 'kind': 'runtime', 'message': 'Division by zero', 'path': '<memory>', 'line': 1, 'column': 11, 'stack': ['at <main> (<memory>:1:11)']}
+error: {'type': 'runtime', 'message': 'Float division by zero', 'path': '<memory>', 'line': 1, 'column': 11, 'stack': ['at <main> (<memory>:1:11)'], 'kind': 'math'}
 ```
 
 ### The `error` dict
@@ -163,7 +166,7 @@ Two shapes depending on `type`:
 | Field | Description |
 |-------|-------------|
 | `type` | `"runtime"` |
-| `kind` | Error category: `"type"`, `"key"`, `"index"`, `"name"`, `"call"`, `"runtime"`, `"sandbox"`, `"thrown"` |
+| `kind` | Error category: `"type"`, `"key"`, `"index"`, `"name"`, `"call"`, `"math"`, `"runtime"`, `"sandbox"`, `"thrown"`, `"import"` |
 | `message` | Human-readable description |
 | `path` | Source filename |
 | `line` | Line number |
@@ -173,8 +176,13 @@ Two shapes depending on `type`:
 The `kind` field mirrors `err.kind` in Nodus's own `catch` blocks. See
 [error-handling.md §4](error-handling.md#4-errkind-reference).
 
-**Import errors** (`type: "import"`, `stage: "execute"`) have `kind: "import"`
-and are not catchable from inside the script.
+**Import errors** (`type: "runtime"`, `stage: "execute"`) have `kind: "import"`
+and are not catchable from inside the script: an `import` must be at the top
+level, so it cannot sit inside a `try`.
+
+**An exception raised by a registered function** (§6) has `type: "runtime"` and
+no `kind` key, and `line` and `column` are `None`. Read `kind` with
+`e.get("kind")`, as the pattern below does.
 
 ### Standard error-check pattern
 
@@ -205,6 +213,11 @@ construction time and overridden per call.
 
 > **`timeout_ms` defaults to `None`.** No deadline is applied to a bare `NodusRuntime()`.
 > For sandboxed short-lived scripts, pass an explicit `timeout_ms` value at construction time.
+
+Two more limits exist. `max_frames` caps call depth (default 10,000;
+overflow fails with `Call stack overflow`), and `max_memory_mb` caps resident
+memory (off by default; refused at construction on a platform that cannot
+measure it).
 
 ```python
 # test_04_limits.py
@@ -237,21 +250,21 @@ print("stdout length:", len(r3["stdout"]))
 ```
 === Step limit ===
 ok: False
-error: {'type': 'sandbox', 'kind': 'sandbox', 'message': 'Execution step limit exceeded', 'path': '<memory>', 'line': None, 'column': None, 'stack': []}
+error: {'type': 'sandbox', 'message': 'Execution step limit exceeded', 'path': '<memory>', 'line': None, 'column': None, 'kind': 'sandbox'}
 
 === Timeout ===
 ok: False
-error: {'type': 'sandbox', 'kind': 'sandbox', 'message': 'Execution timed out', 'path': '<memory>', 'line': None, 'column': None, 'stack': []}
+error: {'type': 'sandbox', 'message': 'Execution timed out', 'path': '<memory>', 'line': None, 'column': None, 'kind': 'sandbox'}
 
 === Stdout cap ===
 ok: False
-error: {'type': 'sandbox', 'kind': 'sandbox', 'message': 'stdout limit exceeded', 'path': '<memory>', 'line': None, 'column': None, 'stack': []}
+error: {'type': 'sandbox', 'message': 'stdout limit exceeded', 'path': '<memory>', 'line': None, 'column': None, 'kind': 'sandbox'}
 stdout length: 81
 ```
 
-All three produce `kind: "sandbox"`. The `stack` is empty because these errors
-originate outside the Nodus VM. The `stdout` field captures whatever was
-printed before the limit fired.
+All three produce `kind: "sandbox"`. They carry no `stack` key and no line,
+because these errors originate outside the Nodus VM. The `stdout` field
+captures whatever was printed before the limit fired.
 
 ### Per-call overrides
 
@@ -282,8 +295,7 @@ rt = NodusRuntime(allow_subprocess=True, allow_network=True)
 If you forget, the error names the flag:
 
 ```
-Blocked: subprocess execution is not granted;
-         pass allow_subprocess=True to NodusRuntime (nodus serve: --allow-subprocess) to allow it
+Blocked: subprocess execution is not granted; pass allow_subprocess=True to NodusRuntime (nodus serve: --allow-subprocess) to allow it
 ```
 
 The parenthesis is for the same refusal on `nodus serve`, which is granted by a
@@ -316,6 +328,10 @@ Pass `allowed_paths` to restrict which directories the script can access:
 ```python
 rt = NodusRuntime(allowed_paths=["/data/safe"])
 ```
+
+The default is `[os.getcwd()]` at construction time; `allowed_paths=None` lifts
+the jail. `writable_paths` narrows which of the allowed paths may be written; each
+entry must lie inside `allowed_paths`, or the constructor raises `ValueError`.
 
 ### What it blocks
 
@@ -350,7 +366,7 @@ NodusRuntime(extensions=["workflow"])   # orchestration, and nothing else
 NodusRuntime(extensions=[])             # a general-purpose scripting engine
 ```
 
-Without it, every runtime carries the whole agentic surface — 33 builtins across
+Without it, every runtime carries the whole agentic surface — 35 builtins across
 workflows, goals and graphs, tools, agents, syscalls and memory actions. If you
 are embedding Nodus to evaluate user-supplied expressions or run small scripts,
 none of that is reachable from your host and all of it is reachable from the
@@ -363,16 +379,14 @@ than ignored:
 
 ```python
 NodusRuntime(extensions=["workfow"])
-# ValueError: Unknown extension(s): workfow.
-#             Known: agent, memory, syscall, tool, workflow.
+# ValueError: Unknown extension(s): workfow. Known: agent, memory, syscall, tool, workflow.
 ```
 
 A withheld builtin is a **refusing stub, not an absent name** — the error names
 the grant that would restore it, rather than reading as a typo:
 
 ```
-Blocked: workflow, goal and graph orchestration is not granted;
-         pass extensions=["workflow"] to NodusRuntime to allow it
+Blocked: workflow, goal and graph orchestration is not granted; pass extensions=["workflow"] to NodusRuntime to allow it
 ```
 
 Withholding is enforced, so it does reduce the surface a guest can reach. It is
@@ -473,8 +487,12 @@ than a builtin that returns whatever the store happens to hold.
 
 ## 6. Injecting host functions with register_function
 
-`register_function(name, fn, *, arity=None)` makes a Python callable available
-to scripts as a first-class Nodus function.
+`register_function(name, fn, *, arity=None, requires=None, schema=None,
+returns_schema=None, rebuild_safe=False)` makes a Python callable available to
+scripts as a first-class Nodus function. `requires` names the capability a
+`capability_policy` is asked about before each call; `schema` and
+`returns_schema` check arguments and return value against Nodus type names.
+`rebuild_safe` is below.
 
 ```python
 # test_05_register.py
@@ -521,11 +539,12 @@ localhost
 map
 ```
 
-### Python exceptions become Nodus errors
+### Python exceptions fail the run
 
-If a registered function raises a Python exception, the script catches it as a
-Nodus error with `err.kind = "runtime"` and `err.message` equal to the
-exception's string:
+If a registered function raises a Python exception, the script **cannot catch
+it**: a `try`/`catch` around the call does not run its `catch` block. The run
+stops and returns `ok=False`, with the exception's string as the message. It is
+meant for you, the host, not for the script:
 
 ```python
 def fail_always():
@@ -541,20 +560,30 @@ try {
     print(err.message)
 }
 """)
-print(r["stdout"])
+print(repr(r["stdout"]))
+print(r["error"])
 ```
 
 ```
-runtime
-Python-side error
+''
+{'type': 'runtime', 'message': 'Python-side error', 'path': '<memory>', 'line': None, 'column': None}
 ```
 
-### Injecting data via closure
+If the script should be able to handle a failure, return a value that says so
+(a map with an `"error"` key, say) instead of raising.
 
-`register_function` is the correct way to make Python data accessible to
-scripts. `initial_globals` and `host_globals` parameters exist but do not inject
-names into Nodus script scope (the module loader overwrites VM globals at load
-time):
+### Injecting data
+
+Two ways. `initial_globals` (or `host_globals`) on `run_source` / `run_file`
+binds names directly:
+
+```python
+r = rt.run_source("print(rows)", initial_globals={"rows": [1, 2]})
+print(r["stdout"])   # [1, 2]
+```
+
+Or register a function that returns the data, which also lets the data change
+between calls:
 
 ```python
 data = {"user": "alice", "role": "admin"}
@@ -606,8 +635,9 @@ captured via a callback, it is converted as follows:
 | Nodus type | Python type | Note |
 |-----------|-------------|------|
 | `string` | `str` | |
-| `number` (whole) | `int` | `42` → `42` (int), not `42.0` |
-| `number` (fractional) | `float` | `3.14` → `3.14` |
+| `int` | `int` | `42i` → `42` |
+| `float` (whole) | `int` | `42` (a float, `42.0`) → `42` (int), not `42.0` |
+| `float` (fractional) | `float` | `3.14` → `3.14` |
 | `bool` | `bool` | `true` → `True` |
 | `nil` | `None` | |
 | `list` | `list` | Elements recursively converted |
@@ -645,13 +675,14 @@ nil: None  (NoneType)
 | Python type | Nodus type | Nodus `print()` output |
 |------------|-----------|------------------------|
 | `str` | `string` | the string |
-| `int` | `number` | `42` |
-| `float` | `number` | `3.14` |
+| `int` | `int` | `42` |
+| `float` | `float` | `3.14`; a whole float stays a float (`2.0`) |
 | `True` / `False` | `bool` | `true` / `false` |
 | `None` | `nil` | `nil` |
 | `list` | `list` | accessible via `[i]` |
 | `dict` | `map` | accessible via `[key]` |
-| `bytes` | unknown | prints as `b'...'` — avoid |
+| `bytes` | `bytes` | prints as hex (`b"ab"` → `6162`) |
+| anything else (e.g. `tuple`) | `unknown` | passed through unconverted — avoid |
 
 ---
 
@@ -681,10 +712,9 @@ name: Undefined variable: counter
 ```
 
 **Caveat — `std:memory` and agent state persist across calls.** The fresh VM
-guarantee applies only to local script variables. `std:memory` (and
-`std:agent` registrations) use a process-level store shared by every
-`NodusRuntime` instance and every `run_source()` call in the same process.
-Memory written by one execution is readable by the next:
+guarantee applies only to local script variables. `std:memory` belongs to the
+`NodusRuntime`, so memory written by one execution is readable by the next call
+on the same runtime:
 
 ```python
 rt = NodusRuntime()
@@ -693,8 +723,14 @@ r = rt.run_source('import "std:memory" as mem\nprint(mem.get("key"))')
 print(r["stdout"])   # value1   (persisted from previous call)
 ```
 
+A second `NodusRuntime` does not see it (it prints `nil`); each runtime has its
+own memory store unless you pass `share_process_state=True` or the same
+`memory_store=`. Agent registrations are different: they go to a process-wide
+registry shared by every runtime unless you pass `agent_registry=` (see
+[agent-host-boundary.md](agent-host-boundary.md)).
+
 If you need isolation between executions, avoid `std:memory` across calls, or
-run each execution in a separate process.
+use a fresh `NodusRuntime` per execution.
 
 Two `NodusRuntime` instances are fully independent — registered functions,
 `allowed_paths`, and limits do not cross:
@@ -751,14 +787,12 @@ filename: C:\Users\...\greet.nd
 stdout: 'Hello, world!\n'
 ```
 
-**Missing file raises `OSError`** (not a result dict). This is unlike
-`run_source()`, which always returns a result dict:
+**A missing or unreadable file returns a result dict too**, with `stage="load"`
+and an `io` error; `run_file` does not raise:
 
 ```python
-try:
-    rt.run_file("/nonexistent/path/script.nd")
-except OSError as e:
-    print(type(e).__name__)   # FileNotFoundError
+r = rt.run_file("/nonexistent/path/script.nd")
+print(r["ok"], r["stage"], r["error"]["kind"])   # False load io
 ```
 
 If the file exists but has a syntax error, `run_file` returns a normal result
@@ -819,13 +853,15 @@ def user_message(result: dict) -> str | None:
 
 ### Detect sandbox kills
 
-All three limit types produce `kind: "sandbox"`. You can distinguish them by
-message:
+All three limit types produce `kind: "sandbox"`, but so do a refused
+capability and a blocked path. Tell them apart by message:
 
 ```python
+LIMIT_MESSAGES = {"Execution step limit exceeded", "Execution timed out", "stdout limit exceeded"}
+
 def is_limit_exceeded(result: dict) -> bool:
     e = result.get("error")
-    return e is not None and e.get("kind") == "sandbox"
+    return e is not None and e.get("kind") == "sandbox" and e.get("message") in LIMIT_MESSAGES
 ```
 
 ---
@@ -858,6 +894,10 @@ print("Errors caught:", errors)
 Per-call override: `rt.run_source(source, on_error=my_fn)` overrides the
 instance-level `on_error` for that call only.
 
+With or without `on_error`, the run above returns `ok=True`, and each coroutine
+error is also listed in `result["spawned_errors"]` (the key is present only when
+there is at least one).
+
 ---
 
 ### Releasing resources with `shutdown()`
@@ -873,25 +913,27 @@ rt.shutdown()
 # rt should not be used after this point
 ```
 
-**Note on subprocess threads:** Daemon threads created by `subprocess_spawn`
-accumulate until their subprocesses exit. `shutdown()` does not forcibly
-terminate running subprocesses. Call `shutdown()` after all spawned
-subprocesses have completed, or accept that daemon threads will exit with the
-host process.
+**Note on subprocesses:** `shutdown()` (and `reset()`) kill the processes the
+**most recent** run started with `subprocess_spawn` and join their pump
+threads. Processes spawned by an earlier run on the same runtime are not
+killed ([#1107](https://github.com/Masterplanner25/Nodus/issues/1107)). Call
+`reset()` after each run that spawns, or wait for those processes to exit.
 
 ---
 
 ### Concurrent async I/O in spawned coroutines
 
 The `subprocess_run_async`, `subprocess_shell_async`, and `http_*_async`
-builtins run concurrently when called **directly** (not via the `std:subprocess`
-or `std:http` module wrappers) from within spawned coroutines:
+builtins run concurrently from within spawned coroutines. They need the matching
+grant (`allow_subprocess=True`, `allow_network=True`); without it, each
+coroutine fails with the `Blocked:` error and the run still returns `ok=True`,
+with the errors in `spawned_errors`:
 
 ```python
 import sys
 PY = sys.executable.replace("\\", "/")  # forward slashes work on all platforms
 
-rt = NodusRuntime(timeout_ms=None, max_steps=1_000_000)
+rt = NodusRuntime(timeout_ms=None, max_steps=1_000_000, allow_subprocess=True)
 result = rt.run_source(f"""
 fn fetch(label) {{
     let r = subprocess_run_async(["{PY}", "-c", "import time; time.sleep(1)"])
@@ -905,10 +947,9 @@ run_loop()
 # Three 1-second subprocesses complete in ~1s total, not ~3s
 ```
 
-**Limitation:** calling `subprocess.run_async(...)` via `import "std:subprocess" as sp`
-uses a module-function calling path that does not support yielding — it falls back to
-synchronous execution. Direct builtin calls (`subprocess_run_async(...)` without
-the module import) achieve true concurrency.
+Calling through the module wrapper (`import "std:subprocess" as sp`, then
+`sp.run_async(...)`) is concurrent too: the same three coroutines finish in
+about 1 s.
 
 ---
 
@@ -920,10 +961,11 @@ For distributed tracing, inject a trace ID before each run:
 import uuid
 rt.set_trace_id(str(uuid.uuid4()))
 result = rt.run_source(source)
-# Nodus scripts can call trace_id() from std:identity to read it
+# Nodus scripts read it with identity.trace_id() after import "std:identity" as identity
 ```
 
-For EXACTLY_ONCE idempotency (prevents duplicate side effects on retry):
+For EXACTLY_ONCE idempotency (prevents duplicate side effects on retry). The
+import needs the `nodus-retry` package (`pip install nodus-lang[retry]`):
 
 ```python
 from nodus_retry.effect import InMemoryEffectStore
@@ -957,6 +999,31 @@ resumed code that calls one fails with `Undefined function`, and it is
 environment, starting a subprocess) runs once it is resumed (#908). Guide for
 durable coroutines: [durable-coroutines.md](durable-coroutines.md) §7.1.
 
+---
+
+### Other constructor parameters
+
+Every `NodusRuntime` parameter is keyword-only. Those this page does not cover
+above, with their defaults (full reference: [EMBEDDING.md](../runtime/EMBEDDING.md)):
+
+| Parameter | Default | What it does |
+|---|---|---|
+| `project_root` | `None` | Root for resolving non-relative imports |
+| `allow_input` | `False` | Let `input()` read stdin |
+| `allowed_commands` | `None` | Allowlist of subprocess binaries (basename match); setting it also blocks shell mode |
+| `allowed_hosts` | `None` | Allowlist of hostnames for HTTP builtins |
+| `approval_channel` | `None` | Answers a `capability_policy`'s `ask`; with none, `ask` denies |
+| `agent_timeout_ms` | `None` | Bounds the wait on a host agent handler ([agent-host-boundary.md §8](agent-host-boundary.md#8-bounding-a-handler)) |
+| `agent_registry` | `None` (process-wide) | A per-runtime agent registry |
+| `memory_store` | `None` (own store) | Inject a specific memory store |
+| `share_process_state` | `False` | Use the process-wide memory store instead of a per-runtime one |
+| `workflow_runner` | `None` (process-wide) | Give this runtime its own workflow runner |
+| `worker_dispatcher` | `None` | What honours `step ... with { worker: "name" }` |
+| `coroutine_timeout_ms` | `None` | Wall-clock deadline for each spawned coroutine |
+| `event_sinks` | `None` | Callables or `emit(event)` objects attached before each run |
+| `persist_workflow_source` | `True` | Store the program's source with each workflow run; `False` keeps it out of `.nodus/`, and a `run_source` run then cannot be resumed in another process |
+| `compile_functions` | `True` | Compile hot functions to Python; `NODUS_COMPILE_FUNCTIONS=0` turns it off process-wide |
+
 ## 12. See also
 
 - [EMBEDDING.md](../runtime/EMBEDDING.md) — full constructor and method reference
@@ -988,12 +1055,10 @@ VERBATIM ERROR MESSAGES:
 - "Cannot override built-in function: print"  (ValueError from register_function)
 
 BEHAVIORAL FINDINGS (documented, not yet fixed):
-F29: initial_globals / host_globals parameters do NOT inject names into Nodus script scope.
-     The module loader overwrites VM globals when loading the module.
-     Use register_function for data injection instead. Not a bug per se, but undocumented.
-F30: run_file() raises OSError for missing files (does not return ok=False result dict).
-     Inconsistent with run_source() which always returns a dict.
-     Not filed yet — may be intentional.
+F29 (NO LONGER TRUE, 2026-12-02): initial_globals / host_globals DO inject names;
+     run_source('print(rows)', initial_globals={"rows": [1, 2]}) prints [1, 2].
+F30 (NO LONGER TRUE, 2026-12-02): run_file() on a missing file returns
+     ok=False, stage="load", error kind "io"; it does not raise.
 F31: Nodus whole-number floats (e.g., 42) marshal to Python int, not float.
      This can cause type confusion when writing Python-side code that consumes
      Nodus output and expects float for all numeric values.
@@ -1003,3 +1068,26 @@ BUG-046 (#47) filed this session:
      Root cause: NodusModule.invoke_function creates new VM without forwarding allowed_paths.
      Tracking: https://github.com/Masterplanner25/Nodus/issues/47
 -->
+
+<!--
+RE-VERIFIED 2026-12-02 against 6.1.0 (main, plus [Unreleased]). Every python
+block run against src/ from a scratch directory; outputs above pasted from the
+runs. Changed: error-dict key order and messages (syntax, indexing, division is
+kind "math"), limit errors carry no `stack` key, import errors are type
+"runtime", stage values (check/load, no "compile"), `result` always None,
+`errors` populated on parse and run failures (empty at stage load), 35 domain builtins (not 33), marshaling
+tables for int/float, per-runtime memory, run_file never raises, shutdown kills
+spawned processes, async subprocess example needs allow_subprocess=True, the
+std:subprocess wrapper is concurrent too.
+
+F32: An exception raised by a registered host function cannot be caught by
+     try/catch in the script. The run returns ok=False, error has no `kind`
+     and line/column None. Deliberate since #56/#150 (HostFunctionError
+     propagates to the host); the guide used to say the script catches it.
+F33: shutdown()/reset() drain only the most recent run's subprocess_spawn
+     handles. A process spawned by an earlier run_source on the same runtime
+     is still alive after shutdown(). Filed as #1107.
+F34: Python bytes marshal to a Nodus `bytes` value (prints as hex); a tuple
+     arrives unconverted with type() "unknown".
+-->
+

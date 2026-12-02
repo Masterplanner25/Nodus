@@ -25,7 +25,7 @@ Nodus is a workflow-oriented orchestration DSL. Do not treat it like lightweight
 - Use `print()` with exactly one argument. Prefer interpolation: `print("value: \(x)")`.
 - Keep imports at top level only. Never place `import` inside `fn`, `workflow`, `step`, or conditional bodies.
 - Use a map for shared mutable state across closures: `let state = {"n": 0i}` then mutate `state["n"]`.
-- Call `spawn()` with a coroutine value, not a function literal. Use `let c = coroutine(fn() { ... })`, then `spawn(c)`, then `run_loop()`.
+- Call `spawn()` with a zero-argument function or a coroutine: `spawn(fn() { ... })`, then `run_loop()`. A function with parameters is refused; close over the values instead.
 - Treat workflow results from `run_workflow()` as maps: `r["steps"]["name"]`, `r["state"]["counter"]`.
 - Use `checkpoint` only inside step bodies.
 - Return JSON-serializable values from workflow steps. Prefer maps, lists, strings, bools, ints, floats, and nil.

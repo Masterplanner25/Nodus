@@ -1,7 +1,7 @@
 # Standard Library Reference
 
-This file covers every built-in function and every `std:` module available
-in Nodus v4.1. Built-ins require no import. Standard modules are imported
+This file covers the built-in functions you will use most and the `std:`
+modules in Nodus 6.1. Built-ins require no import. Standard modules are imported
 with `import "std:<name>" as <alias>`.
 
 If you haven't read [types-and-values.md](types-and-values.md) yet, do that
@@ -22,7 +22,7 @@ record/map distinction and the two numeric kinds (`number` and `int`).
 8. [std:memory](#8-stdmemory)
 9. [std:utils](#9-stdutils)
 10. [std:runtime](#10-stdruntime)
-11. [Experimental modules](#11-experimental-modules) — `std:async`, `std:tools`, `std:agent`
+11. [Experimental modules](#11-experimental-modules) — `std:async`, `std:loop`, `std:tools`, `std:agent`
 12. [v4.0 standard library](#12-v40-standard-library-new-in-400) — `std:http`, `std:hash`,
     `std:encoding`, `std:secrets`, `std:subprocess`, `std:env`, `std:time`, `std:tool`,
     `std:test`, `std:bool`
@@ -41,9 +41,9 @@ These functions are always available. No import needed.
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `type(x)` | `string` | Type name: `"nil"`, `"bool"`, `"float"`, `"int"`, `"string"`, `"list"`, `"map"`, `"record"`, `"function"`, `"error"` |
+| `type(x)` | `string` | Type name: `"nil"`, `"bool"`, `"float"`, `"int"`, `"string"`, `"list"`, `"map"`, `"record"`, `"function"`, `"coroutine"`, `"channel"`, `"task"`, `"graph"`. A record made by the stdlib reports its own kind: `"error"`, `"datetime"`, `"duration"`, `"hash"`, `"http_response"`, `"subprocess_result"` |
 | `str(x)` | `string` | String representation of any value |
-| `len(x)` | `int` | Length of a list or string. **Returns an `int`, not a float** — this changed in v4.0 (it returned a float in v3). |
+| `len(x)` | `int` | Length of a list, string or map. **Returns an `int`, not a float** — this changed in v4.0 (it returned a float in v3). |
 
 ```nd
 print(type(42))
@@ -120,8 +120,8 @@ raises a type error at runtime. Use `has_key` before accessing a map key that
 might be absent — accessing a missing key raises a `Key error` rather than
 returning `nil`.
 
-> `std:collections` also exports a `has_key` function, but it is an O(n)
-> linear scan. Always prefer the builtin `has_key` for map lookups.
+> `std:collections` also exports a `has_key` function. It calls the same
+> builtin, so there is no reason to import it for this.
 
 ### List mutation
 
@@ -180,11 +180,23 @@ Output:
 The second half is the point: `same` is `zs`, not a copy of it. If you want one,
 use `copy`.
 
+### Other list and string helpers
+
+| Function | Returns | Description |
+|----------|---------|-------------|
+| `range(n)` / `range(start, end)` / `range(start, end, step)` | `list` | Integers from `start` (default 0) up to, not including, `end`: `range(3)` is `[0, 1, 2]` |
+| `count(xs, value)` | `int` | How many times `value` occurs in a list, or a substring in a string |
+| `index_of(xs, value)` | `int` or `nil` | First position of `value` in a list or string; `nil` if absent |
+| `last_index_of(xs, value)` | `int` or `nil` | Last position of `value` |
+| `substring(s, start, end)` | `string` | Characters from `start` up to, not including, `end` |
+| `chr(n)` / `ord(s)` | `string` / `int` | Character for a code point (`n` must be an `int`: `chr(97i)`), and back |
+| `input(prompt)` | `string` | Print `prompt`, read one line from stdin |
+
 ### Timing
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `clock()` | `number` | Milliseconds since epoch |
+| `clock()` | `float` | **Seconds** since the Unix epoch, with a fractional part |
 
 ```nd
 let t0 = clock()
@@ -195,8 +207,11 @@ while (i < 1000) {
     i = i + 1
 }
 let elapsed = clock() - t0
-print("elapsed ms: " + str(elapsed))
+print("elapsed s: " + str(elapsed))
 ```
+
+For durations inside a program, `rt.time_ms()` (§10) is milliseconds on a
+monotonic clock.
 
 ---
 
@@ -217,6 +232,11 @@ import "std:strings" as strings
 | `join` | `(items, sep)` | `string` | Join list items into a string; each item converted via `str()` |
 | `repeat` | `(s, n)` | `string` | Repeat `s` exactly `n` times; `n=0` returns `""` |
 | `is_blank` | `(s)` | `bool` | `true` if the string is empty or contains only whitespace |
+| `starts_with` | `(s, prefix)` | `bool` | `true` if `s` begins with `prefix` |
+| `ends_with` | `(s, suffix)` | `bool` | `true` if `s` ends with `suffix` |
+| `substring` | `(s, start, end)` | `string` | Characters from `start` up to, not including, `end` (the length if omitted). Out-of-range bounds raise an `index` error, they are not clamped |
+| `span` | `(s, start, chars)` | `int` | Index where the run of characters in `chars`, starting at `start`, ends: `span("abc123", 3i, "0123456789")` is `6` |
+| `span_until` | `(s, start, chars)` | `int` | Index of the first character from `start` that is in `chars`, or the length |
 
 ```nd
 import "std:strings" as strings
@@ -303,8 +323,9 @@ Both `push` and `pop` mutate the list in place. They wrap the builtin
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
 | `first` | `(list)` | value | First element (`list[0]`) |
-| `last` | `(list)` | value | Last element |
+| `last` | `(list)` | value | Last element (`list_last` is the same function) |
 | `list_sum` | `(list)` | `number` | Sum of all numbers in the list |
+| `len` | `(x)` | `int` | Same as the builtin `len` |
 
 ```nd
 import "std:collections" as col
@@ -323,11 +344,10 @@ Output:
 100.0
 ```
 
-### Map check (avoid — use builtin instead)
+### Map check
 
-`std:collections` exports a `has_key(map, key)` that performs a linear scan
-(O(n)). For map membership tests, use the builtin `has_key` instead — it is
-O(1) and requires no import.
+`std:collections` exports a `has_key(map, key)`. It calls the builtin
+`has_key`, so it is O(1) too; the builtin needs no import.
 
 ---
 
@@ -508,8 +528,22 @@ Output:
 5.0
 ```
 
-All float operations return `number`. `floor` and `ceil` return whole-number
-floats (`3.0`, `4.0`), not strings.
+`floor` and `ceil` return `int` (`3`, `4`), as the output shows. `abs`, `min`
+and `max` return the kind they are given: `math.abs(-7i)` is the `int` `7`.
+`sqrt` always returns a float.
+
+| Function | Signature | Returns | Description |
+|----------|-----------|---------|-------------|
+| `round` | `(x)` | `int` | Round to nearest; a tie goes to the even neighbour: `round(2.5)` is `2`, `round(3.5)` is `4` |
+| `pow` | `(base, exp)` | `number` | `base` to the power `exp`; a float even for two `int`s (`pow(2i, 10i)` is `1024.0`) |
+| `log` | `(n, base)` | `number` | Logarithm; natural log when `base` is omitted |
+| `is_float` | `(x)` | `bool` | `true` if `x` is a float |
+| `is_numeric` | `(x)` | `bool` | `true` for an `int` or a float; `false` for a numeric string |
+| `is_nan` / `is_inf` / `is_finite` | `(x)` | `bool` | Float classification |
+| `nan`, `infinity`, `neg_infinity` | constants | `number` | Not functions: `math.infinity`, not `math.infinity()` |
+| `bit_and`, `bit_or`, `bit_xor` | `(a, b)` | `int` | Bitwise operations on `int`s: `bit_and(12i, 10i)` is `8` |
+| `bit_not` | `(a)` | `int` | Bitwise complement: `bit_not(0i)` is `-1` |
+| `bit_lshift`, `bit_rshift` | `(a, n)` | `int` | Shift left or right by `n` bits |
 
 ### Integer operations
 
@@ -569,9 +603,11 @@ import "std:fs" as fs
 | `read` | `(path)` | `string` | Read entire file contents as a string |
 | `write` | `(path, content)` | `nil` | Write (or overwrite) file with `content` |
 | `append` | `(path, content)` | `nil` | Append `content` to file |
-| `exists` | `(path)` | `bool` | `true` if path exists (file or directory) |
+| `exists` | `(path)` | `bool` | `true` if path exists (file or directory). `exists_path` is the same function |
 | `listdir` | `(path)` | `list` | List of filenames in directory |
-| `ensure_dir` | `(path)` | `nil` | Create directory if it does not exist |
+| `ensure_dir` | `(path)` | `string` | Create directory (and parents) if it does not exist; returns `path` |
+| `mkdir` | `(path)` | `nil` | Create directory (and parents); an `io_error` if it already exists: `path already exists: "/path"` |
+| `delete` | `(path)` | `nil` | Delete a file |
 | `read_bytes` | `(path)` | `list` | Read a file in binary mode as a list of integers 0–255 |
 | `write_bytes` | `(path, bytes)` | `nil` | Write a list of integers 0–255 in binary mode |
 
@@ -661,11 +697,16 @@ an `io_error` err record. It does not throw. The message is in Nodus voice:
 ```nd
 import "std:fs" as fs
 
-let content = fs.read("/missing/file.txt")
+let content = fs.read("missing/file.txt")
 print(type(content))    // error
 print(content.kind)     // io_error
-print(content.message)  // file not found: "/missing/file.txt"
+print(content.message)  // file not found: "missing/file.txt"
 ```
+
+The path is relative on purpose. Under `nodus run`, an absolute path outside the
+project root such as `/missing/file.txt` never reaches the file system: it
+raises the `sandbox` error described above (`read_file(path) blocked: path
+'/missing/file.txt' escapes the project root`), and the script stops.
 
 ---
 
@@ -682,6 +723,8 @@ import "std:path" as path
 | `basename` | `(path)` | `string` | Filename including extension |
 | `ext` | `(path)` | `string` | Extension including the leading dot (e.g. `".nd"`); `""` if none |
 | `stem` | `(path)` | `string` | Filename without extension |
+| `relative` | `(path, base)` | `string` | `path` relative to `base`: `relative("a/b/c.nd", "a")` is `b\c.nd` on Windows |
+| `absolute` | `(path)` | `string` | Absolute form of `path`, resolved against the current directory |
 
 ```nd
 import "std:path" as path
@@ -722,11 +765,15 @@ the running script. It is not shared between scripts or persisted to disk.
 
 | Function | Signature | Returns | Description |
 |----------|-----------|---------|-------------|
-| `put` | `(key, value)` | `nil` | Store `value` under string `key` |
+| `put` | `(key, value)` | value | Store `value` under string `key`; returns `value` |
 | `get` | `(key)` | value | Retrieve value for `key`; returns `nil` if absent |
 | `has` | `(key)` | `bool` | `true` if `key` is set |
-| `delete` | `(key)` | `nil` | Remove `key` |
+| `delete` | `(key)` | `bool` | Remove `key`; `false` if it was not set. `forget` is the same function |
 | `keys` | `()` | `list` | All stored keys, **sorted alphabetically** — not insertion order |
+| `share` | `(ns, key, value)` | value | Store `value` under `key` in namespace `ns`; returns `value` |
+| `recall_from` | `(ns, key)` | value | Read `key` from namespace `ns`; `nil` if absent |
+| `recall_all` | `(ns)` | `list` | Every value stored in namespace `ns` |
+| `tag` | `(key, tags)` | value | Store `tags` for `key`; returns `tags`. They are kept under the key `"__nodus_tags__:<key>"`, which `keys()` lists |
 
 ```nd
 import "std:memory" as mem
@@ -897,6 +944,7 @@ script's own path, e.g. `/home/you/project/main.nd`. The example prints
 |----------|-----------|---------|-------------|
 | `fields` | `(record)` | `list` | List of field names for a record |
 | `has` | `(record, name)` | `bool` | `true` if record has named field |
+| `module_fields` | `(module)` | `list` | Names a module exports. **Unordered**: the order can differ between runs ([#1115](https://github.com/Masterplanner25/Nodus/issues/1115)) |
 
 ```nd
 import "std:runtime" as rt
@@ -946,7 +994,7 @@ or `42` (#1102).
 |----------|-----------|---------|-------------|
 | `time_ms` | `()` | `number` | Milliseconds on **the scheduler's clock** — see below |
 | `stack_depth` | `()` | `number` | Current call stack depth |
-| `stack_frame` | `(index)` | `map` | Stack frame info at given index |
+| `stack_frame` | `(index)` | `record` | Stack frame info at given index: `name`, `module`, `path`, `line`, `column`. At top level there is no frame, and `stack_frame(0)` is an `index` error |
 
 **`time_ms()` is not epoch time, and is not `clock()`.** It counts milliseconds
 since *this process started*, monotonically, so it cannot go backwards when the
@@ -977,7 +1025,10 @@ a program that sleeps 800 ms measures 800 ms whether or not any real time passed
 
 The following modules are classified as **experimental** in the
 [stability policy](../governance/STABILITY.md). Their APIs may change
-before they are stabilized.
+before they are stabilized. They are not the only ones:
+[LANGUAGE_STABILITY_INDEX.md](../governance/LANGUAGE_STABILITY_INDEX.md), the
+classification of record, also lists `std:memory`, `std:utils`, `std:runtime`
+and every module in §12 as Experimental.
 
 ### std:async
 
@@ -1236,13 +1287,14 @@ Adapter for registered runtime tool services.
 
 | Function | Description |
 |----------|-------------|
-| `execute(name, args)` | Call a named tool with the given args map |
-| `available(name)` | `true` if the tool is registered in this runtime |
-| `describe(name)` | Returns the tool's description string |
+| `execute(name, args)` | Call a named tool with the given args map. Returns a result map; check `r["ok"]` |
+| `available()` | Takes **no arguments**; returns the list of tool names the runtime provides |
+| `has(name)` | `true` if `name` is registered in the `std:tool` registry |
+| `describe(name)` | Returns the tool's description; `nil` for an unknown name |
 
-Tools are registered by the embedding runtime, not by user scripts. If no
-tools are registered, `available` returns `false` and `execute` raises an
-error.
+Tools are registered by the embedding runtime, not by user scripts. `execute`
+on an unknown name does not raise: it returns a map with `"ok": false` and an
+`"error"` map (`Unknown tool: <name>`).
 
 ### std:agent
 
@@ -1255,8 +1307,9 @@ Adapter for registered runtime agent services.
 | Function | Description |
 |----------|-------------|
 | `call(name, args)` | Call a named agent with the given args map |
-| `available(name)` | `true` if the agent is registered in this runtime |
-| `describe(name)` | Returns the agent's description string |
+| `call_async(name, args)` | Asynchronous form of `call` (added v4.1.0, #294) |
+| `available()` | Takes **no arguments**; returns the list of registered agent names (`[]` under `nodus run`) |
+| `describe(name)` | Returns the agent's description; `nil` for an unknown name |
 
 ---
 
@@ -1287,6 +1340,7 @@ TESTED EXAMPLES (all code blocks with nd code verified):
 5. clock timing pattern — structure confirmed (clock() returns number, confirmed)
 6. std:strings full suite — confirmed (upper/lower/trim/split/contains/replace/join/repeat)
 7. strings.is_blank — confirmed: true for "", false for "   " (checks len only)
+   [NO LONGER TRUE: true for "   " too, see F7. Re-checked 2026-12-02.]
 8. std:collections map/filter/reduce — confirmed
 9. std:collections first/last/list_sum — confirmed
 10. std:json parse — confirmed (returns map, bracket access)
@@ -1349,9 +1403,17 @@ if (type(resp) == "error") {
 }
 ```
 
-Key functions: `http.get(url)`, `http.post(url, body)`, `http.put(url, body)`,
-`http.delete(url)`, `http.patch(url, body)`. Each accepts an optional options map:
-`{headers: {"Authorization": "Bearer tok"}, timeout_ms: 5000}`.
+Key functions: `http.get(url)`, `http.post(url)`, `http.put(url)`,
+`http.delete(url)`, `http.patch(url)`, `http.head(url)`, `http.options(url)`,
+`http.request(method, url)`. Each accepts an optional options map as its last
+argument: `{headers: {"Authorization": "Bearer tok"}, timeout_ms: 5000}`.
+**The request body goes in that map too**, under one of `json`, `text`,
+`form`, `bytes` or `multipart`: `http.post(url, {"json": {"a": 1}})`. A bare
+string in second place is not a body; it returns an error record, `http options
+must be a map`.
+
+Each also has an `_async` form (`get_async`, `post_async`, ...), plus
+`stream` and `sse` for streaming responses.
 
 ---
 
@@ -1375,6 +1437,9 @@ print(digest.length)            // 32  (bytes)
 
 Other functions: `hash.sha512(data)`, `hash.blake2b(data)`, `hash.sha1(data)`,
 `hash.md5(data)`, `hash.hmac_sha256(key, message)`, `hash.compare(a, b)`.
+Each algorithm also has a `_builder` form (incremental hashing) and a `_file`
+form (`hash.sha256_file(path)`), and there are `hmac_sha512`, `hmac_blake2b`,
+`hmac_sha1` and `hmac_md5`.
 
 ---
 
@@ -1388,8 +1453,13 @@ import "std:encoding" as enc
 let b64 = enc.base64_encode("hello world")   // "aGVsbG8gd29ybGQ="
 let raw = enc.base64_decode(b64)             // "hello world"
 let hex = enc.hex_encode("AB")               // "4142"
-let url = enc.url_encode("hello world")      // "hello+world"
+let url = enc.url_encode("hello world")      // "hello%20world"
 ```
+
+Also: `base64_url_encode` / `base64_url_decode`, `hex_encode_upper`,
+`hex_decode` (returns a `bytes` value, not a string), `url_decode`, and `url_encode_form(map)` /
+`url_decode_form(s)`, which is the form that writes a space as `+`:
+`enc.url_encode_form({"q": "hello world"})` is `"q=hello+world"`.
 
 ---
 
@@ -1401,15 +1471,19 @@ Cryptographically secure random values.
 import "std:secrets" as secrets
 
 let tok = secrets.token_hex(16)      // 32-char hex string (16 random bytes)
-let b64 = secrets.token_base64(16)   // base64url random token
+let b64 = secrets.token_base64(16)   // standard base64, with padding
 let n   = secrets.randbelow(100)     // secure random int [0, 100)
 ```
+
+For a URL-safe token use `secrets.token_urlsafe(16)`. Also:
+`random_int(lo, hi)`, `random_bytes(n)`, `token_alphanumeric(n)`, `uuid_v4()`,
+`uuid_v7()`.
 
 ---
 
 ### std:subprocess
 
-Process execution. No shell by default; opt in with `shell_run`.
+Process execution. No shell by default; opt in with `shell`.
 
 ```nd
 import "std:subprocess" as sp
@@ -1423,8 +1497,11 @@ let r2 = sp.shell("echo hello && echo world")
 print(r2.stdout)
 ```
 
-Returns a record with `stdout`, `stderr`, `exit_code`. Errors (process not found,
-permission denied) return an error record instead of throwing.
+Returns a `subprocess_result` record with `stdout`, `stderr`, `exit_code`. Errors
+(process not found, permission denied) return an error record of kind
+`subprocess_error` instead of throwing.
+
+Also: `run_async`, `shell_async`, `spawn`, `spawn_shell`, and `shell_quote(s)`.
 
 ---
 
@@ -1441,6 +1518,10 @@ env.set("MY_VAR", "value")
 env.delete("MY_VAR")
 let all = env.list()                 // map of all env vars
 ```
+
+Also: `env.has(name)`, `env.list_keys()`, and `env.unset(name)`, which is the
+same function as `env.delete`. Under an embedded `NodusRuntime` these are
+denied unless the host grants `allow_env`.
 
 ---
 
@@ -1459,8 +1540,15 @@ print(now.hour)
 print(now.epoch_ms)                   // Unix timestamp in ms (integer)
 
 let dt = time.parse("2026-01-15", "yyyy-MM-dd")
-let diff = time.diff(dt, now)         // duration in ms
+let diff = time.diff(dt, now)         // duration record: total_ms, total_seconds, ...
 ```
+
+Also exported: `now_in`, `from_epoch_ms`, `at`, `from_iso8601`,
+`from_http_date`, the duration builders `ms`, `seconds`, `minutes`, `hours`,
+`days`, `weeks`, plus `duration_between`, `add`, `subtract`, `add_days`,
+`add_months`, `add_years`, `start_of_day`, `end_of_day`, `start_of_week`,
+`start_of_month`, `start_of_year`, `to_zone`, `to_utc`, `format`,
+`to_iso8601`, `to_http_date`, `to_epoch_ms`.
 
 ---
 
@@ -1488,6 +1576,9 @@ print(result)                           // "Hello World"
 let all = tool.list_tools({})           // list of tool records
 ```
 
+Also: `unregister(name)`, `lookup(name)`, and three aliases — `call` and
+`execute` are `invoke`, `available(name)` is `has`.
+
 ---
 
 ### std:test
@@ -1511,6 +1602,10 @@ test.suite("my feature", fn() {
 11 assertions: `assert`, `assert_eq`, `assert_neq`, `assert_err`, `assert_ok`,
 `assert_kind`, `assert_throws`, `assert_close`, `assert_contains`,
 `assert_has_key`, `assert_in_range`.
+
+Also: `case_async`, `skip`, `before_all`, `after_all`, `before_each`,
+`after_each`, `fixture`, `cleanup`, `parameterize`, and the clock helpers
+`advance_clock` and `flush_async`.
 
 CLI: `nodus test [path] [--filter pattern] [--coverage] [--bail]`.
 
@@ -1584,4 +1679,37 @@ F-WORKERPOOL (FIXED elsewhere): LANGUAGE_SPEC.md said worker_pool and pipeline
   were "currently non-functional" citing #339, three releases after that was
   fixed; this file already had it in the past tense. Both verified working by
   running them; the spec was corrected, not this file.
+-->
+
+<!--
+RE-VERIFIED 2026-12-02 against 6.1.0 (main, dev source, Windows). Every nd block
+run under `nodus run`; all 25 blocks with a shown output matched verbatim.
+Every module's top-level names compared with src/nodus/stdlib/*.nd; missing
+ones added (strings, collections, math, fs, path, memory, runtime, tools,
+agent; a one-line "Also" list for the §12 modules).
+
+F-CLOCK (FIXED): clock() was documented as epoch MILLISECONDS. It returns epoch
+  SECONDS as a float (printed 1796243759.44). §10 already said so; §1 disagreed.
+F-COLHAS (FIXED): std:collections.has_key was described in two places as an O(n)
+  scan. It calls map_has_key, the same builtin as has_key (F8 says so).
+F-MATHKIND (FIXED): prose said floor/ceil return floats 3.0/4.0, contradicting
+  the table and the output above it. Also: abs/min/max return an int for an int.
+F-ROUND: math.round(2.5) is 2 and round(3.5) is 4 (round half to even), as int.
+F-FSROOT (FIXED): the fs error example read "/missing/file.txt". Under
+  `nodus run` that is a sandbox error (path escapes the project root) and the
+  script stops, so it never showed io_error. Example now uses a relative path.
+F-FSDIR: fs.ensure_dir returns the path, not nil (docstring says so too).
+F-MEMRET (FIXED): mem.put returns the value; mem.delete returns a bool.
+F-TOOLS (FIXED): std:tools/std:agent `available` take no arguments and return a
+  list of names, not a bool. tools.execute on an unknown name returns a result
+  map with ok=false; it does not raise.
+F-HTTP (FIXED): http.post/put/patch were documented as (url, body). The second
+  argument is the options map; the body is a key in it (json/text/form/...).
+F-URLENC (FIXED): url_encode("hello world") is "hello%20world", not "hello+world".
+F-B64 (FIXED): secrets.token_base64 is standard base64 with padding, not base64url.
+F-SHELL (FIXED): the subprocess opt-in is `shell`, not `shell_run`.
+F-STACKFRAME (FIXED): rt.stack_frame returns a record, not a map.
+F-MODFIELDS: rt.module_fields order differs between runs (unordered).
+F-STAB (FIXED): §11 implied only async/loop/tools/agent are Experimental; the
+  stability index also lists memory, utils, runtime and all §12 modules.
 -->

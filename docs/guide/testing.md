@@ -9,7 +9,9 @@ Read the async section carefully if you're testing code that uses coroutines,
 
 ## Quick start
 
-Create a file ending in `_test.nd` and run it with `nodus test`:
+Create a file ending in `_test.nd` and run it with `nodus test`. Only that
+suffix is discovered: `test_thing.nd` is not a test file, even when named on
+the command line.
 
 ```nd
 import "std:test" as test
@@ -28,6 +30,14 @@ test.suite("my first suite", fn() {
 ```
 nodus test tests/
 ```
+
+### Importing the code under test
+
+A test file imports the module it tests by relative path, for example
+`import "../lib" as lib` from `tests/lib_test.nd`. That needs a `nodus.toml`
+at the project root (`nodus init` creates one). Without it the project root
+is the test file's own directory, and the import fails with
+`Invalid import: path '../lib' escapes the project root.`
 
 ---
 
@@ -227,8 +237,8 @@ test.suite("with hooks", fn() {
 })
 ```
 
-**Note:** Closures cannot mutate outer `let` variables — use a map to share
-state between hooks and test bodies:
+**Note:** Closures can assign to an outer `let` (fixed in 5.8.0, #671), so
+hooks and test bodies can share a plain variable. A record field works too:
 
 ```nd
 import "std:test" as test
@@ -406,8 +416,9 @@ test.flush_async()          ← step 3
    └─ woken tasks run their remaining steps
 ```
 
-Skipping either flush or the advance produces a test that passes vacuously —
-the task never ran.
+Skipping either flush or the advance means the task has not woken when the
+assertion runs. The test then fails — or, if it asserts that something did
+*not* happen, passes vacuously.
 
 ### Ordering: deterministic by sleep time
 
@@ -462,15 +473,15 @@ test.suite("no-sleep ordering", fn() {
 
 ### State sharing between coroutines and test body
 
-Closures cannot assign to outer `let` variables. Use a map and mutate
-fields instead:
+Closures can assign to outer `let` variables (since 5.8.0). Mutating a field
+of a shared record, as here, works as well:
 
 ```nd
 import "std:test" as test
 
 test.suite("state sharing", fn() {
     test.case_async("counter incremented by coroutine", fn() {
-        let state = {count: 0i}   // map; fields are mutable from closures
+        let state = {count: 0i}   // record; fields are mutable from closures
 
         let worker = coroutine(fn() {
             sleep(10)
@@ -558,7 +569,7 @@ test.suite("parallel operations", fn() {
 
 ### Common mistake: single flush
 
-This passes vacuously — the task never ran to completion:
+This fails — the task never ran to completion:
 
 ```nd-no-run
 // WRONG — task sleeps, but clock never advances so it never wakes
@@ -622,7 +633,7 @@ test.suite("shared state", fn() {
 ```
 nodus test                         # discover and run tests/ directory
 nodus test tests/mymodule_test.nd  # run a specific file
-nodus test --filter "*auth*"       # run cases matching a glob
+nodus test --filter "*auth*"       # run cases matching a glob (or containing the text)
 nodus test --format json           # JSON Lines output
 nodus test --coverage              # collect coverage; writes coverage/
 nodus test --bail                  # stop on first failure
@@ -635,7 +646,7 @@ Exit codes: `0` = all pass, `1` = failures, `2` = no tests found.
 A line counts as executable when the compiler emitted code for it, so blank
 lines and lone braces are left out. The report also leaves out `_test.nd` files
 and the `std:` modules. Coverage runs every function interpreted, so a run with
-it is slower. Before #1015 (fixed after 5.19.0) every report read
+it is slower. Before #1015 (fixed in 5.20.0) every report read
 `0.0% (0/0 lines)`.
 
 ---
@@ -670,7 +681,31 @@ in v4.0.6 (#268).
 
 Earlier notes, still confirmed:
 - flush_async() is synchronous (no await keyword in Nodus)
-- spawn() requires coroutine value, not fn literal
-- Closures cannot mutate outer let variables; use map fields
+- spawn() requires coroutine value, not fn literal — NO LONGER TRUE:
+  spawn(fn() { ... }) works since #718.
+- Closures cannot mutate outer let variables; use map fields — NO LONGER
+  TRUE since 5.8.0 (#671).
 - sleep(N) / advance_clock(N) take ms as a plain number
+
+RE-VERIFIED 2026-12-02 against nodus-lang 6.1.0 (main, dev source), each
+block as a *_test.nd file through `nodus test`: 23 runnable blocks pass, the
+"Opt out of isolation" block gives exit 2 / "Tests: 0 total".
+F1: Closure-mutation notes were stale (#671). A before_all assigning an outer
+    `let counter` is seen by the case. Prose fixed.
+F2: The "single flush" example FAILS (assert failed: condition was falsy),
+    it does not pass vacuously. Prose fixed.
+F3: Hook order confirmed: outer-before, inner-before, body, inner-after,
+    outer-after; after_each also runs when the case fails.
+F4: Fixture default scope "test" confirmed: a counter fixture returns 1 then 2
+    across two cases. Isolation confirmed for tool registry, env and cwd
+    (testing/runner.py _take_snapshot).
+F5: `nodus test --help` lists --format as "pretty, plain, auto" but
+    `--format json` works (JSON Lines, one object per test plus a summary).
+    The help text omits it. --filter matches a glob OR a substring,
+    case-insensitively (testing/discovery.py).
+F6: #1015 (coverage counts lines) shipped in 5.20.0.
+F7: (ADDED section) A test in tests/ importing "../lib" fails with "Invalid
+    import: path '../lib' escapes the project root." unless a nodus.toml marks
+    the project root; with one, the import works and --coverage reports
+    lib.nd 100.0% (2/2 lines).
 -->

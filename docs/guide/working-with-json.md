@@ -61,7 +61,7 @@ alice
 
 The result is a `map`. Use `["key"]` for all field access. Numbers parse
 as Nodus floats — JSON `95` becomes `95.0`. See
-[types-and-values.md — Numbers are floats](types-and-values.md#3-numbers-are-floats).
+[types-and-values.md — Numbers are floats](types-and-values.md#3-numbers-float-by-default-integer-opt-in).
 
 ### Parsing an array
 
@@ -136,9 +136,10 @@ Output:
 no role set
 ```
 
-`has_key` is a top-level builtin — no import needed. It is O(1). Do not
-use `std:collections`'s `has_key` instead — it performs an O(n) linear
-scan. See [BUG-033](https://github.com/Masterplanner25/Nodus/issues/34).
+`has_key` is a top-level builtin — no import needed. It is O(1).
+`std:collections` also exports a `has_key`; it was an O(n) linear scan until
+[BUG-033](https://github.com/Masterplanner25/Nodus/issues/34) and now calls
+the same builtin.
 
 ### Enumeration: keys and values
 
@@ -229,7 +230,8 @@ fn load_config(path) {
 > **Why not `utils.coalesce`?** Arguments are evaluated before the
 > function is called. `utils.coalesce(cfg["port"], 8080)` raises a
 > `Key error` before `coalesce` runs if `"port"` is absent. Use
-> `has_key` + `if/else` for safe defaults on JSON data. See
+> `has_key` + `if/else`, or `utils.get(cfg, "port", 8080)`, for safe
+> defaults on JSON data. See
 > [BUG-034](https://github.com/Masterplanner25/Nodus/issues/35).
 
 ### Iterating an array of objects
@@ -264,12 +266,13 @@ JSON processing where field names are not known at write time.
 Any v2.0.x code using dot-access on `json.parse` output will fail:
 
 ```nd
+import "std:json" as json
 let data = json.parse("{\"name\": \"shawn\"}")
 print(data.name)  // v2.0.0 code
 ```
 
 ```
-Type error at script.nd:2:7: Field access is only supported on records
+Type error at script.nd:3:7: Field access is only supported on records
 ```
 
 Replace every `data.field` with `data["field"]`:
@@ -376,7 +379,8 @@ An empty string produces `kind="parse_error"` with message
 ### Accessing a missing key raises, not returns nil
 
 `m["missing"]` raises `Key error: Missing map key: "missing"`. Guard with
-`has_key`. There is no nil-returning fallback accessor in v2.1.0.
+`has_key`, or use `utils.get(m, "missing", default)` from `std:utils`, which
+returns `default` when the key is absent.
 
 ### JSON null → Nodus nil
 
@@ -458,4 +462,24 @@ output-verified, 0 mismatches after the fix below.
 
 F-LEN (FIXED): an output block showed `len()` returning 3.0. `len()` returns an
   int since v4.0; actual is 3.
+-->
+
+<!--
+RE-VERIFIED 2026-12-02 against 6.1.0 (main, dev source). Every nd block run;
+all 8 blocks with a shown output matched verbatim, and the dot-access error
+matches apart from the absolute path, which the doc shortens. Fragments (the col.map
+pattern, the v2.0 dot-access error) run in a harness; the load_config pattern
+run against a real file. Prose claims checked by running: parse of primitives,
+"" and trailing-comment errors, record stringify (F17), stringify of 42.0 / 5.0
+(F16), null -> nil with has_key true.
+
+F-ANCHOR (FIXED): link to types-and-values.md#3-numbers-are-floats had no target;
+  the heading is "3. Numbers: float by default, integer opt-in".
+F-COLHAS (FIXED): said std:collections.has_key is an O(n) scan. It calls the
+  same builtin as has_key since BUG-033.
+F-DOTERR (FIXED): the v2.0 dot-access block had no import, so it failed with
+  "Undefined variable: json", not the error shown. Import added; the error's
+  position is now 3:7, which is what it prints.
+F-GET (FIXED): "There is no nil-returning fallback accessor" — std:utils has
+  get(map, key, default).
 -->

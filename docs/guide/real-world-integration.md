@@ -10,8 +10,9 @@ flow resumption, and dynamic workflow generation from intent.
 re-explain `NodusRuntime`, `workflow { }`, or step syntax — it shows how they
 compose in a real system.
 
-**Full runnable example:** `C:\dev\sed` (or the companion GitHub repo).
-Every code snippet here is drawn from that example verbatim.
+**Example application:** the snippets are drawn from an example host
+application that does not ship with Nodus. They are excerpts: they assume the
+host defines `os`, `logger` and a `PROJECT_ROOT` constant.
 
 ---
 
@@ -244,7 +245,10 @@ as a separate process.
 ### Store and runner setup
 
 ```python
-from nodus_lang_workflow.runner import WorkflowFrameworkRunner
+from nodus_lang_workflow.runner import (
+    WorkflowFrameworkRunner,
+    configure_default_workflow_runner,
+)
 from nodus_lang_workflow.store import LocalWorkflowStore, SQLiteWorkflowStore
 
 def _make_store():
@@ -254,7 +258,14 @@ def _make_store():
 
 _store = _make_store()
 _runner = WorkflowFrameworkRunner(_store)
+configure_default_workflow_runner(runner=_runner)
 ```
+
+`configure_default_workflow_runner(runner=_runner)` makes `run_workflow_code`
+and `resume_workflow` below record runs in `_store`. Without it they use the
+default store — SQLite at `.nodus/workflow_framework.sqlite3` since 6.0.0
+(#797) — and `_runner` never sees the runs they start, so the event router and
+the sweep below find nothing.
 
 `LocalWorkflowStore` writes one JSON file per run under the store root —
 suitable for development and single-process deployments. `SQLiteWorkflowStore`
@@ -371,7 +382,7 @@ class EventRouter:
 
     def route_event(self, event_type, correlation_key, payload):
         # 1. Query waiting runs — short-lived session, closed before any resume.
-        waiting = self._runner.store.list_runs_filtered(statuses={"waiting"})
+        waiting = self._runner.list_runs_filtered(statuses={"waiting"})
         targets = [
             r for r in waiting
             if r.wait is not None
@@ -392,7 +403,7 @@ class EventRouter:
                 correlation_key=correlation_key,
                 rebuild_graph=vm._rebuild_workflow_graph,
             )
-            if result.get("ok"):
+            if result.get("ok") is not False:
                 resumed.append(run_id)
         return resumed
 ```
@@ -402,6 +413,12 @@ Opening one session for the query and then calling `resume_workflow()` (which
 opens its own session internally) inside the same session causes nested
 sessions on the same connection — a deadlock hazard on `commit()` that the
 prototype had. Closing the query session first eliminates it entirely.
+
+`list_runs_filtered` is a runner method; the store has no such method.
+
+A successful `resume_workflow` returns the workflow result map, which has no
+`ok` key. A refused one returns `{"ok": False, "error": ...}`. So test
+`result.get("ok") is not False`, not `result.get("ok")`.
 
 `rebuild_graph=vm._rebuild_workflow_graph` — pass the VM's own bound method
 directly. Do not wrap it in a lambda; the method requires two arguments
@@ -435,13 +452,16 @@ def execute_intent(intent_data):
     enforce_policy(intent_type, intent_data)   # host-side, before compilation
     plan = generate_plan_from_intent(intent_data)
     nd_source = compile_plan_to_nd(plan, flow_name=f"aindy_{intent_type}")
-    return run_nd_source(nd_source, initial_globals={"goal": intent_data})
+    return run_nd_source(nd_source, initial_globals={"intent": intent_data})
 ```
 
 The generated `.nd` source is an orchestration shell — it provides DAG
-ordering, retry tracking, and checkpoints. Step bodies delegate real work
-back to the host via `initial_globals` callables or by reading host-provided
-values. Nodus executes the structure; Python provides the logic.
+ordering, retry tracking, and checkpoints. Step bodies read host-provided
+values from `initial_globals`. A name there must not be a keyword: `goal` is
+one, so a step body that reads `goal` is a syntax error. To call back into the
+host, register functions with `NodusRuntime.register_function`; a plain Python
+callable in `initial_globals` fails with `Cannot call non-function`. Nodus
+executes the structure; Python provides the logic.
 
 Policy enforcement runs before compilation so blocked intent types never
 become running workflow runs. This is the same boundary as
@@ -547,14 +567,14 @@ Two behaviours to design around:
 
 ## Running the full example
 
-The full runnable example lives at `C:\dev\sed`. It includes `host/db_models.py`
+The example application (not shipped with Nodus) includes `host/db_models.py`
 (SQLAlchemy models for outcome tracking and strategy learning) and
 `host/strategy.py` (best-score selection across past runs) — two
 purely host-side subsystems that have no Nodus equivalent.
 
 ```bash
-# Install dependencies
-pip install nodus-lang nodus-lang-workflow sqlalchemy psycopg2-binary
+# Install dependencies (nodus_lang_workflow ships inside nodus-lang)
+pip install nodus-lang sqlalchemy psycopg2-binary
 
 # Run the linear flow
 python -c "
@@ -596,3 +616,38 @@ maintains a durable SQL audit log — see
 | [workflows-and-tasks.md](workflows-and-tasks.md) | `workflow { }` DSL, steps, state, checkpoints, retries |
 | **This guide** | Embedding + workflows together; WAIT/RESUME; event routing; dynamic `.nd` generation |
 | [ai-primitives.md](ai-primitives.md) | `std:tool`, `std:effects`, `std:retry`, `std:circuit_breaker` |
+
+<!--
+TESTED 2026-12-02 against nodus-lang 6.1.0 (main, dev source).
+Linear and gated workflows, the schema-typed wait, the deferred
+`on_timeout: "resume"` wait, and the Python bridge (store setup,
+run_nd_file, resume_nd, EventRouter, sweep) were run in a scratch project.
+`nodus workflow deliver` and `nodus workflow sweep` were run from the CLI.
+
+F1: Since 6.0.0 the default workflow store is SQLite (#797). The bridge built
+    its own LocalWorkflowStore, so runs started by run_workflow_code landed in
+    the default store and `_runner` never saw them: the router found 0 waiting
+    runs. Fixed by configure_default_workflow_runner(runner=_runner).
+F2: `runner.store.list_runs_filtered` raised AttributeError
+    ('LocalWorkflowStore' object has no attribute 'list_runs_filtered'). It is
+    a WorkflowFrameworkRunner method.
+F3: WorkflowFrameworkRunner.resume_workflow returns the bare result map on
+    success (no "ok" key) and {"ok": False, ...} on refusal, so
+    `if result.get("ok")` never counted a resumed run.
+F4: tooling.runner.resume_workflow wraps the refusal: the outer dict says
+    ok=True and the refusal ({"ok": false, "error": ...}) is in
+    result["result"]. Seen for checkpoint-only resume, a missing checkpoint
+    and a schema mismatch. Filed as #1110.
+F5: `goal` is a keyword; initial_globals={"goal": ...} cannot be read from a
+    step body ("Unexpected 'GOAL' in expression"). A Python callable in
+    initial_globals is not callable ("Cannot call non-function").
+F6: `nodus-lang-workflow` is not a separate distribution; nodus_lang_workflow
+    is a package inside nodus-lang. The example application path the guide
+    named (C:\dev\sed) does not exist; its host/ files were not checked.
+Confirmed as written: schema refusal text; checkpoint-only refusal;
+checkpoint+payload replays and parks again without running post-wait steps;
+`Checkpoint not found: <label>`; deliver exits 2 on ambiguity, 0 with an empty
+`matched` list; sweep releases an on_timeout:"resume" wait; workflow_wait's
+4th positional argument is deadline_ms; attempts are recorded per task in
+.nodus/graphs/<id>.json.
+-->
