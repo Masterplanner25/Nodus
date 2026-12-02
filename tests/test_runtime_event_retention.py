@@ -119,8 +119,14 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual([e.name for e in bus.events()], ["7", "8", "9"])
 
     def test_history_none_is_unbounded(self):
-        """Kept as an escape hatch for a host that genuinely wants everything."""
+        """Kept as an escape hatch for a host that genuinely wants everything.
+
+        Emitting 200 events, as this did, cannot tell unbounded from the
+        50,000 default, and it passed while `None` was capped (#1085). The limit
+        itself is what says so; `closed_issues/issue_1085.py` goes past it.
+        """
         bus = RuntimeEventBus(history=None)
+        self.assertIsNone(bus.history_limit)
         for i in range(200):
             bus.emit_event("custom", name=str(i))
         self.assertEqual(len(bus.events()), 200)
