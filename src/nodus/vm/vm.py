@@ -1195,35 +1195,15 @@ class VM:
         return "unknown"
 
     def builtin_runtime_typeof(self, value):
-        if value is None:
-            return "nil"
-        if isinstance(value, bool):
-            return "bool"
-        if isinstance(value, int) and not isinstance(value, bool):
-            return "int"
-        if isinstance(value, float):
-            return "int" if value.is_integer() else "float"
-        if isinstance(value, str):
-            return "string"
-        if isinstance(value, list):
-            return "list"
+        """`type()`, plus the one kind it does not name: a module (#1102).
+
+        It kept its own copy of the classification, and the copy still sorted a
+        float by its value (`1.0` was "int"), as before 3.0 made int a type of
+        its own. Asking `builtin_type` means the two cannot disagree again.
+        """
         if isinstance(value, NodusModule):
             return "module"
-        if isinstance(value, Record):
-            return value.kind
-        if isinstance(value, Closure):
-            return "function"
-        if isinstance(value, Coroutine):
-            return "coroutine"
-        if isinstance(value, Channel):
-            return "channel"
-        if isinstance(value, TaskNode):
-            return "task"
-        if isinstance(value, TaskGraph):
-            return "graph"
-        if isinstance(value, dict):
-            return "map"
-        return "unknown"
+        return self.builtin_type(value)
 
     def ensure_string(self, value, name: str):
         if not isinstance(value, str):

@@ -536,7 +536,7 @@ reference and covers every module in `src/nodus/stdlib/`.
   - `module_fields(module)`
   - `stack_depth()` returns the current function call depth
   - `stack_frame(index)` returns a record with `name`, `module`, `path`, `line`, and `column`
-  - `typeof(value)` returns `int`, `float`, `string`, `bool`, `list`, `record`, `module`, `function`, `nil`, `map`, or a runtime object's kind (`channel`, `coroutine`, `task`, `graph`). It reports a whole-number float such as `1.0` as `int` where `type()` says `float` ([#1102](https://github.com/Masterplanner25/Nodus/issues/1102)); use `type()` to tell ints from floats
+  - `typeof(value)` returns what `type(value)` returns, and `module` for a module object, which `type()` does not name. Through 6.1.0 it reported a whole-number float such as `1.0` as `int` ([#1102](https://github.com/Masterplanner25/Nodus/issues/1102))
   - `tasks()` returns a list of tracked coroutine tasks
   - `task(id)` returns task metadata or `nil`
   - `scheduler()` returns scheduler counters and queue sizes

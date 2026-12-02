@@ -111,7 +111,8 @@ let frame = outer()
             """
 import "std:runtime" as runtime
 
-let int_type = runtime.typeof(10)
+let int_type = runtime.typeof(10i)
+let whole_float_type = runtime.typeof(10)
 let float_type = runtime.typeof(2.5)
 let string_type = runtime.typeof("hello")
 let bool_type = runtime.typeof(true)
@@ -125,6 +126,7 @@ let nil_type = runtime.typeof(nil)
         )
         self.assertEqual(get_global(vm, "int_type"), "int")
         self.assertEqual(get_global(vm, "float_type"), "float")
+        self.assertEqual(get_global(vm, "whole_float_type"), "float")
         self.assertEqual(get_global(vm, "string_type"), "string")
         self.assertEqual(get_global(vm, "bool_type"), "bool")
         self.assertEqual(get_global(vm, "list_type"), "list")

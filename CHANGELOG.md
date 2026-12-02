@@ -4,6 +4,19 @@
 
 ### Fixes
 
+- **#1102: `rt.typeof` returns `"float"` for a whole-number float, as `type()`
+  does.** `rt.typeof(1.0)` and `rt.typeof(42)` returned `"int"`: the function
+  kept its own copy of `type()`'s classification, and the copy still sorted a
+  float by its value, as before 3.0 made int a type of its own. The standard
+  library guide already said `"float"`; two tests pinned `"int"`. `typeof` now
+  asks `type()` and adds only `"module"`, so the two cannot disagree again. A
+  byte string, which `typeof` called `"unknown"`, is now `"bytes"`, as in
+  `type()`.
+
+  **Not additive.** Code that branched on `rt.typeof(x) == "int"` to find a
+  whole number now sees `"float"` for a float; test `type(x) == "int"` for an
+  integer value, or `x == math.floor(x)` (`std:math`) for a whole one.
+
 - **#1101: a `let` in a top-level block shadows a global instead of
   overwriting it.** Module-level code has no frame, so a top-level block's
   locals are stored by name next to the globals, and `let x = 10i` inside a

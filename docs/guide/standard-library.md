@@ -921,7 +921,7 @@ false
 |----------|-----------|---------|-------------|
 | `typeof` | `(x)` | `string` | Detailed type name |
 
-`rt.typeof` differs from the builtin `type()`:
+`rt.typeof` returns what the builtin `type()` returns, plus `"module"`:
 
 | Value | `type(x)` | `rt.typeof(x)` | Notes |
 |-------|-----------|----------------|-------|
@@ -934,9 +934,11 @@ false
 | `[1, 2]` | `"list"` | `"list"` | |
 | `{ "a": 1 }` | `"map"` | `"map"` | |
 
-Both `type()` and `rt.typeof()` return `"float"` for floats and `"int"` for
-integer values. The main difference is that `rt.typeof()` can additionally
-return `"module"` for runtime module objects, which `type()` cannot.
+Both return `"float"` for every float, whole or not, and `"int"` for an
+integer value. The one difference is that `rt.typeof()` also returns
+`"module"` for a runtime module object, which `type()` does not name. Through
+6.1.0, `rt.typeof()` returned `"int"` for a whole-number float such as `1.0`
+or `42` (#1102).
 
 ### Timing and stack
 
@@ -1307,8 +1309,8 @@ F8: std:collections.has_key is now O(1) via map_has_key alias (fixed BUG-033).
 F9: path.join now accepts a list of segments: path.join(["a","b","c"]) (fixed BUG-036).
 F10: path.ext now returns extension with leading dot (".nd" not "nd") (fixed BUG-037).
 F11: path.join uses OS separator (backslash on Windows).
-F12: rt.typeof returns "int" for whole-number floats, "float" for fractional.
-     The builtin type() always returns "number" for all floats.
+F12: rt.typeof returned "int" for whole-number floats, "float" for fractional.
+     Fixed after 6.1.0 (#1102): it now agrees with type(), "float" for every float.
 F13: list_push mutates in place. col.push wraps list_push (same semantics).
 F14: coalesce evaluates both args eagerly. Use utils.get(map, key, default) for
      safe map access with a default (fixed BUG-034: get() added to std:utils).
