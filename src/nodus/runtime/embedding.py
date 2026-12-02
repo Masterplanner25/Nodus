@@ -1372,7 +1372,7 @@ class NodusRuntime:
                     error=legacy_error_dict(err, filename=normalized),
                 ).to_dict()
 
-        raw_errors = vm.scheduler.spawned_failures()
+        raw_errors = vm.scheduler.collected_failures()
         spawned_errors = [coerce_error(e, stage="execute", filename=normalized).to_dict() for e in raw_errors]
         # #675: the sentence used to be built here, which is why only embedders
         # saw it. `Scheduler.unrun_task_warning` is the one place that decides.

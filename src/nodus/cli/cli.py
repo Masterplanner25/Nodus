@@ -402,15 +402,15 @@ def _print_error(result: dict, *, path: str | None = None) -> None:
         _print_stderr(f"Error in {path}")
 
 
-def _spawned_failure_exit(result: dict) -> int:
-    """Exit 1 when a spawned coroutine failed with nobody waiting on it (#1117).
+def _spawned_failure_exit(vm) -> int:
+    """Exit 1 when a coroutine the program spawned failed unjoined (#1117).
 
     Each failure was already printed to stderr as it happened, and the program
     then finished, so `nodus run` exited 0 and a script or CI step read the
-    failure as success. The list comes from `Scheduler.spawned_failures()`, the
-    one `NodusRuntime` reports as `spawned_errors`.
+    failure as success. `Scheduler.spawned_failures()` decides which count: not
+    a joined one, and not a workflow step's, which `run_workflow` returned.
     """
-    failed = result.get("spawned_errors") or []
+    failed = vm.scheduler.spawned_failures()
     if not failed:
         return 0
     noun = "coroutine" if len(failed) == 1 else "coroutines"
@@ -503,7 +503,7 @@ def run_file(
     if not result.get("ok", False):
         _print_error(result, path=path)
         return 1
-    return _spawned_failure_exit(result)
+    return _spawned_failure_exit(_vm)
 
 
 def _format_profile_report(report: dict, *, max_functions: int = 10, max_opcodes: int = 10) -> str:
@@ -596,7 +596,7 @@ def profile_file(
     if not json_output:
         _print_result_output(result)
         stdout_print(_format_profile_report(profiler.report()))
-        return _spawned_failure_exit(result)
+        return _spawned_failure_exit(_vm)
 
     report = profiler.report()
     payload = {
@@ -608,7 +608,7 @@ def profile_file(
         "stdout": result.get("stdout", ""),
     }
     _json_print(payload)
-    return _spawned_failure_exit(result)
+    return _spawned_failure_exit(_vm)
 
 
 def _report_staged(
@@ -809,7 +809,7 @@ def debug_file(
     if not result.get("ok", False):
         _print_error(result, path=path)
         return 1
-    return _spawned_failure_exit(result)
+    return _spawned_failure_exit(_vm)
 
 
 def _json_print(payload) -> None:

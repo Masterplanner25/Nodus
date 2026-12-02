@@ -297,6 +297,12 @@ To handle a failure so it does not fail the run, catch it inside the coroutine,
 or `wait(t)` on the task: a joined failure is raised into the waiter and
 reported only there.
 
+A workflow step also runs as a coroutine, but its failure does not change the
+exit code. `run_workflow` returns it in `failed`, so the program asked for it.
+It is still listed in an embedded `spawned_errors`. An attempt that the step's
+`retries` will repeat is not a failure, and is not listed (through 6.1.0 each
+retried attempt was).
+
 > An earlier revision of this section said the exception "is recorded on the
 > coroutine object" and that "the spawning code receives the error when it
 > resumes or waits on the coroutine." Both were wrong, and the second implied a

@@ -33,6 +33,13 @@ CLEAN = 'spawn(fn() { print("fine") })\nrun_loop()\n'
 JOINED = ('let t = spawn(fn() { throw "joined" })\n'
           'try { wait(t) } catch e { print("caught " + e.message) }\nrun_loop()\n')
 CAUGHT_INSIDE = 'spawn(fn() { try { throw "x" } catch e { print("handled") } })\nrun_loop()\n'
+# A workflow step runs as a coroutine too. An attempt that is retried is not a
+# failure, and a step's final failure is returned in `failed`: the program asked.
+RETRIED_STEP = ('let c = {"n": 0i}\nworkflow w {\n'
+                '    step s with { retries: 2, retry_delay_ms: 1 } {\n'
+                '        c["n"] = c["n"] + 1i\n        if (c["n"] < 3i) { throw "flaky" }\n'
+                '        return "ok"\n    }\n}\nprint(run_workflow(w)["statuses"])\n')
+FAILED_STEP = 'workflow w {\n    step s { throw "bad" }\n}\nprint(run_workflow(w)["failed"])\n'
 
 
 def _cli(command: str, source: str) -> tuple[int, str, str]:
@@ -71,7 +78,8 @@ class TheExitCodeReportsAFailedCoroutine(unittest.TestCase):
         self.assertEqual(out.split(), ['["a"]', '["b"]'])
 
     def test_no_failure_exits_0(self):
-        for name, source in (("clean", CLEAN), ("joined", JOINED), ("caught inside", CAUGHT_INSIDE)):
+        for name, source in (("clean", CLEAN), ("joined", JOINED), ("caught inside", CAUGHT_INSIDE),
+                             ("step retried to success", RETRIED_STEP), ("failed step", FAILED_STEP)):
             with self.subTest(name):
                 code, _out, err = _cli("run", source)
                 self.assertEqual(code, 0, err)
@@ -84,6 +92,19 @@ class EmbeddedSpawnedErrorsAreTheWholeRun(unittest.TestCase):
         result = NodusRuntime().run_source(TWO_LOOPS)
         self.assertTrue(result["ok"])
         self.assertEqual(len(result.get("spawned_errors", [])), 2)
+
+    def test_a_retried_attempt_is_not_listed(self):
+        # It was: two errors listed for a step that then completed.
+        result = NodusRuntime(timeout_ms=None).run_source(RETRIED_STEP)
+        self.assertTrue(result["ok"], result)
+        self.assertIn('{"s": "completed"}', result["stdout"])
+        self.assertEqual(result.get("spawned_errors", []), [])
+
+    def test_a_failed_step_is_still_listed_embedded(self):
+        # Unchanged: embedders have always seen a step's final failure here.
+        result = NodusRuntime(timeout_ms=None).run_source(FAILED_STEP)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(len(result.get("spawned_errors", [])), 1)
 
     def test_a_joined_failure_is_not_listed(self):
         result = NodusRuntime().run_source(JOINED)

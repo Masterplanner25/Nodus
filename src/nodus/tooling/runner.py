@@ -185,13 +185,12 @@ def _success_result(
 
 
 def _with_spawned_errors(vm: VM, filename: str | None, extras: dict | None) -> dict | None:
-    """Add `spawned_errors` when a spawned coroutine failed unjoined (#1117).
+    """Add `spawned_errors`, as `NodusRuntime` reports them (#1117).
 
-    `NodusRuntime` has reported these since the list existed; the runner, which
-    the CLI uses, did not, so `nodus run` exited 0 after printing the failure.
-    The list is `Scheduler.spawned_failures()`, the same one the embedding reads.
+    The runner, which the CLI uses, never reported them. The list is
+    `Scheduler.collected_failures()`, the one the embedding reads.
     """
-    spawned = vm.scheduler.spawned_failures()
+    spawned = vm.scheduler.collected_failures()
     if not spawned:
         return extras
     merged = dict(extras or {})

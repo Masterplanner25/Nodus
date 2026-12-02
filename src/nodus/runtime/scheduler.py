@@ -98,6 +98,9 @@ class Scheduler:
         self._run_loop_called: bool = False
         self._spawned_without_loop: int = 0
         self._coroutine_errors: list = []
+        # #1117: the subset of `_coroutine_errors` from coroutines the program
+        # spawned itself, not workflow steps. See `spawned_failures`.
+        self._program_failures: list = []
         # #395/#157: coroutines parked in `wait`, keyed by the id of the task
         # they are waiting on. Kept here rather than on the target so a task
         # that is never resumed still has its waiters reachable for the deadlock
@@ -151,17 +154,26 @@ class Scheduler:
         if coroutine.created_time is None:
             coroutine.created_time = runtime_time_ms()
 
-    def spawned_failures(self) -> list:
-        """Every spawned coroutine that failed with nobody waiting on it (#1117).
+    def collected_failures(self) -> list:
+        """Every coroutine failure nobody was handed: `spawned_errors` (#1117).
 
-        Cumulative for the VM's life: `run_loop()` used to empty the list each
+        Cumulative for the VM's life. `run_loop()` used to empty the list each
         time it was called, so a program with two loops lost the first loop's
-        failures, and only `NodusRuntime` ever read it. `nodus run` printed the
-        error and exited 0. One list, asked by both doors, as
-        `unrun_task_warning` is (#675). A joined failure (`wait(task)`) belongs
-        to the code that asked for it and is not here.
+        failures. A joined failure (`wait(task)`) belongs to the code that
+        asked for it and is not here; nor is a workflow step's attempt that is
+        retried. A step's final failure is, as embedders have always seen it.
         """
         return list(self._coroutine_errors)
+
+    def spawned_failures(self) -> list:
+        """The collected failures of coroutines the program spawned (#1117).
+
+        What `nodus run` exits 1 on. A workflow step's failure is left out: it
+        is returned to the program in `run_workflow`'s `failed`, so somebody
+        asked for it, as with `wait`. `nodus run` printed these and exited 0,
+        so a script testing the exit code read them as success.
+        """
+        return list(self._program_failures)
 
     def unrun_task_warning(self) -> str | None:
         """"You spawned and never drove the scheduler" — or None if you did (#675).
@@ -617,18 +629,26 @@ class Scheduler:
                 # today's behaviour byte for byte; `wait` is what removes it from
                 # that list, not the failing.
                 coroutine.failure = _e
-                # D6: reported once. A joined failure belongs to the code that
-                # asked for the outcome; duplicating it to stderr and the error
-                # list would make one failure look like two.
-                if not coroutine.waited_on:
-                    self._coroutine_errors.append(_e)
                 self.release_waiters(coroutine)
                 self._mark_completed(coroutine)
                 if coroutine.id is not None:
                     self.sleeping_tasks.discard(coroutine.id)
                 if on_error is not None:
                     stop = bool(on_error(coroutine, _e))
+                # D6: reported once. A joined failure belongs to the code that
+                # asked for the outcome; duplicating it to stderr and the error
+                # list would make one failure look like two. #1117: recorded
+                # after `on_error`, which is what decides a graph step will be
+                # retried -- an attempt that is retried is not a failure, and was
+                # listed as one, for a step that then completed.
                 if not getattr(_e, "_retry_pending", False) and not coroutine.waited_on:
+                    self._coroutine_errors.append(_e)
+                    # A workflow step's failure is returned to the program in
+                    # `run_workflow`'s `failed`, so the program asked for it, as
+                    # with `wait`. Only a coroutine the program spawned itself
+                    # can fail with nobody asking (#1117).
+                    if not coroutine.step_authorized:
+                        self._program_failures.append(_e)
                     print(format_error(_e, path=self.vm.source_path), file=sys.stderr)
                 if stop:
                     break

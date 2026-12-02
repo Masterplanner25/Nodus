@@ -15,7 +15,11 @@
   call, so an embedded `spawned_errors` lost the failures from any earlier
   `run_loop()` in the same program. `run_loop()` still returns only the
   failures from its own loop. A failure joined with `wait(t)` still goes only
-  to the waiter, and an embedded `result["ok"]` is still `true`. `nodus test`
+  to the waiter, and an embedded `result["ok"]` is still `true`. A workflow
+  step's failure does not change the exit code, because `run_workflow` returns
+  it in `failed`. A step attempt that is retried is no longer listed in
+  `spawned_errors`; a step that failed twice and then completed listed two
+  errors. `nodus test`
   still passes a case whose spawned coroutine failed. Reported (open): #1119.
 
   **Not additive.** This reverses the "exit 0" recorded in
