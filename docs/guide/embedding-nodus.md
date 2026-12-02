@@ -283,8 +283,12 @@ If you forget, the error names the flag:
 
 ```
 Blocked: subprocess execution is not granted;
-         pass allow_subprocess=True to NodusRuntime to allow it
+         pass allow_subprocess=True to NodusRuntime (nodus serve: --allow-subprocess) to allow it
 ```
+
+The parenthesis is for the same refusal on `nodus serve`, which is granted by a
+flag. Match on `error["kind"] == "sandbox"` and the keyword, never the whole
+sentence: the parenthesis was added after 6.1.0.
 
 Grant the narrowest set that works — a script that only fetches URLs does not
 need `allow_subprocess`.

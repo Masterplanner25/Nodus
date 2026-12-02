@@ -68,13 +68,14 @@ reach one host".
 A refusal has `kind: "sandbox"` and names the capability that would grant it:
 
 ```
-Blocked: subprocess execution is not granted; pass allow_subprocess=True to NodusRuntime to allow it
+Blocked: subprocess execution is not granted; pass allow_subprocess=True to NodusRuntime (nodus serve: --allow-subprocess) to allow it
 ```
 
-The wording names the **embedding** API because the message is shared with
-`NodusRuntime` and the flag name in it is a published contract downstream matches
-on (#443). On a server, read `allow_subprocess=True` as `--allow-subprocess`;
-the capability being named is the part that matters.
+The message is shared with `NodusRuntime`, and the keyword in it is a published
+contract downstream matches on (#443), so it names both: the embedding keyword,
+and in parentheses the server flag. Through 6.1.0 it named only the keyword
+([#1071](https://github.com/Masterplanner25/Nodus/issues/1071)); on those
+versions, read `allow_subprocess=True` as `--allow-subprocess`.
 
 Earlier releases had none of this: submitted code ran with all three permitted
 and no flag could change it. If you are pinned to one, put the server behind a

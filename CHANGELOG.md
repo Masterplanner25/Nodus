@@ -18,6 +18,21 @@
   the rest. Both exited 0 before. This is the positional form of the unknown
   flag refusal in 5.12.0 (#791).
 
+- **#1071: a capability refusal also names the `nodus serve` flag that grants
+  it.** On a server, submitted code calling a withheld builtin was told to
+  `pass allow_env=True to NodusRuntime`, an argument a server operator never
+  passes. The message now reads
+  `... pass allow_env=True to NodusRuntime (nodus serve: --allow-env) to allow it`,
+  for `allow_env`, `allow_network` and `allow_subprocess`. It is one message
+  for every context, so embedded runtimes show the parenthesis too. The
+  keyword stays in the sentence because it is the denial contract downstream
+  matches on, and `kind` is still `"sandbox"`.
+
+  **Not additive, text only** (as 6.0.1's error prefix was). A test that
+  matched the whole old sentence needs the parenthesis; one matching `kind`
+  and the keyword, as documented, is unaffected. A domain extension's refusal
+  (`extensions=["workflow"]`) is unchanged: the server has no flag for it.
+
 - **#1077: every command refuses a positional argument it does not read.**
   `nodus install stray`, `nodus run a.nd stray`, `nodus init somewhere` and
   most other commands dropped the extra word and exited 0; nothing passes it
