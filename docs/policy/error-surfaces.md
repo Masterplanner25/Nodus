@@ -1,6 +1,6 @@
 # Error Surfaces Policy
 
-**Last reviewed:** 2026-09-07, against 5.12.0
+**Last reviewed:** 2026-12-02, against 6.1.0
 
 This document defines which Nodus stdlib surfaces produce Nodus-voice err records,
 what the err record contract guarantees, and how to access the underlying Python
@@ -21,6 +21,11 @@ This contract has three guarantees:
 
 1. **No Python text in err.message.** Every message follows the style `"<what
    failed>: <specific detail>"` — e.g. `"file not found: \"data/missing.json\""`.
+   One known exception: `math.pow` passes CPython's wording through
+   (`math.pow error: math range error`), and `math.idiv`'s type error always
+   says "got float" whatever it was given
+   ([#1092](https://github.com/Masterplanner25/Nodus/issues/1092)). The kinds are
+   as documented.
 2. **Specific err.kind values.** Each failure category has a dedicated kind value
    (see Section 3). User code can branch on `err.kind` without parsing message text.
 3. **Catchall coverage.** Any unexpected Python exception in a wrapped surface
@@ -148,10 +153,18 @@ let r2 = fs.read("data/missing.json")
 // -> err{kind: "io_error", message: "file not found: \"data/missing.json\""}
 ```
 
-The sandbox *message* differs by how the jail was configured — *"escapes the
-project root"* when falling back to the project root, *"blocked for path"* when
-an explicit `allowed_paths` was given. `err.kind` is `"sandbox"` either way,
-which is the reason Section 6 says to branch on kind rather than message.
+The sandbox *message* differs by how the jail was configured:
+
+| How the program runs | Jail | Message |
+|---|---|---|
+| `nodus run`, in a project or not | the project root, or the script's directory | `read_file(path) blocked: path '…' escapes the project root` |
+| `NodusRuntime()` | the working directory | `read_file(path) blocked for path: '…'` |
+| explicit `allowed_paths` / `--allow-paths` | the listed paths | `read_file(path) blocked for path: '…'` |
+
+`err.kind` is `"sandbox"` in all three, which is the reason Section 6 says to
+branch on kind rather than message. (An earlier revision tied *"escapes the
+project root"* to "falling back to the project root" in general; an embedded
+runtime's default jail is a path list, and says *"blocked for path"*.)
 
 Catch either class with `try`/`catch` if it should be recoverable rather than
 fatal. Use relative paths in examples meant to demonstrate `io_error`.

@@ -144,6 +144,16 @@
 
 ### Tooling
 
+- **`docs/policy/error-surfaces.md` checked against 6.1.0, by running each
+  claim.** Every listed function's failure kind and message, the export counts
+  (`fs` 11, `math` 26, `path` 7), `ensure_dir` against `mkdir`, the two
+  "still throws" classes, the embedding boundary and `--trace-errors` all held.
+  One correction: the two sandbox messages depend on how the program runs,
+  `nodus run` saying *"escapes the project root"* and every `NodusRuntime`,
+  default jail included, saying *"blocked for path"*; the doc had tied the first
+  to any project-root fallback. Two `std:math` messages break the document's
+  own no-Python-text guarantee, and were filed rather than folded in: #1092.
+
 - **`docs/runtime/` checked against 6.1.0, by running each claim.** About 600
   claims across the 14 documents were executed (programs, single instructions
   against a hand-built VM, `NodusRuntime`, a live `nodus serve`); roughly 90
