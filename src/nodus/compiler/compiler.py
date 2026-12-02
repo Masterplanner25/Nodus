@@ -1431,23 +1431,28 @@ def _format_bytecode_ranges(
         end = fn_list[idx + 1].addr if idx + 1 < len(fn_list) else main_addr
         fn_ranges.append((display_name(fn.name), start, end))
 
-    ranges: list[tuple[str | None, int, int, int]] = []
+    # (header, start, end, base). #1083: each header is printed with its own
+    # instructions -- every header used to be printed first and every body
+    # after, so all of them sat under `Function main:` -- and the text listing
+    # numbers instructions by their absolute index, the number a jump operand
+    # names. Numbering each section from 0 made `JUMP_IF_FALSE 8` point at the
+    # line displayed as 7. `base` survives only for the structured form's
+    # section-relative `offset`.
+    ranges: list[tuple[str, int, int, int]] = []
     if fn_starts:
         init_end = fn_starts[0]
         if init_end > 0:
-            lines.append("Program init:")
-            ranges.append((None, 0, init_end, 0))
+            ranges.append(("Program init:", 0, init_end, 0))
 
     for name, start, end in fn_ranges:
-        lines.append(f"Function {name}:")
-        ranges.append((name, start, end, start))
+        ranges.append((f"Function {name}:", start, end, start))
 
     if main_addr < len(code):
-        lines.append("Function main:")
-        ranges.append(("main", main_addr, len(code), main_addr))
+        ranges.append(("Function main:", main_addr, len(code), main_addr))
 
-    for _name, start, end, base in ranges:
-        lines.extend(_format_range(code, code_locs, start, end, base=base))
+    for header, start, end, base in ranges:
+        lines.append(header)
+        lines.extend(_format_range(code, code_locs, start, end))
         if structured:
             structured_out.extend(_format_structured_range(code, code_locs, start, end, base=base))
 
@@ -1473,7 +1478,9 @@ def _format_structured_range(
             arg = operands[0]
         else:
             arg = list(operands)
-        entry = {"offset": ip - base, "opcode": op, "arg": arg}
+        # `offset` is within the function; `ip` is the absolute index a jump
+        # operand names (#1083).
+        entry = {"offset": ip - base, "ip": ip, "opcode": op, "arg": arg}
         if ip < len(code_locs):
             _path, line, col = code_locs[ip]
             if line is not None and col is not None:

@@ -1606,6 +1606,20 @@ def format_disassembly_with_locs(text: str) -> str:
     return "\n".join(lines)
 
 
+def format_disassembly_without_locs(text: str) -> str:
+    """The listing with each instruction's `  (path:line:col)` suffix removed.
+
+    The suffix is the one `_format_range` appends, so this removes exactly what
+    `format_disassembly_with_locs` rewrites (#1083).
+    """
+    lines = []
+    for line in text.splitlines():
+        if "  (" in line and line.endswith(")"):
+            line = line.rsplit("  (", 1)[0]
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def tool_call_result(name: str, args: dict, *, vm: VM | None = None) -> dict:
     return call_tool(name, args, vm=vm)
 
