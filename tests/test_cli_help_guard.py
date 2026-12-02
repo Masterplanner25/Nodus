@@ -190,11 +190,12 @@ class CommandHelpTextTests(unittest.TestCase):
         self.assertEqual([], missing)
 
     def test_fallback_help_is_derived_from_the_command_list(self):
-        # `profile` has no hand-written entry; its usage and description come
-        # from the global help, so the two cannot drift.
-        text = _command_help("profile")
-        self.assertTrue(text.startswith("Usage: nodus profile <file>"), text)
-        self.assertIn("Profile script execution.", text)
+        # `goal-run` has no hand-written entry; its usage and description come
+        # from the global help, so the two cannot drift. (This used `profile`
+        # until #1084 gave it one.)
+        text = _command_help("goal-run")
+        self.assertTrue(text.startswith("Usage: nodus goal-run <file>"), text)
+        self.assertIn("Run a goal.", text)
 
     def test_unlisted_command_still_gets_usage(self):
         text = _command_help("workflow-checkpoints")

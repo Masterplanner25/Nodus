@@ -1103,6 +1103,12 @@ def derive_child_vm(child, parent) -> None:
     # coverage detached does not keep reporting to it.
     if parent is not None and child is not None:
         child.line_observer = getattr(parent, "line_observer", None)
+        # #1084: and so does a profiler, the same way and for the same reason.
+        # Without it a function imported from another file reported its call
+        # count and 0.0 ms, and none of its instructions were counted, so a
+        # profile pointed away from the code that cost the most whenever that
+        # code lived in a module.
+        child.profiler = getattr(parent, "profiler", None)
 
 
 def inherit_host_state(child, parent) -> None:

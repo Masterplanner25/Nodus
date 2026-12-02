@@ -587,6 +587,9 @@ def profile_file(
         "runtime_ms": float(report.get("total_time_ms", 0.0)),
         "functions": report.get("functions", []),
         "opcodes": report.get("opcode_counts", {}),
+        # #1084: the program's own output was dropped. Printing it before the
+        # report would make stdout unparseable, so it travels in the payload.
+        "stdout": result.get("stdout", ""),
     }
     _json_print(payload)
     return 0

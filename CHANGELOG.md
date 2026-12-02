@@ -18,6 +18,23 @@
   the rest. Both exited 0 before. This is the positional form of the unknown
   flag refusal in 5.12.0 (#791).
 
+- **#1084: `nodus profile` sees code in imported modules.** A function imported
+  from another file reported its call count and `0.0` ms, and none of the
+  instructions it executed were counted, so a profile pointed away from the
+  expensive code whenever it lived in a module. Module code runs on its own
+  module VM (#987), and only the entry file's VM had the profiler.
+  `derive_child_vm` already handed the coverage observer down for the same
+  reason (#1015); it hands down the profiler too, so every derived VM is
+  covered. Measured: the same 20,000-iteration loop reports 430 ms imported and
+  438 ms local, where the imported one read 0.0 ms.
+
+  Also: `--json` puts the program's own output in a new `stdout` field (it was
+  dropped; printing it would have broken the JSON), and `nodus profile --help`
+  lists the command's options. In `nodus run --help` and `nodus serve --help`,
+  `--output-limit` now says it fails the run (it never truncated), and
+  `--allow-paths` says paths are separated by `;` on Windows and `:` elsewhere
+  (they are split on `os.pathsep`; the help said colon-separated).
+
 - **#1071: a capability refusal also names the `nodus serve` flag that grants
   it.** On a server, submitted code calling a withheld builtin was told to
   `pass allow_env=True to NodusRuntime`, an argument a server operator never
