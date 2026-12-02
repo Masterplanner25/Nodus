@@ -620,7 +620,7 @@ def register(vm, registry) -> None:
                 data={"closed": True},
             )
             return None
-        if vm.current_coroutine is None:
+        if vm.outside_coroutine():
             vm.runtime_error(
                 "runtime",
                 "recv(channel) outside coroutine — "

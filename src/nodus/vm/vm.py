@@ -3651,7 +3651,7 @@ class VM:
         result = self.invoke_builtin(fn_name, args)
         if isinstance(result, SleepRequest):
             self.stack.append(None)
-            if self.current_coroutine is None:
+            if self.outside_coroutine():
                 self.runtime_error(
                     "runtime",
                     "sleep(ms) outside coroutine — "
@@ -3820,8 +3820,35 @@ class VM:
             self.profiler.enter_function(self.display_name(fn.name))
         self.ip = fn.addr
 
+    def outside_coroutine(self) -> bool:
+        """Whether a suspension here has no coroutine to suspend (#1086).
+
+        True at top level, and inside the temporary coroutine the module
+        loader runs an auto-run `main()` in, which stands in for top level.
+        `sleep`, `recv` and `yield` ask this, and only this, before refusing
+        with their "outside coroutine" messages, so the answer cannot differ
+        between them.
+        """
+        coroutine = self.current_coroutine
+        # getattr: anything coroutine-shaped may be current, not only a
+        # `Coroutine` (the opcode specs install a minimal stand-in).
+        return coroutine is None or bool(getattr(coroutine, "top_level", False))
+
     def run_closure(self, closure, args: list, workflow_context: dict | None = None,
-                    step_authorized: bool = False):
+                    step_authorized: bool = False, as_top_level: bool = False):
+        """Run *closure* to completion on this VM, in a nested `execute()`.
+
+        It runs inside a temporary coroutine (#1050), where nothing can
+        suspend: a module call, a builtin's callback, a graph task.
+        `as_top_level=True` marks that coroutine as standing in for top-level
+        code, so `sleep`, `recv` and `yield` refuse with their own "outside
+        coroutine" messages (see `outside_coroutine`) instead of yielding into
+        "Task yielded during graph execution". The module loader's auto-run of
+        `main()` passes it (#1086), so running `main()` for you behaves like
+        calling `main()` at the end of the file. Running with no coroutine at
+        all is not an option: the frame has no return address, and a coroutine
+        is what ends `execute()` when the function returns.
+        """
         if not isinstance(closure, Closure):
             self.runtime_error("call", "Task expects a function")
         # #394: door 2 of 4. `step_authorized` is passed only by the graph
@@ -3849,6 +3876,7 @@ class VM:
             self._deferred_error_depth = 0
             temp_coroutine = Coroutine(closure)
             temp_coroutine.temporary = True
+            temp_coroutine.top_level = as_top_level
             temp_coroutine.state = "running"
             temp_coroutine.workflow_context = workflow_context
             self.current_coroutine = temp_coroutine
@@ -5249,12 +5277,13 @@ class VM:
             # call_builtin does, instead of pushing it as a value.
             if isinstance(result, SleepRequest):
                 self.stack.append(None)
-                if self.current_coroutine is None:
+                if self.outside_coroutine():
                     self.runtime_error(
                         "runtime",
                         "sleep(ms) outside coroutine — "
                         "wrap your code in spawn(coroutine(fn() { ... })) and call run_loop()",
                     )
+                assert self.current_coroutine is not None
                 self.current_coroutine.state = "suspended"
                 self.save_current_coroutine_state(self.ip + 1)
                 return ("yield", {SLEEP_KEY: result.ms})
@@ -5302,8 +5331,9 @@ class VM:
 
     def _op_yield(self, instr):
         value = self.pop()
-        if self.current_coroutine is None:
+        if self.outside_coroutine():
             self.runtime_error("runtime", "yield outside coroutine")
+        assert self.current_coroutine is not None
         self.current_coroutine.state = "suspended"
         self.save_current_coroutine_state(self.ip + 1)
         return ("yield", value)

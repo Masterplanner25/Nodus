@@ -123,6 +123,10 @@ class Coroutine:
     # it: a `yield` there is the error `TEMPORARY_SUSPENSION_MESSAGE`. So a
     # dynamic function may run compiled inside it, as outside any coroutine.
     temporary: bool = False
+    # #1086: a temporary coroutine standing in for top-level code -- the module
+    # loader's auto-run of `main()`. `VM.outside_coroutine` reads it, so `sleep`,
+    # `recv` and `yield` there refuse as they do at top level.
+    top_level: bool = False
     # #394: set by the graph runner on the coroutine it creates for a step, and
     # by nothing else. A guest's own `coroutine(step_fn)` carries False, so the
     # coroutine door into a step body is closed while the runner's stays open.

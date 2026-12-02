@@ -451,7 +451,9 @@ class ModuleLoader:
             vm.debug = True
         vm.run()
         if auto_run_main and "main" in module.functions:
-            vm.run_closure(Closure(module.functions["main"], []), [])
+            # #1086: as top-level code, so an auto-run `main()` behaves like an
+            # explicit `main()` call at the end of the file.
+            vm.run_closure(Closure(module.functions["main"], []), [], as_top_level=True)
 
     def _has_top_level_main_call(self, metadata: ModuleMetadata) -> bool:
         """Does the module's own top level call `main()`?

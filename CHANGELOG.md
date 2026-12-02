@@ -35,6 +35,18 @@
   `--allow-paths` says paths are separated by `;` on Windows and `:` elsewhere
   (they are split on `os.pathsep`; the help said colon-separated).
 
+- **#1086: `sleep`, `recv` and `yield` in an auto-run `fn main()` give their own
+  "outside coroutine" message.** Each failed instead with "Task yielded during
+  graph execution", naming a graph the program did not have, while the same
+  body called as `main()` at the end of the file got the right message. The
+  loader runs `main()` inside the temporary coroutine used for module calls,
+  callbacks and graph tasks (#1050), and the three checks asked
+  `current_coroutine is None`. That coroutine is now marked as standing in for
+  top-level code, and the three ask one question, `VM.outside_coroutine()`.
+  Only the message changes: these calls failed before and still fail, with
+  the same kind (`runtime`). Everything else an auto-run `main()` does was
+  already identical to an explicit call, and is checked to stay so.
+
 - **#1071: a capability refusal also names the `nodus serve` flag that grants
   it.** On a server, submitted code calling a withheld builtin was told to
   `pass allow_env=True to NodusRuntime`, an argument a server operator never
