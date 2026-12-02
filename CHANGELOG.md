@@ -4,6 +4,18 @@
 
 ### Fixes
 
+- **#1098: `nodus stability` agrees with `LANGUAGE_STABILITY_INDEX.md`.** It
+  printed text written on 2026-05-31 that never moved with the index: it listed
+  `break` / `continue` as not implemented (they shipped in 4.1.0), called
+  coroutines, channels and the workflow DSL experimental (Mostly Stable since
+  4.0.5), left out `match`, and pointed an installed user at three
+  `/nodus-*-freeze` commands that exist only in this repo's `.claude/`. The
+  summary is data now (`nodus.cli.stability`), each line naming the index rows it
+  covers, and a test parses the index and fails on any tier that differs. It ends
+  with a link to the index pinned to the installed version. The index gains the
+  `std:loop` row it never had (added 5.11.0), and its compound-assignment note no
+  longer says closures need the map-mutation pattern (untrue since 5.8.0, #671).
+
 - **#1064: `nodus add <package> "<constraint>"` honours the constraint.** It
   was dropped: `add` pinned the latest local-registry version exactly, even
   when the range excluded it, and exited 0. The constraint is now written to
