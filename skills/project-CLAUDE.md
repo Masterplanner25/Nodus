@@ -70,11 +70,12 @@ nodus repl                               # interactive REPL
 
 ## AI coding assistant skill
 
-A Claude Code skill for Nodus v4 is available at
+A Claude Code skill for Nodus is available at
 [`skills/nodus.skill`](https://github.com/Masterplanner25/Nodus/raw/main/skills/nodus.skill)
 in the Nodus repo.
 
-Drop it in `.claude/commands/nodus.skill` alongside this file for deep Nodus support:
+Save it as `.claude/skills/nodus/SKILL.md` in this project for deep Nodus support (under
+its own name in `.claude/commands/` it is not loaded, because only `.md` files there are):
 15 verified example programs, 20 Python→Nodus contrast pairs, named error fix classes,
 and full stdlib coverage.
 

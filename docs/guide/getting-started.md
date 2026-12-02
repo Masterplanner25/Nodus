@@ -470,7 +470,7 @@ Start with the foundation guides, then pick the topic you need:
 If you use an AI coding assistant with Nodus, install the project-level context file plus the matching assistant skill:
 
 - **Claude Code**
-  Copy [`skills/project-CLAUDE.md`](../../skills/project-CLAUDE.md) to your project root as `CLAUDE.md`, then place [`skills/nodus.skill`](../../skills/nodus.skill) in `.claude/commands/`.
+  Copy [`skills/project-CLAUDE.md`](../../skills/project-CLAUDE.md) to your project root as `CLAUDE.md`, then save [`skills/nodus.skill`](../../skills/nodus.skill) as `.claude/skills/nodus/SKILL.md`.
 - **Codex**
   Copy [`skills/project-AGENTS.md`](../../skills/project-AGENTS.md) to your project root as `AGENTS.md`, then copy the [`skills/nodus/`](../../skills/nodus/) folder to `$CODEX_HOME/skills/nodus` or `~/.codex/skills/nodus`.
 
