@@ -1,6 +1,10 @@
 # Language Stability Index
 
-**Version:** 4.1.1
+**Last reviewed:** not as a whole since 4.1.1 (this line said "Version: 4.1.1").
+On 2026-12-02 `std:loop` was added and the compound-assignment note corrected
+(#1098). `nodus stability` prints a summary of these tables, and
+`tests/closed_issues/issue_1098.py` fails if a tier it prints differs from the
+row here.
 **Status:** Governing document — supersedes `docs/governance/STABILITY.md`
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -29,7 +33,7 @@ releases are recorded in CHANGELOG.md and the relevant eval reports.
 | Literals: numbers, ints, strings, booleans, `nil` | Stable | String escapes `\x`, `\u` finalized in v3.0.1 |
 | Integer suffix `i` (e.g. `42i`) | Stable | Added in v3.0 |
 | Arithmetic operators `+ - * / %` | Stable | |
-| Compound assignment `+=, -=, *=, /=` | Mostly Stable | Added in v4.0.1 (#183); closures still require map-mutation pattern |
+| Compound assignment `+=, -=, *=, /=` | Mostly Stable | Added in v4.0.1 (#183). Works on an outer `let` from a function or closure, module top level included since v5.8.0 (#671); no map-mutation pattern is needed |
 | Comparison operators `== != < > <= >=` | Stable | |
 | Logical operators `&& \|\| !` | Stable | |
 | Control flow: `if`, `while`, `for (init;cond;inc)` | Stable | |
@@ -84,6 +88,7 @@ releases are recorded in CHANGELOG.md and the relevant eval reports.
 | `std:retry` | Experimental | Shipped in v4.0; configurable retry policies |
 | `std:circuit_breaker` | Experimental | Shipped in v4.0; three-state breaker; map-form `create` added v4.0.3 |
 | `std:async` | Experimental | All of `sleep`, `queue`, `parallel`, `series`, `worker_pool`, `pipeline` work (`parallel`/`series` fixed v4.1.1; `worker_pool`/`pipeline` after 4.1.1 — both were non-functional through that release, spawning onto a scheduler nothing drove, #339). Workers and stages may suspend. `channel`/`send`/`recv`/`close`/`spawn`/`coroutine` are VM builtins, not exports of this module. |
+| `std:loop` | Experimental | Added v5.11.0 (#182). Timers a program drives itself: `now`, `deadline`, `at`, `run_after`, `every`, `until`. Written in Nodus over `sleep_until` and `runtime_time()`. Missing from this table until #1098 |
 | `std:runtime` | Experimental | Introspection — `typeof`, `fields`, `fn_arity`, `stack_depth`, `tasks`, `scheduler` |
 | `std:utils` | Experimental | `clamp`, `coalesce`, `get` |
 | `std:tools` / `std:agent` | Experimental | Adapters for tools/agents registered by the embedding host; `agent.call_async` added v4.1.0 (#294) |

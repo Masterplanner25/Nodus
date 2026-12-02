@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any, Callable
 
 from nodus.runtime.diagnostics import LangSyntaxError
-from nodus.runtime.module import NODUS_BYTECODE_VERSION
 from nodus.runtime.errors import format_error_payload
 from nodus.runtime.bytecode_cache import clear_bytecode_cache
 from nodus.runtime.dependency_graph import DependencyGraph
@@ -1816,47 +1815,10 @@ def _run_examples() -> int:
 
 
 def _print_stability() -> int:
-    """Print the language stability surface index."""
-    stdout_print("\n".join([
-        "Nodus Language Stability Index",
-        "=" * 46,
-        "",
-        "STABLE -- frozen behavior; breaking changes require a major version bump",
-        "  Core language:  let, fn, if/while/for, try/catch/finally, throw, return",
-        "  Types:          number, int, string, bool, nil, list, map, record",
-        "  Operators:      all arithmetic, comparison, logical operators",
-        "  Imports/exports: syntax stable; module caching semantics stable",
-        "  Error model:    err record shape {kind, message, payload, path, line, column}",
-        f"  VM:             bytecode format (BYTECODE_VERSION={NODUS_BYTECODE_VERSION}), opcode set frozen",
-        "  Embedding API:  NodusRuntime constructor, run_source, run_file,",
-        "                  register_function, tool_registry, reset, shutdown",
-        "  Standard I/O:   std:json, std:fs",
-        "",
-        "MOSTLY STABLE -- minor refinements may occur; breakage avoided but not guaranteed",
-        "  Standard library: std:math, std:strings, std:collections, std:path",
-        "  Iteration protocol: for name in iterable",
-        "  yield expr",
-        "",
-        "EXPERIMENTAL -- behavior may change in any release; track CHANGELOG.md",
-        "  Coroutines:       coroutine(), spawn(), resume(), run_loop()  [Phase B]",
-        "  Channels:         channel(), send(), recv(), close()          [Phase B]",
-        "  Workflow DSL:     workflow, step, state, checkpoint            [Phase D]",
-        "  Goal DSL:         goal, step, run_goal, resume_goal            [Phase C]",
-        "  Static types:     type annotations accepted; no enforcement    [forward: --strict]",
-        "  AI-native stdlib: std:tool, std:identity, std:effects, std:sys,",
-        "                    std:memory, std:retry, std:circuit_breaker",
-        "  Other stdlib:     std:http, std:subprocess, std:time, std:hash,",
-        "                    std:encoding, std:secrets, std:test",
-        "  Projects/packages: nodus.toml, nodus install (git-backed only)",
-        "",
-        "NOT YET IMPLEMENTED",
-        "  break / continue inside loops",
-        "  nodus check --strict (type enforcement)",
-        "",
-        "Full index: docs/governance/LANGUAGE_STABILITY_INDEX.md",
-        "Graduation plan for experimental surfaces: /nodus-scheduler-freeze,",
-        "  /nodus-goal-freeze, /nodus-workflow-freeze (see .claude/commands/)",
-    ]))
+    """Print the stability summary; `nodus.cli.stability` says why it is data (#1098)."""
+    from nodus.cli.stability import render
+
+    stdout_print(render())
     return 0
 
 
