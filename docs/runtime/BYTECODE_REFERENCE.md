@@ -981,7 +981,7 @@ High-level construct to opcode shape (actual lowering patterns):
 ## 9. Suggested Next Bytecode Moves
 
 ### A. If Nodus remains a practical scripting language
-- Bytecode dump exists (`nodus dis`, `nodus run --dump-bytecode`); its listing still mis-numbers instructions and groups every function under `main` (#1083).
+- Bytecode dump exists (`nodus dis`, `nodus run --dump-bytecode`). Its listing numbers each instruction by its absolute index, the number a jump operand names, under its own function's header; through 6.1.0 it did neither (#1083).
 - Introduce explicit call op variants (`CALL_USER`, `CALL_BUILTIN`) if diagnostics/security needs grow.
   - Reduces `CALL` overloading risk.
 - Keep import handling out of VM, but formalize compiler contract for alias/export resolution.

@@ -58,6 +58,20 @@
   existing `test_history_none_is_unbounded` emitted 200 events, far under the
   cap, which is why it passed on the bug; it now checks the limit itself.
 
+- **#1083: `nodus dis` prints a listing that matches the bytecode.** Three
+  defects: every section header was printed first and every body after, so
+  each function's instructions sat under `Function main:`; each section was
+  numbered from 0 while jump operands are absolute indices, so
+  `JUMP_IF_FALSE 8` pointed at the line shown as `7:`; and locations were
+  printed whether or not `--loc` was given. The listing now puts each
+  function under its own header and numbers every instruction by its absolute
+  index, the number a jump names; locations appear only with `--loc`. The same
+  formatter feeds `nodus run --dump-bytecode`, the REPL's `:dis` and the
+  server's disassemble endpoint, whose text listing changes the same way. The
+  structured form keeps its section-relative `offset` and gains an absolute
+  `ip`. The listing in `docs/guide/debugging.md` was the defective one, and it
+  also predated `ENTER` (5.17.0); it is regenerated.
+
 - **#1071: a capability refusal also names the `nodus serve` flag that grants
   it.** On a server, submitted code calling a withheld builtin was told to
   `pass allow_env=True to NodusRuntime`, an argument a server operator never
