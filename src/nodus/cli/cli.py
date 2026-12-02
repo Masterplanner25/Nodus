@@ -40,6 +40,7 @@ from nodus.tooling.runner import (
     debug_source,
     disassemble_source,
     format_disassembly_with_locs,
+    format_disassembly_without_locs,
     memory_delete_result,
     memory_get_result,
     memory_keys_result,
@@ -764,6 +765,9 @@ def dis_file(path: str, *, include_locs: bool = False, project_root: str | None 
     text = "\n".join(result.get("dis_pretty", []))
     if include_locs:
         text = format_disassembly_with_locs(text)
+    else:
+        # #1083: locations were printed whether or not `--loc` was given.
+        text = format_disassembly_without_locs(text)
     stdout_print(text)
     return 0
 

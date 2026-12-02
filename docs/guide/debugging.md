@@ -249,28 +249,30 @@ let x = add(3, 4)
 print(x)
 $ nodus dis script.nd --loc
 Program init:
+  0: JUMP 6
 Function add:
+  1: ENTER 2 ('a', 'b')  [1:1]
+  2: LOAD_LOCAL_IDX 0  [2:12]
+  3: LOAD_LOCAL_IDX 1  [2:16]
+  4: ADD  [2:16]
+  5: RETURN  [2:16]
 Function main:
-  0: JUMP 8
-  0: FRAME_SIZE 2  [1:1]
-  1: STORE_ARG b  [1:1]
-  2: STORE_ARG a  [1:1]
-  3: LOAD_LOCAL_IDX 0  [2:12]
-  4: LOAD_LOCAL_IDX 1  [2:16]
-  5: ADD  [2:16]
-  6: RETURN  [2:16]
-  0: PUSH_CONST 3.0  [4:13]
-  1: PUSH_CONST 4.0  [4:16]
-  2: CALL add 2  [4:9]
-  3: STORE x  [4:9]
-  4: LOAD x  [5:7]
-  5: CALL print 1  [5:1]
-  6: POP  [5:1]
-  7: HALT  [5:1]
+  6: PUSH_CONST 3.0  [4:13]
+  7: PUSH_CONST 4.0  [4:16]
+  8: CALL add 2  [4:9]
+  9: STORE x  [4:9]
+  10: LOAD x  [5:7]
+  11: CALL print 1  [5:1]
+  12: POP  [5:1]
+  13: HALT  [script.nd]
 ```
 
 `--loc` adds `[line:col]` annotations. Without it, only instruction indices
-and operands are printed.
+and operands are printed. The index is the instruction's position in the whole
+program, which is what a jump operand names: `JUMP 6` goes to line `6:`.
+Through 6.1.0 the listing printed every header first, numbered each section
+from 0, and printed locations even without `--loc`
+([#1083](https://github.com/Masterplanner25/Nodus/issues/1083)).
 
 `nodus dis` is useful for confirming the optimizer did what you expected,
 checking function boundaries, and understanding why a value is on the stack
