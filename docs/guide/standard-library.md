@@ -1286,18 +1286,23 @@ it rather than driving it.
 import "std:tools" as tools
 ```
 
-Adapter for registered runtime tool services.
+The tools Nodus itself provides: `nodus_execute`, `nodus_check`, `nodus_ast`
+and `nodus_dis` (run, check, parse and disassemble Nodus source). They are the
+same tools `nodus serve` exposes. Nothing adds to this set. A tool that a
+script or the host registers belongs to `std:tool`; use `tool.has` and
+`tool.invoke` for it.
 
 | Function | Description |
 |----------|-------------|
 | `execute(name, args)` | Call a named tool with the given args map. Returns a result map; check `r["ok"]` |
-| `available()` | Takes **no arguments**; returns the list of tool names the runtime provides |
-| `has(name)` | `true` if `name` is registered in the `std:tool` registry |
+| `available()` | Takes **no arguments**; returns the list of tool names above |
+| `has(name)` | `true` if `name` is one of the tools `available()` lists; `false` otherwise, including for a non-string |
 | `describe(name)` | Returns the tool's description; `nil` for an unknown name |
 
-Tools are registered by the embedding runtime, not by user scripts. `execute`
-on an unknown name does not raise: it returns a map with `"ok": false` and an
-`"error"` map (`Unknown tool: <name>`).
+`execute` on an unknown name does not raise: it returns a map with
+`"ok": false` and an `"error"` map (`Unknown tool: <name>`). Through 6.1.0,
+`has` checked the `std:tool` registry instead, so it could say yes to a name
+`execute` called unknown, and no to `nodus_ast` (#1108).
 
 ### std:agent
 

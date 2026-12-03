@@ -209,7 +209,7 @@ available, no import needed.
 | Module | What it does |
 |---|---|
 | `std:tool` | Register and dispatch tools in a namespaced local registry; MCP-shaped, bridged to the wire protocol by the `nodus-mcp` companion package |
-| `std:tools` / `std:agent` | Call tools and agents registered by the embedding host — `execute`/`call`, `available`, `describe` |
+| `std:tools` / `std:agent` | Call Nodus's built-in tools (`std:tools`) and agents registered by the embedding host (`std:agent`) — `execute`/`call`, `available`, `describe` |
 | `std:identity` | `trace_id()`, `session_id()`, `execution_unit_id()` — propagated automatically |
 | `std:effects` | EXACTLY_ONCE idempotency — `resolve`, `pending`, `complete`, `action_id` |
 | `std:sys` | Versioned syscall dispatch — uniform `{status, data, error, trace_id}` response shape |

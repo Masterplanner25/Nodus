@@ -4,6 +4,23 @@
 
 ### Fixes
 
+- **#1108: `std:tools.has` asks the same registry as `execute`.** `std:tools`
+  is the adapter for Nodus's own four tools (`nodus_execute`, `nodus_check`,
+  `nodus_ast`, `nodus_dis`); `execute`, `available` and `describe` answer
+  from them. `has` was added in #238 as a copy of `std:tool.has` and looked
+  in the `std:tool` registry instead. So after
+  `tool.register({name: "myapp.greet", ...})`, `tools.has("myapp.greet")` was
+  true while `tools.execute("myapp.greet", ...)` returned `Unknown tool`.
+  Meanwhile `tools.has("nodus_ast")` was false even though `available()`
+  listed it. `has` now asks through `describe`, so the two cannot disagree. A
+  non-string name is still `false`. `std:tool.has` is unchanged. The README
+  and the stability index said `std:tools` reaches tools the embedding host
+  registers. It does not: host and script tools belong to `std:tool`. The
+  standard-library guide's section is rewritten to say so.
+
+  **Not additive.** `tools.has(name)` for a name registered with `std:tool`
+  is now `false`; use `tool.has(name)` for that registry.
+
 - **#1110: a refused resume, replay, goal resume or graph resume is a failed
   result.** The workflow runner answers a refused call by *returning*
   `{"ok": false, "error": ...}`. Examples are a run that does not exist, a
