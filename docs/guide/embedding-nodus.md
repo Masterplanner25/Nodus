@@ -913,11 +913,13 @@ rt.shutdown()
 # rt should not be used after this point
 ```
 
-**Note on subprocesses:** `shutdown()` (and `reset()`) kill the processes the
-**most recent** run started with `subprocess_spawn` and join their pump
-threads. Processes spawned by an earlier run on the same runtime are not
-killed ([#1107](https://github.com/Masterplanner25/Nodus/issues/1107)). Call
-`reset()` after each run that spawns, or wait for those processes to exit.
+**Note on subprocesses:** `shutdown()` (and `reset()`) kill every process this
+runtime started with `subprocess_spawn`, in any run, including on a VM from
+`new_vm()`, and join their pump threads. Through 6.1.0 they reached only the
+most recent run's processes
+([#1107](https://github.com/Masterplanner25/Nodus/issues/1107)). A process that
+has already exited is dropped from the runtime's list when the next run
+starts, so a long-lived runtime does not accumulate them.
 
 ---
 
@@ -1084,9 +1086,10 @@ F32: An exception raised by a registered host function cannot be caught by
      try/catch in the script. The run returns ok=False, error has no `kind`
      and line/column None. Deliberate since #56/#150 (HostFunctionError
      propagates to the host); the guide used to say the script catches it.
-F33: shutdown()/reset() drain only the most recent run's subprocess_spawn
-     handles. A process spawned by an earlier run_source on the same runtime
-     is still alive after shutdown(). Filed as #1107.
+F33: shutdown()/reset() drained only the most recent run's subprocess_spawn
+     handles; a process spawned by an earlier run_source on the same runtime
+     survived shutdown(). Fixed in #1107: the runtime keeps one list for every
+     VM it builds.
 F34: Python bytes marshal to a Nodus `bytes` value (prints as hex); a tuple
      arrives unconverted with type() "unknown".
 -->

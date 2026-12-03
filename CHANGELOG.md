@@ -4,6 +4,19 @@
 
 ### Fixes
 
+- **#1107: `NodusRuntime.shutdown()` and `reset()` kill every run's spawned
+  processes.** `subprocess_spawn` records each process on its VM, and
+  `shutdown()`/`reset()` drained only `active_vm()`, the most recent run's VM.
+  A process an earlier `run_source` on the same runtime had spawned kept
+  running after `shutdown()`, despite the docstring promising "kills any
+  subprocesses started by subprocess_spawn". Every VM the runtime builds
+  (`run_source`, `run_file`, `new_vm`, and the sweep VMs) now appends to one
+  list the runtime owns, and that list is what is drained. A process that
+  has exited, with its output pumped, is dropped from the list when the next
+  VM is built. Otherwise a long-lived runtime that never resets would keep an
+  entry for each process it ever spawned. Separate runtimes still have
+  separate lists.
+
 - **#1108: `std:tools.has` asks the same registry as `execute`.** `std:tools`
   is the adapter for Nodus's own four tools (`nodus_execute`, `nodus_check`,
   `nodus_ast`, `nodus_dis`); `execute`, `available` and `describe` answer
