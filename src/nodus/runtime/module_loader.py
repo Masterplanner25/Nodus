@@ -813,7 +813,9 @@ class ModuleLoader:
                             f"Import failed: {spec.resolved_path} does not export {', '.join(missing)}",
                             line=line,
                             col=col,
-                            path=spec.resolved_path,
+                            # #1113: the line and column are the import's, in
+                            # this module; the path named the imported one.
+                            path=parsed.module_id,
                         )
                     import_names.update(spec.names)
                 elif spec.alias:
@@ -833,7 +835,8 @@ class ModuleLoader:
                         f"Re-export failed: {ef_spec.resolved_path} does not export {', '.join(missing)}",
                         line=line,
                         col=col,
-                        path=ef_spec.resolved_path,
+                        # #1113: as above -- the `export ... from` line is here.
+                        path=parsed.module_id,
                     )
 
             metadata = ModuleMetadata(

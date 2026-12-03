@@ -4,6 +4,15 @@
 
 ### Fixes
 
+- **#1113: an import or re-export of a name that is not exported names the
+  file that asked.** Take `import { hidden } from "./base"` or `export { hidden }
+  from "./base"`, where `base.nd` does not export `hidden`. The import error took
+  its line and column from the import statement but its path from `base.nd`, so
+  it pointed at `base.nd:3:1` for a `base.nd` two lines long. It now points at
+  the importing or re-exporting file, and the message still names the module
+  that lacks the name. `nodus run`, `nodus check` and the older
+  `tooling.loader` path are all fixed.
+
 - **#1112: `sleep`, `recv` and `yield` reached through a module call from top
   level give their own refusal.** Outside a coroutine they refuse with a
   message saying what to do (`sleep(ms) outside coroutine — wrap your code in

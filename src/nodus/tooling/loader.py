@@ -491,7 +491,8 @@ def apply_reexport_to_module(
             f"Re-export failed: {full_path} does not export {', '.join(missing)}",
             line=line,
             col=col,
-            path=full_path,
+            # #1113: the line is the re-exporting module's, not `full_path`'s.
+            path=module_info.path,
         )
 
     conflicts = [name for name in export_stmt.names if name in module_info.defs]
