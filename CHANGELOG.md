@@ -4,6 +4,24 @@
 
 ### Fixes
 
+- **#1109: re-throwing a caught error raises that error again.** `throw e` in
+  a `catch` treated the error record like any structured value. The outer
+  handler got kind `"thrown"`, the record as its payload, and the line and
+  stack of the `throw e`. So it could not match on the kind (`"type"`,
+  `"io_error"`), and it did not know where the error had happened.
+  `try`/`finally` without `catch` compiles to a catch that re-throws (#415),
+  so it lost the inner frame too. A record that a catch hands out is now
+  marked, and throwing it raises the error it describes. The kind, message,
+  payload, line and stack come from the record as it stands, so an edit such
+  as `e.message = "context: " + e.message` is kept. Throwing any other value,
+  including `copy(e)`, is unchanged. The interpreter and compiled code share
+  the one `THROW` path. Decided by the maintainer on 2026-12-02; the spec's
+  "all explicit throws are `thrown`" now names this exception.
+
+  **Not additive.** An outer handler that matched `err.kind == "thrown"` on a
+  re-thrown error now sees the original kind, and one that read
+  `err.payload.kind` to recover it gets `nil` (the original payload) instead.
+
 - **#1107: `NodusRuntime.shutdown()` and `reset()` kill every run's spawned
   processes.** `subprocess_spawn` records each process on its VM, and
   `shutdown()`/`reset()` drained only `active_vm()`, the most recent run's VM.

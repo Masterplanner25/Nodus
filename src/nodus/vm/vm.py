@@ -860,6 +860,10 @@ class VM:
             }
             err_fields["payload"] = err.payload  # always present; nil when no payload
             err_record = Record(err_fields, kind="error")
+            # #1109: marks a record a catch handed out, so `throw e` re-raises
+            # that error rather than wrapping it. A Python attribute, not a
+            # field: invisible to the program, and gone on a copy.
+            err_record._caught = True
             self.stack.append(err_record)
             if _finally_ip != 0:
                 # Push a finally-gate so RETURN inside the catch block defers to
@@ -5298,6 +5302,10 @@ class VM:
         # Structured values are stored in err.payload in the catch block.
         # See TECH_DEBT.md — was previously always stringifying.
         value = self.pop()
+        if isinstance(value, Record) and value._caught:
+            err = self._rethrown_error(value)
+            self.emit_runtime_error(err)
+            raise err
         if isinstance(value, str):
             self.runtime_error("thrown", value, origin="user")
         elif isinstance(value, (int, float, bool)):
@@ -5308,6 +5316,30 @@ class VM:
             # err.message is the string form, and err.payload is the original value.
             message = self.value_to_string(value, quote_strings=False)
             self.runtime_error("thrown", message, payload=value, origin="user")
+
+    def _rethrown_error(self, record: Record) -> LangRuntimeError:
+        """The caught error a `catch` handed out, raised again (#1109).
+
+        `throw e` treated the error record like any structured value: kind
+        "thrown", the record as payload, and the line and stack of the `throw`.
+        So the outer handler could not match on the kind, and did not know where
+        the error happened. It is rebuilt from the record's fields as they now
+        are, so `e.message = "context: " + e.message` before re-throwing is kept.
+        """
+        f = record.fields
+        line, col = f.get("line"), f.get("column")
+        stack = f.get("stack")
+        path = f.get("path")
+        return LangRuntimeError(
+            str(f.get("kind") or "thrown"),
+            str(f.get("message") if f.get("message") is not None else ""),
+            line=line if isinstance(line, int) and not isinstance(line, bool) else None,
+            col=col if isinstance(col, int) and not isinstance(col, bool) else None,
+            path=path if isinstance(path, str) else self.source_path,
+            stack=[str(entry) for entry in stack] if isinstance(stack, list) else [],
+            payload=f.get("payload"),
+            origin=str(f.get("origin") or "user"),
+        )
 
     def _op_yield(self, instr):
         value = self.pop()

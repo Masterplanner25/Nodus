@@ -60,6 +60,11 @@ class _ClosureProxy(Closure):
 
 
 class Record:
+    # #1109: True on the error record a `catch` hands out, so `throw` can tell
+    # a re-throw from a structured throw. A class default, set per instance by
+    # `VM.handle_exception` only; not a field, so the program never sees it.
+    _caught: bool = False
+
     def __init__(self, fields: dict[str, object], kind: str = "record"):
         self.fields = fields
         self.kind = kind

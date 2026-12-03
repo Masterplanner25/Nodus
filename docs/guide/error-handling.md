@@ -162,7 +162,11 @@ cleanup
 ### Re-throwing
 
 `throw err` inside a `catch` block re-throws the caught error to the next
-handler up the call stack:
+handler up the call stack. It is the same error: the outer handler sees its
+kind (`"type"`, `"io_error"`, ...), message, payload, line and stack. If you
+change a field first (`err.message = "loading config: " + err.message`), the
+change is kept. Through 6.1.0 a re-throw arrived as a new `"thrown"` error at
+the `throw` line, with the caught record as its payload (#1109).
 
 ```nd
 fn inner() { throw "inner error" }
@@ -251,7 +255,9 @@ value must be positive
 nil
 ```
 
-`err.kind` is always `"thrown"` for explicit throws. `err.payload` is `nil`
+`err.kind` is always `"thrown"` for explicit throws, except a re-throw of a
+caught error, which keeps its own kind (see [Re-throwing](#re-throwing)).
+`err.payload` is `nil`
 for string throws.
 
 ### Record throw — structured errors
@@ -538,9 +544,9 @@ F3 (FIXED in doc): VM kind table lacked "math"; type message is
   "Execution timed out"). Division messages are "Integer/Float division by
   zero", not "Division by zero". Migration-guide anchor typo (errormatch).
 F4: re-throwing a caught error (`catch e { throw e }`, and so also
-  `try/finally` without catch) re-stamps line/column/stack to the re-throw
-  site. A `throw` at line 2 caught and re-thrown at line 5 reaches the outer
-  handler with err.line == 5. Filed as #1109, not documented as intended.
+  `try/finally` without catch) re-stamped line/column/stack to the re-throw
+  site, and made the kind "thrown". Fixed in #1109: the same error is raised
+  again, kind, line and stack included.
 -->
 
 
