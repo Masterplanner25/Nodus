@@ -688,7 +688,7 @@ an `io_error` err record. It does not throw. The message is in Nodus voice:
 |---------|------------|
 | File does not exist | `file not found: "/path"` |
 | Permission denied | `permission denied: "/path"` |
-| Path is a directory, not a file | `expected a file, got a directory: "/path"` |
+| Path is a directory, not a file | `expected a file, got a directory: "/path"` (`fs.delete`: `cannot delete a directory with fs.delete: "/path"`). The same on every platform; through 6.1.0, `write`, `append`, `write_bytes` and `delete` said `permission denied` for a directory on Windows (#1114) |
 | File is not valid UTF-8 | `file is not valid UTF-8: "/path"` |
 | Directory does not exist | `directory not found: "/path"` |
 | Path is a file, not a directory | `expected a directory, got a file: "/path"` |

@@ -38,6 +38,19 @@ def register(vm, registry) -> None:
     def builtin_input(prompt):
         return vm.input_fn(vm.value_to_string(prompt, quote_strings=False))
 
+    def _permission_or_directory(path, directory_message):
+        """Tell a directory from a permission failure (#1114).
+
+        Windows raises `PermissionError`, not `IsADirectoryError`, for a
+        directory passed where a file is wanted. `fs.read` and `fs.read_bytes`
+        asked `os.path.isdir` there; `write`, `write_bytes`, `append` and
+        `delete` did not, so on Windows they said "permission denied" for a
+        directory. Every one of them asks here now.
+        """
+        if os.path.isdir(path):
+            return vm.make_err("io_error", f'{directory_message}: "{path}"')
+        return vm.make_err("io_error", f'permission denied: "{path}"')
+
     def builtin_read_file(path):
         if not isinstance(path, str):
             vm.runtime_error("type", "read_file(path) expects a string path")
@@ -54,9 +67,7 @@ def register(vm, registry) -> None:
             return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
         except PermissionError as exc:
             _trace("fs.read", exc)
-            if os.path.isdir(path):
-                return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
-            return vm.make_err("io_error", f'permission denied: "{path}"')
+            return _permission_or_directory(path, "expected a file, got a directory")
         except UnicodeDecodeError as exc:
             _trace("fs.read", exc)
             return vm.make_err("io_error", f'file is not valid UTF-8: "{path}"')
@@ -78,7 +89,7 @@ def register(vm, registry) -> None:
                 f.write(text)
         except PermissionError as exc:
             _trace("fs.write", exc)
-            return vm.make_err("io_error", f'permission denied: "{path}"')
+            return _permission_or_directory(path, "expected a file, got a directory")
         except IsADirectoryError as exc:
             _trace("fs.write", exc)
             return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
@@ -118,9 +129,7 @@ def register(vm, registry) -> None:
             return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
         except PermissionError as exc:
             _trace("fs.read_bytes", exc)
-            if os.path.isdir(path):
-                return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
-            return vm.make_err("io_error", f'permission denied: "{path}"')
+            return _permission_or_directory(path, "expected a file, got a directory")
         except OSError as exc:
             _trace("fs.read_bytes", exc)
             return vm.make_err("io_error", f'cannot read file: "{path}"')
@@ -162,7 +171,7 @@ def register(vm, registry) -> None:
                 f.write(bytes(payload))
         except PermissionError as exc:
             _trace("fs.write_bytes", exc)
-            return vm.make_err("io_error", f'permission denied: "{path}"')
+            return _permission_or_directory(path, "expected a file, got a directory")
         except IsADirectoryError as exc:
             _trace("fs.write_bytes", exc)
             return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
@@ -202,7 +211,7 @@ def register(vm, registry) -> None:
                 f.write(text)
         except PermissionError as exc:
             _trace("fs.append", exc)
-            return vm.make_err("io_error", f'permission denied: "{path}"')
+            return _permission_or_directory(path, "expected a file, got a directory")
         except IsADirectoryError as exc:
             _trace("fs.append", exc)
             return vm.make_err("io_error", f'expected a file, got a directory: "{path}"')
@@ -320,7 +329,7 @@ def register(vm, registry) -> None:
             return vm.make_err("io_error", f'cannot delete a directory with fs.delete: "{path}"')
         except PermissionError as exc:
             _trace("fs.delete", exc)
-            return vm.make_err("io_error", f'permission denied: "{path}"')
+            return _permission_or_directory(path, "cannot delete a directory with fs.delete")
         except OSError as exc:
             _trace("fs.delete", exc)
             return vm.make_err("io_error", f'file system error: "{path}"')
