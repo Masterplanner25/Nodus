@@ -975,7 +975,11 @@ class ModuleLoader:
         dep_modules: dict[str, NodusModule],
     ) -> dict[str, object]:
         exports: dict[str, object] = {}
-        for name in metadata.exports:
+        # #1115: sorted. `metadata.exports` is a set (and is cached as one), so
+        # iterating it gave an order that changed with every process's string
+        # hashing: `rt.module_fields(m)` differed between two runs. This dict's
+        # order is what every enumeration of a module's exports sees.
+        for name in sorted(metadata.exports):
             if name in module.globals or name in metadata.module_info.defs:
                 exports[name] = LiveBinding(module, name)
                 continue

@@ -4,6 +4,16 @@
 
 ### Fixes
 
+- **#1115: a module's exports enumerate in sorted order.**
+  `rt.module_fields(m)` listed a module's exports in an order that changed
+  from run to run, such as `["clamp", "get", "coalesce"]` and then
+  `["coalesce", "clamp", "get"]`. The exports dict was built by iterating a
+  set of names, and a set of strings is ordered by the process's hash seed.
+  `ModuleLoader._build_exports` now builds it sorted, so every enumeration of
+  a module's exports agrees across runs and processes. The older
+  `tooling.loader` path sorts its alias maps the same way. The test runs
+  separate processes under different hash seeds.
+
 - **#1114: a directory passed to `std:fs` is reported as a directory on
   Windows too.** Windows raises `PermissionError`, not `IsADirectoryError`,
   when a directory is opened or removed as a file. `fs.read` and
