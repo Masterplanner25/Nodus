@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Security
+
+- **GHSA-6qxw-vwfr-mxqv: import paths of every form are confined to the project
+  root.** The containment check in `resolve_import_path` now runs once on the
+  normalised path, for every non-`std:`, non-package import, in the CLI,
+  `NodusRuntime(project_root=...)`, the LSP and the tooling loader alike. The
+  advisory carries the details and is published with the release.
+  `tests/test_import_containment_all_forms.py` covers both modes, and that
+  paths inside the root still resolve.
+
+  **Not additive.** An import that resolved outside the project root now
+  fails with `Invalid import: path ... escapes the project root.` Move the
+  module inside the project, or install it as a package.
+
 ### Fixes
 
 - **#1116: `--help` lists every option a command accepts.** The parser reads
