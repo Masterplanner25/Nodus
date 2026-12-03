@@ -275,6 +275,16 @@ ignored without a warning. A string policy is refused:
 `retry_call(fn, policy) expects a map as second argument`. When every attempt
 fails, the last error is raised.
 
+Instead of the fields, a policy can name one of nodus-retry's named policies:
+`{"name": "flow_node_default"}`, or `@retry(name: "no_retry")` on a function.
+The names are nodus-retry's, matched case-insensitively: `flow_node_default`
+(3 attempts, 200 ms, exponential), `agent_low_medium` (the same),
+`agent_high_risk` (1 attempt, fail immediately), `async_job_default` (1 attempt),
+`nodus_scheduled_default` (3 attempts, 300 ms, exponential) and `no_retry`. An
+unknown name is refused and the error lists the known ones. A name together
+with other fields is refused too, rather than the fields being dropped. Through
+6.1.0 every named policy failed with a Python error (#1111).
+
 `retry.call` wraps the `nodus-retry` package, which is an optional extra:
 `pip install 'nodus-lang[retry]'`. Without it the call fails with
 `nodus-retry is required for @retry — install it with: pip install 'nodus-lang[retry]'`,
@@ -553,8 +563,10 @@ F6  std:memory: a record value is refused ("Memory values must be JSON-safe");
 F7  std:retry: retry.call refuses a string policy and silently ignores unknown
     map keys (backoff, initial_delay_ms, jitter, retry_on). The named policies
     the page listed (aggressive/standard/conservative/fixed) do not exist.
-    {"name": "standard"} fails: "retry_call: invalid policy:
-    resolve_retry_policy() takes 0 positional arguments but 1 was given" (#1111).
+    {"name": "standard"} failed: "retry_call: invalid policy:
+    resolve_retry_policy() takes 0 positional arguments but 1 was given".
+    Fixed in #1111: a name selects one of nodus-retry's named policies
+    (flow_node_default, no_retry, ...); "standard" is refused by name.
 F8  nodus-retry is an optional extra (nodus-lang[retry]), not a required
     dependency; nodus-circuit-breaker is not a dependency of nodus-lang at all.
 F9  std:circuit_breaker: the config key is recovery_timeout_ms, not
