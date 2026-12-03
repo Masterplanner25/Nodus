@@ -54,16 +54,14 @@ def _path_within_any(path: str, roots: list[str]) -> bool:
     return False
 
 
-def _drain_spawned(vm: "VM | None", join_timeout_s: float = 0.5) -> None:
-    """Kill and join any pump threads registered by subprocess_spawn on *vm*.
+def _drain_spawned(handles: list, join_timeout_s: float = 0.5) -> None:
+    """Kill and join any pump threads registered by subprocess_spawn in *handles*.
 
     Called by NodusRuntime.reset() and NodusRuntime.shutdown() so that spawned
     subprocesses and their stdout/stderr pump threads do not accumulate in
-    long-lived embedded servers (EMBED-003/#99).
+    long-lived embedded servers (EMBED-003/#99). *handles* is the runtime's own
+    list, which every VM it builds appends to (#1107).
     """
-    if vm is None:
-        return
-    handles = getattr(vm, "_spawned_handles", [])
     for proc, t_out, t_err in handles:
         try:
             if proc.poll() is None:
@@ -74,6 +72,19 @@ def _drain_spawned(vm: "VM | None", join_timeout_s: float = 0.5) -> None:
         t_err.join(timeout=join_timeout_s)
     handles.clear()
 
+
+
+def _prune_finished(handles: list) -> None:
+    """Drop handles whose process has exited and whose pumps are done (#1107).
+
+    The runtime's list outlives each run, so without this a long-lived runtime
+    that never calls `reset()` would keep one entry per process it ever
+    spawned. A live process, or one whose output is still being pumped, stays.
+    """
+    handles[:] = [
+        h for h in handles
+        if h[0].poll() is None or h[1].is_alive() or h[2].is_alive()
+    ]
 
 
 def _check_rebuild_effects(mode: str) -> str:
@@ -585,6 +596,10 @@ class NodusRuntime:
         self.approval_channel: ApprovalChannel | None = approval_channel
         self._python_registered_tools: dict[str, dict] = {}
         self.__last_vm: VM | None = None
+        # #1107: every `subprocess_spawn` of every VM this runtime builds, so
+        # `reset()` and `shutdown()` reach them all. They drained only the most
+        # recent run's VM, and a process an earlier run spawned kept running.
+        self._spawned_handles: list = []
         self._tool_registry: ToolRegistry = ToolRegistry(self)
         self._run_lock = threading.Lock()
 
@@ -938,21 +953,23 @@ class NodusRuntime:
         reference, allowing the VM (and its associated bytecode, stack, and globals)
         to be garbage-collected.
 
-        Any subprocesses started by ``subprocess_spawn`` during the last run are
-        killed and their pump threads joined before the VM reference is released.
+        Any subprocesses started by ``subprocess_spawn`` on this runtime, in any
+        run, are killed and their pump threads joined before the VM reference is
+        released. Through 6.1.0 only the last run's were (#1107).
         """
-        _drain_spawned(self.__last_vm)
+        _drain_spawned(self._spawned_handles)
         self.__last_vm = None
 
     def shutdown(self) -> None:
         """Release all runtime resources held by this instance.
 
-        Kills any subprocesses started by ``subprocess_spawn`` and joins their
-        pump threads (EMBED-003/#99).  Clears the last VM reference, registered
-        host functions, and registered Python tools.  After calling ``shutdown()``,
-        this runtime instance should not be used again.
+        Kills any subprocesses started by ``subprocess_spawn`` on this runtime, in
+        any run, and joins their pump threads (EMBED-003/#99, #1107).  Clears the
+        last VM reference, registered host functions, and registered Python tools.
+        After calling ``shutdown()``, this runtime instance should not be used
+        again.
         """
-        _drain_spawned(self.__last_vm)
+        _drain_spawned(self._spawned_handles)
         self.__last_vm = None
         self._host_functions.clear()
         self._host_capabilities.clear()
@@ -1436,6 +1453,10 @@ class NodusRuntime:
         # consult it without reaching back into the embedding layer.
         vm.capability_policy = self.capability_policy
         vm.approval_channel = self.approval_channel
+        # #1107: one list for every VM this runtime builds (runs, `new_vm`,
+        # sweeps), so cleanup does not depend on which VM is the latest.
+        _prune_finished(self._spawned_handles)
+        vm._spawned_handles = self._spawned_handles
         # #424: the default agent deadline rides on the VM for the same reason —
         # `call_agent` is handed the VM and nothing else.
         vm.agent_timeout_ms = self.agent_timeout_ms
