@@ -345,7 +345,7 @@ def apply_import_to_module(
     if import_stmt.alias is not None:
         module_info.aliases[import_stmt.alias] = {
             name: imported_module.qualified[name]
-            for name in imported_module.exports
+            for name in sorted(imported_module.exports)  # #1115: stable order
         }
         return
 
@@ -416,7 +416,7 @@ def resolve_imports(
             if stmt.alias is not None:
                 alias_stmt = ModuleAlias(
                     stmt.alias,
-                    {name: imported_module.qualified[name] for name in imported_module.exports},
+                    {name: imported_module.qualified[name] for name in sorted(imported_module.exports)},
                 )
                 alias_stmt._tok = stmt._tok
                 alias_stmt._module = module_id
@@ -461,7 +461,7 @@ def resolve_imports(
                 if stmt.alias is not None:
                     alias_stmt = ModuleAlias(
                         stmt.alias,
-                        {name: imported_module.qualified[name] for name in imported_module.exports},
+                        {name: imported_module.qualified[name] for name in sorted(imported_module.exports)},
                     )
                     alias_stmt._tok = stmt._tok
                     alias_stmt._module = module_id

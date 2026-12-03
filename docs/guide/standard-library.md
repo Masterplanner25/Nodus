@@ -944,7 +944,7 @@ script's own path, e.g. `/home/you/project/main.nd`. The example prints
 |----------|-----------|---------|-------------|
 | `fields` | `(record)` | `list` | List of field names for a record |
 | `has` | `(record, name)` | `bool` | `true` if record has named field |
-| `module_fields` | `(module)` | `list` | Names a module exports. **Unordered**: the order can differ between runs ([#1115](https://github.com/Masterplanner25/Nodus/issues/1115)) |
+| `module_fields` | `(module)` | `list` | Names a module exports, **sorted**. Through 6.1.0 the order could differ between runs ([#1115](https://github.com/Masterplanner25/Nodus/issues/1115)) |
 
 ```nd
 import "std:runtime" as rt
@@ -1715,7 +1715,8 @@ F-URLENC (FIXED): url_encode("hello world") is "hello%20world", not "hello+world
 F-B64 (FIXED): secrets.token_base64 is standard base64 with padding, not base64url.
 F-SHELL (FIXED): the subprocess opt-in is `shell`, not `shell_run`.
 F-STACKFRAME (FIXED): rt.stack_frame returns a record, not a map.
-F-MODFIELDS: rt.module_fields order differs between runs (unordered).
+F-MODFIELDS: rt.module_fields order differed between runs (a set, ordered by
+  the hash seed). Fixed in #1115: exports are built sorted.
 F-STAB (FIXED): §11 implied only async/loop/tools/agent are Experimental; the
   stability index also lists memory, utils, runtime and all §12 modules.
 -->
