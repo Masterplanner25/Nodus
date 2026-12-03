@@ -6,11 +6,16 @@
 **Companion to:** `docs/design/v4/00-phase-0-decisions.md`,
 `docs/history/plans/V4_0_PLAN.md`, `docs/governance/STDLIB_PHILOSOPHY.md`
 **Maintainer:** Shawn Knight (Masterplanner25)
+**Last reviewed:** 2026-12-03, against 6.1.0
 
-> **Current state note (2026-11-06):** nodus-lang is published on PyPI.
-> The standalone ecosystem has 36 companion packages (37 projects counting
-> nodus-lang), all published under Masterplanner25.
-> For honest current-state per package: `docs/governance/ECOSYSTEM_READINESS_ASSESSMENT.md`.
+> **Current state note:** nodus-lang and the standalone companions are published on
+> PyPI under Masterplanner25. **There is no Nodus package registry**: every "registry"
+> below is the v4.0-cycle plan, and Tiers 2 and 3 shipped on PyPI instead
+> (`ECOSYSTEM_BOUNDARY.md` § Distribution). The tier lists below are that plan, not a
+> roster. What exists, and the project count, is `docs/ecosystem/README.md`; checkouts
+> and gotchas are `docs/ecosystem/COMPANION_REPOS.md`; the companions whose suites gate
+> a nodus-lang release are `tools/nodus_lang_dependents.json`. Per-package state:
+> `docs/governance/ECOSYSTEM_READINESS_ASSESSMENT.md`.
 
 ---
 
@@ -38,6 +43,10 @@ Tier 1 libraries make the language credible as an orchestration DSL. They
 ship with the `nodus-lang` PyPI package and are available without registry
 installation.
 
+The lists below are the v4.0-cycle record and are not complete: `std:async`, `std:agent`,
+`std:runtime` and others ship too and are not listed. The full set is `src/nodus/stdlib/`
+and `docs/guide/standard-library.md`.
+
 **Shipped with nodus-lang 4.0.0 (published on PyPI):**
 
 - `std:http` — HTTP client (sync + async, buffered + streaming)
@@ -57,8 +66,10 @@ installation.
 - `std:identity` — Execution identity: `trace_id()`, `session_id()`, `execution_unit_id()`.
   All three auto-propagate across module boundaries.
 - `std:effects` — EXACTLY_ONCE idempotency: `resolve()`, `pending()`, `complete()`,
-  `action_id()`, `store_size()`. Backed by `InMemoryEffectStore` (now a required dep via
-  `nodus-retry`). Python host can inject a custom `EffectStore`.
+  `action_id()`, `store_size()`. Backed by `InMemoryEffectStore` — `nodus-retry`'s when the
+  optional `nodus-lang[retry]` extra is installed, a built-in fallback otherwise
+  (`src/nodus/vm/vm.py`; this line said "a required dep" until 2026-12-03). Python host
+  can inject a custom `EffectStore`.
 - `std:sys` — Versioned syscall dispatch: `sys.call("sys.v1.domain.action", payload)`.
   Uniform envelope `{status, data, error, trace_id}`. Four built-in syscalls:
   `sys.v1.memory.{get,put,delete,recall_from}`.
@@ -146,9 +157,11 @@ abstractions.
 - `nodus-tooling` — Tool schemas, capability declarations, syscall boundaries.
   **Partially covered** by `nodus-schema` (Group 3, 30 tests) and the HandlerContract
   infrastructure (Phase A-D in v4.0.0).
-- `nodus-workflow-ai` — Workflow primitives for AI-driven planning. **Built:**
-  in-tree `src/nodus_workflow/` (30 tests) + standalone `C:\dev\nodus-workflow`
-  (17 tests, FlowDefinition, SchedulerEngine, FlowExecutor).
+- `nodus-workflow-ai` — Workflow primitives for AI-driven planning. **Published** on
+  PyPI as its own package (`C:\dev\nodus-workflow-ai`). This entry used to point at two
+  different things, both still present: the in-tree engine behind the `workflow`
+  keyword, now `src/nodus_lang_workflow/` (renamed from `nodus_workflow`, NAME-COL-001),
+  and the standalone `C:\dev\nodus-workflow`, published as `nodus-flow` since 0.2.0 (#483).
 
 **Ecosystem SDK (v4.0.0, built alongside Phase 6):**
 
@@ -324,9 +337,9 @@ For the full statement of this principle, see:
 
 ## Library development guidelines (for registry libraries)
 
-Future libraries should follow these patterns. This is summary; full
-guidelines will be drafted as part of `nodus-mcp` and `nodus-a2a`
-development.
+Future libraries should follow these patterns. This is summary; the full
+contract a companion must meet is `docs/governance/COMPANION_LIBRARY_CONTRACT.md`.
+"Registry library" in this section means a companion published on PyPI.
 
 ### Naming
 
@@ -389,6 +402,10 @@ PyPI release waits on both. See V4_0_PLAN.md Phase 5 for the sequence.
 ---
 
 ## Roadmap visibility
+
+> **Superseded.** Milestones are not used (decided 2026-08-26; the v5.0 milestone and
+> the rest are closed). Release scope is tracked in `CHANGELOG.md`'s `[Unreleased]`
+> section. The paragraphs below record the v4.0-cycle plan.
 
 The v5.0 milestone is created at the v4.0 cycle's start as a placeholder
 for Tier 2 and Tier 3 deferred libraries. Each deferred library gets a

@@ -1,6 +1,6 @@
 # Compatibility Model
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document — supersedes `docs/governance/COMPATIBILITY.md` for policy;
 COMPATIBILITY.md remains as the deprecation timeline record.
 **Maintainer:** Shawn Knight (Masterplanner25)
@@ -35,6 +35,12 @@ defined in `docs/governance/LANGUAGE_STABILITY_INDEX.md`.
 | Fix a bug where behavior was wrong but programs relied on it | Breaking | Major (if relied on) |
 | Fix a bug where behavior was wrong and no correct program relied on it | Non-breaking | Patch |
 | Change an experimental surface | Non-breaking | Any |
+
+**The bump in the last column is a floor.** Since 5.15.0, a release that adds a
+row to `docs/migration/what-can-stop-working.md` is at least a **minor**, even
+when every change in it is a fix — so a "Patch" row above becomes a minor when
+it can stop a working setup. 6.1.0 is the example: one security fix, released as
+a minor. The rule is in `.claude/commands/release-sequence.md`, SemVer policy.
 
 **Contextual keywords are the row that carries the practice.** `over`, `until`,
 `budget`, `reached`, `retry` (5.0.0) and `each` (5.6.0) all shipped in minors and
@@ -91,14 +97,17 @@ The embedding API is **stable since v1.0 (2026-03-15)**. The commitment is:
 - `host_globals` and `initial_globals` are Mostly Stable: the passing convention is stable
   but the semantics may be refined
 - An event subscription API and module loading hooks are still unimplemented as of
-  5.9.0, and will be additive when shipped
+  6.1.0, and will be additive when shipped (`event_sinks=` attaches sinks to the
+  event bus, but there is no subscribe/unsubscribe API)
 
 **Three additions since this section was written are worth naming**, because each is
 a supported surface an embedder may depend on: `capability_policy` and
 `approval_channel` (#405), the per-runtime state parameters `memory_store` /
 `agent_registry` / `workflow_runner` / `share_process_state` (#185, #390), and
 `agent_timeout_ms` (#424). `GATED_BUILTINS` and `NodusRuntime.active_vm()` are
-published surfaces too (#441-#444).
+published surfaces too (#441-#444). Later additions — `compile_functions` (5.17.0),
+`new_vm()` / `sweep()` (5.16.0), and others — are classified surface by surface in
+`LANGUAGE_STABILITY_INDEX.md` §3, which is the list to read rather than this one.
 
 **Do not add `**kwargs` to `NodusRuntime.__init__`, and keep the confinement flags
 keyword-only.** With a catch-all, a renamed flag is silently swallowed and the guest
@@ -132,11 +141,17 @@ the bytecode version is bumped.
 
 **The freeze has been broken once, in minors, and that is recorded rather than
 tidied.** `MOD` and `RESET_LOCAL_IDX` were added after v1.0 without a major bump and
-without `BYTECODE_VERSION` moving — 49 active opcodes today, not the 47 frozen. It
+without `BYTECODE_VERSION` moving — 49 active opcodes after them, not the 47 frozen. It
 was found by a doc sweep in 2026-08-07, not by a gate, which is why the gate exists
 now ([#366](https://github.com/Masterplanner25/Nodus/issues/366)); `BYTECODE_VERSION`
-was deliberately left at 4. Read "new opcodes only in majors" as the intent the gate
-now protects, not as a claim about what has always happened.
+was deliberately left at 4.
+
+**What the freeze requires is the extension process, not a major.** The three fused
+instructions of [#969](https://github.com/Masterplanner25/Nodus/issues/969) went
+through it in 5.17.0, a minor: added as provisional with `BYTECODE_VERSION` 4 → 5,
+promoted to stable in 5.19.0. That makes 52 active opcodes as of 6.1.0
+(`FREEZE_PROPOSAL.md` keeps the count, and the gate checks it). A *breaking* change
+to a stable opcode is what needs a major.
 
 ### 3.3 No bytecode cross-version portability
 
@@ -210,7 +225,10 @@ convincingly — which is exactly why the outcome is worth recording next to it.
 A feature is deprecated when:
 1. A CHANGELOG entry records the deprecation with a reason
 2. The CLI emits a warning when the deprecated feature is used
-3. The feature appears in `docs/governance/COMPATIBILITY.md` with a timeline
+3. The feature is recorded with its timeline: in `docs/governance/DEPRECATIONS.md`, or,
+   for a behaviour staged to change at the next major, in
+   `src/nodus/support/staged_flips.json`. (This step named `COMPATIBILITY.md`, whose
+   timeline is frozen at v5.2.0, #991.)
 
 ### 5.2 Minimum deprecation lifetime
 
@@ -220,32 +238,41 @@ are applied as patches regardless of deprecation state).
 
 ### 5.3 Currently deprecated items
 
-See `docs/governance/COMPATIBILITY.md` for the current deprecation timeline.
+See `docs/governance/DEPRECATIONS.md` for what is deprecated or removed.
+`COMPATIBILITY.md` is a frozen record (#991).
 
-Checked 2026-09-01 against 5.9.0:
-- `.tl` legacy extension — removed at 6.0.0 (D2)
-- `language.py` / `language.bat` launchers — removed at 6.0.0 (D2)
-- `math.log_base` (removed in 3.0.2 — replaced by `math.log(n, base)`)
+Checked 2026-12-03 against 6.1.0: the one API still deprecated and warning is
+`nodus.tooling.loader.run_source()` (see `DEPRECATIONS.md`). The legacy `.tl`
+extension, the `language` launchers, the `tiny_vm_lang_functions` shim and
+`NodusRuntime._last_vm` were removed at 6.0.0 (D2, D3); `math.log_base` was
+removed in 3.0.2.
 
-**Several changes are staged to become errors at 6.0.0** and warn today, which is
-a deprecation in everything but name. A project that is clean now can still be
-red at the major, so treat those warnings as a to-do list.
-
-**The list is in `docs/governance/V6_0_PLAN.md` §1, and deliberately not here.**
-This paragraph used to enumerate three of them and was two short on the day it
-was last checked — the same enumeration-instead-of-pointer failure the docset
-audits keep finding. One register, checked against `src/`.
+**Behaviour staged to change at a major** warns until then, which is a
+deprecation in everything but name. The changes staged through 5.x landed at
+6.0.0 (`docs/migration/v6.0-staged-flips.md`). The register is
+`src/nodus/support/staged_flips.json`, checked against `src/` by
+`nodus_gate --flips` and read by `nodus check --staged`; as of 6.1.0 it holds no
+flip staged for 7.0.0. **The list is there, and deliberately not here.** This
+paragraph used to enumerate three of them and was two short on the day it was last
+checked — the same enumeration-instead-of-pointer failure the docset audits keep
+finding.
 
 ---
 
 ## 6. Security exception
 
 Security fixes that close sandbox bypasses or path traversal vulnerabilities are applied
-as **patch releases** regardless of whether they break scripts that relied on the bug.
-Scripts relying on a sandbox bypass were relying on a bug, not a feature.
+**without a major version or a deprecation period**, regardless of whether they break
+scripts that relied on the bug. Scripts relying on a sandbox bypass were relying on a
+bug, not a feature.
 
 Example: `allowed_paths` enforcement (BUG-046, v2.1.1) was applied as a patch even though
 it changed observable behavior for scripts that bypassed the sandbox.
+
+**Patch or minor is decided by the rule under §1.2**, not by this exception. A fix that
+adds a row to `docs/migration/what-can-stop-working.md` ships as a minor: #1070, the
+`nodus serve` gated-builtin fix, was released as **6.1.0** for that reason. A fix that
+adds no row can still be a patch (5.15.1, #891).
 
 ---
 

@@ -1,6 +1,6 @@
 # Stdlib Philosophy
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Summary — `LIBRARY_ECOSYSTEM.md` holds the tier lists and the ceiling
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -88,7 +88,7 @@ which is this repository's most-documented failure shape. **Name the set once.**
 
 ## Where this is expressed in full
 
-All five references verified present 2026-09-01:
+All five references verified present 2026-09-01, and again 2026-12-03:
 
 - `docs/language/LANGUAGE_VISION.md §6` — "Orchestration Composes; Capabilities Don't"
 - `docs/governance/LIBRARY_ECOSYSTEM.md § "Tier 1 — Bundled stdlib"` — the membership list and the ceiling

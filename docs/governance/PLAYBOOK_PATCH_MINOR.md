@@ -3,6 +3,17 @@
 **Scope:** vX.Y.Z+1 (patch) and vX.Y+1.0 (minor) releases
 **Evidence base:** v2.0.0, v2.0.1, v2.1.0, v2.1.1, v3.0.1 (five cycles)
 **Estimated total time:** 1-3 days (patch), 1-2 weeks (minor)
+**Last reviewed:** 2026-12-03, against 6.1.0 (claims about the tree and process
+checked; the lessons are records of the cycles they name)
+
+> **Release mechanics live elsewhere, and win.** The step order is
+> `.claude/commands/release-sequence.md`; gate standards are
+> `docs/governance/RELEASE_GATES.md`. This playbook's stage numbers are its own:
+> its Stage 3 is Gate 10, its Stage 5 corresponds to `RELEASE_GATES.md`'s Stage 5
+> (post-publish eval), and `RELEASE_GATES.md`'s Stage 6 (downstream sweep) has no
+> stage here. **Patch or minor is decided by `release-sequence.md`, "SemVer
+> policy"**: a release adding a row to `docs/migration/what-can-stop-working.md` is
+> a minor even with no feature.
 
 ---
 
@@ -56,7 +67,8 @@ documentation:
   quirks, GitHub API patterns, etc.). Updated in the same session
   that surfaces the pattern.
 - **.claude/commands/*** — for repeatable workflows that warrant a
-  named skill (file-bug, release-prep, milestone-transition, etc.).
+  named skill (file-bug, release-prep, release-sequence, etc.;
+  milestone-transition is superseded, since milestones are not used).
   Created or updated in the same session that surfaces the workflow.
 
 The discipline is: if a Claude Code session needed something the
@@ -146,7 +158,8 @@ blockers must ship; P3 polish can defer.
 
 **Inputs:**
 - Audit findings from Stage 1
-- Open GitHub issues on the release milestone
+- Open GitHub issues chosen for the release (milestones are not used since
+  2026-08-26; release scope is `CHANGELOG.md`'s `[Unreleased]` section)
 - Any bug reports filed since the last release
 
 **Outputs:**
@@ -179,8 +192,11 @@ green; `CHANGELOG.md [Unreleased]` accurately describes what shipped.
 
 ## Stage 3 — Pre-publish creator validation
 
-**When to run:** after Stage 2 is complete and the test suite is green, before
-building the release wheel. This stage runs against a built wheel, not dev source.
+**When to run:** after the tag is pushed and the wheel is built from the tagged
+tree, before the PyPI upload (`release-sequence.md`, steps 6-9). This stage runs
+against a built wheel, not dev source. It begins with the dependent-suite gate
+(`tools.check_dependent_suites`, Gate 10 step 0 in `RELEASE_GATES.md`), which
+this protocol does not repeat.
 
 **Why it exists:** the independent stress-test eval (Stage 5) catches bugs after
 users already have access to the broken version. Creator validation moves adversarial
@@ -192,29 +208,33 @@ trying to find failures. The goal is to find every fixable bug before users enco
 
 **Protocol:**
 
-1. Build the release candidate wheel: `python -m build`
-2. Install it in a clean virtualenv:
+1. Build the release candidate wheel from the tagged tree: `python -m build`
+   (delete `build/` first, or build in a `git worktree` of the tag)
+2. Install it into `.venv-validation`, **upgraded in place, not recreated**
+   (root `CLAUDE.md`, "The venvs in this directory": a fresh venv's native DLLs
+   can be blocked by Windows Application Control, and tests then skip silently):
    ```powershell
-   python -m venv .venv-validation
-   .venv-validation/Scripts/pip install dist/nodus_lang-X.Y.Z-py3-none-any.whl
+   & "C:/dev/Coding Language/.venv-validation/Scripts/python.exe" -m pip install --force-reinstall --no-deps dist/nodus_lang-X.Y.Z-py3-none-any.whl
    ```
 3. **Closure verification** — run the automated closed-issues gate, then optionally
    re-run failing tests against the installed wheel to confirm they are present in
    the artifact (not just in dev source):
 
    ```powershell
-   # Step 3a — automated gate: finds tests by '# closes: #N' markers and runs them
+   # Step 3a — automated gate: finds tests by '# closes: #N' markers and runs them.
+   # --section is required here: the CHANGELOG was cut before the tag, so the
+   # default ([Unreleased]) scans an empty section and passes having checked nothing.
    PYTHONPATH="C:/dev/Coding Language/src;C:/dev/Coding Language" `
      "C:/dev/Coding Language/.venv/Scripts/python.exe" `
-     -m tools.nodus_gate.cli --closed-issues
+     -m tools.nodus_gate.cli --closed-issues --section "X.Y.Z"
 
    # Step 3b — wheel smoke-test: rerun any closed-issue tests against installed wheel
    # (no PYTHONPATH prefix — uses the .venv-validation install, not dev source)
    .venv-validation/Scripts/python -m pytest tests/test_relevant.py::test_name -v
    ```
 
-   **How the tool locates regression tests:** it reads the `[Unreleased]` CHANGELOG
-   section, extracts issue numbers (`#N` or `closes #N`), then searches `tests/` for:
+   **How the tool locates regression tests:** it reads the CHANGELOG section named
+   by `--section` (default `[Unreleased]`), extracts issue numbers (`#N` or `closes #N`), then searches `tests/` for:
    - `tests/closed_issues/issue_<N>.py` (dedicated file per issue), or
    - any test file containing a `# closes: #N` marker immediately before the test
      function that verifies the fix.
@@ -222,20 +242,27 @@ trying to find failures. The goal is to find every fixable bug before users enco
    Add a `# closes: #N` comment before the relevant test function when you add a
    regression test for a new fix — this is how the tool finds it.
 
-   A passing gate means tests found. Step 3b confirms the fix is in the wheel, not
-   just in dev source (that gap caused BUG-E12 / issue #75 to ship broken in v3.0.1).
+   A passing gate means tests found. Step 3b was meant to confirm the fix is in the
+   wheel, not just in dev source (that gap caused BUG-E12 / issue #75 to ship broken
+   in v3.0.1). **As written it cannot** (checked 2026-12-03): `tests/conftest.py`
+   puts `src/` first on `sys.path`, so a repo test imports the source tree whichever
+   interpreter runs it. What exercises the wheel is the release-claims probes
+   (`tests/eval/release_claims_probe.py`, run from outside the repo with
+   `--require-installed`; `RELEASE_GATES.md` Gate 10 step 3). A fix that must be
+   proven present in the wheel needs a probe there.
    If step 3b fails, the CHANGELOG entry is wrong: hold the release, identify the root
    cause (stale build, pre-commit state, unreachable code path), rebuild, and repeat.
 
-4. Write 8–12 Nodus programs targeting the highest-complexity surfaces. Required
-   categories (at minimum):
+4. Attack the highest-complexity surfaces. Since 5.2.0 the programs are probes in
+   `tests/eval/release_claims_probe.py`, written before the tag; the categories
+   (at minimum):
    - Closures and upvalue capture — nested closures, mutation through outer scope
    - Coroutines and channels — spawn/yield/recv sequences, closed-channel behavior
    - Error handling — try/catch/finally interactions, throw inside finally
    - Import system — multi-file imports, circular import detection, alias resolution
    - Operator and type edge cases — division by zero, nil coercion, integer vs float
    - Error messages — trigger each error category and verify the message is user-legible
-   - Every quirk documented in `CLAUDE.md §"Nodus language quirks"` — any deviation
+   - Every quirk documented in `.claude/commands/nodus-quirks.md` — any deviation
      from the documented behavior is a bug
    - At minimum one workflow or goal execution if the release touches orchestration
 5. For each failure, apply the disposition rule:
@@ -255,11 +282,11 @@ targeting the security fix and any adjacent code paths it touches. Skip the full
 category sweep. Record results in `CREATOR_VALIDATION.md` with the scope noted.
 
 **Exit condition:**
-- Closure verification (step 3) passes: all closed-issue regression tests pass
-  against the installed wheel.
+- Closure verification (step 3) passes: all closed-issue regression tests pass,
+  and every release-claims probe passes against the installed wheel.
 - Every failure found in adversarial programs is either committed-and-fixed or
   filed-as-an-issue. No undocumented failures.
-- At least 8 adversarial programs executed (3 for security patches).
+- The release's adversarial programs executed (at least 3 for security patches).
 - Gate 1 (test suite) reruns and passes after any fix made in this stage.
 
 ---
@@ -279,7 +306,7 @@ TestPyPI may be skipped at maintainer discretion (v3.0.1 did this).
 - Clean working tree
 - Test suite green (`pytest tests/ -q`)
 - `CHANGELOG.md [Unreleased]` content ready to promote
-- PyPI token (retrieve from environment, never commit)
+- PyPI token (in `~/.pypirc`; never write one into a repo file)
 
 **Outputs:**
 - Version bump in `src/nodus/support/version.py` AND `pyproject.toml`
@@ -288,11 +315,14 @@ TestPyPI may be skipped at maintainer discretion (v3.0.1 did this).
 - `git tag vX.Y.Z` pushed
 - Built wheel and sdist on TestPyPI (if applicable)
 - Built wheel and sdist on real PyPI
-- GitHub release with CHANGELOG entry as the body
+- GitHub release with CHANGELOG entry as the body — created **only after** the
+  PyPI upload succeeds and Stage 5 has run (`release-sequence.md`, steps 9-11).
+  A GitHub release makes its tag immutable permanently, so it is never first.
 
-**The prompt:** `PYPI RELEASE.md` (project root, capture pending). Note:
-the `release-prep` skill mechanizes this stage. Once the skill is
-invoked, the prompt is largely automated.
+**The prompt:** the `release-prep` skill walks this stage. It is older than
+`release-sequence.md` and its Step 5 pushes to `main`, which `enforce_admins`
+rejects; use it as a prompt, not a script. (`PYPI RELEASE.md`, named here
+before, is not in the repository.)
 
 **Lessons from prior cycles:**
 - PyPI uploads are irreversible. The TestPyPI gate exists for a reason.
@@ -349,8 +379,10 @@ directory with a separate Claude Code session — this is the model.
 senior engineer evaluating Nodus for adoption, doing depth, looking for
 sharp corners. Not a first-impression review.
 
-**Deliverables:** four files in the eval working directory, then moved to
-`docs/evals/vX.Y.Z/`:
+**Deliverables:** since 4.2.0, one document, `docs/evals/vX.Y.Z/POSTPUBLISH_EVAL.md`
+(protocol: `RELEASE_GATES.md`, "Stage 5"; prompt: `docs/evals/EVAL_POSTPUBLISH.md`).
+Through 4.0.3 the eval produced four files in the eval working directory, then
+moved to `docs/evals/vX.Y.Z/`:
 - `EVAL_LOG.md` — chronological evidence trail (no claim appears in
   reports without backing here)
 - `NODUS_EVAL_REPORT.md` — narrative assessment, TL;DR, findings,
@@ -381,8 +413,8 @@ release's changes.
   the right granularity for tracking cycle-over-cycle improvement. Don't
   obsess about absolute number, watch the trend.
 
-**Exit condition:** all four deliverables produced; bugs filed (Stage 6);
-eval directory moved to `docs/evals/vX.Y.Z/`.
+**Exit condition:** the eval record is in `docs/evals/vX.Y.Z/`; bugs filed
+(Stage 6).
 
 ---
 
@@ -395,17 +427,19 @@ about polish even when they don't block work. v3.0.0 eval filed 22
 issues including 2 COSMETIC; both were resolved in v3.0.1.
 
 **Use the `file-bug` skill** to keep issue shape consistent. Each issue
-needs: BUG-NNN title, subsystem label, severity label, milestone routing,
-repro, expected, actual, fix direction.
+needs: BUG-NNN title, subsystem label, severity label, repro, expected,
+actual, fix direction. **No milestone**: milestones are not used since
+2026-08-26 (root `CLAUDE.md`, "GitHub API"); a release's scope is what lands
+in `CHANGELOG.md`'s `[Unreleased]` section.
 
-**Triage into next-version milestone vs deferred:**
-- CRITICAL and HIGH from the eval → next patch release (vX.Y.Z+1) milestone
-- MEDIUM → next minor release (vX.Y+1.0) milestone, or deferred to a
+**Triage into next version vs deferred:**
+- CRITICAL and HIGH from the eval → next patch release (vX.Y.Z+1)
+- MEDIUM → next minor release (vX.Y+1.0), or deferred to a
   major release if it requires design work
-- LOW and COSMETIC → next release milestone unless they can't be batched
+- LOW and COSMETIC → next release unless they can't be batched
 
 **Outputs:**
-- One GitHub issue per finding, labeled and milestoned
+- One GitHub issue per finding, labeled
 - A new `VX_Y_Z_PLAN.md` if the next release scope warrants it
   (v3.0.1 didn't need one; the issues themselves were sufficient)
 - Updates to `TECH_DEBT.md` for any process gaps the eval surfaced
@@ -420,9 +454,8 @@ repro, expected, actual, fix direction.
   doc-vs-shipped reconciliation gap — that's now a hard gate for major
   releases.
 
-**Exit condition:** every eval finding has a GitHub issue, every issue
-has a milestone, the milestone for the next release is populated and
-ready for Stage 1 of its own cycle.
+**Exit condition:** every eval finding has a labeled GitHub issue, and the
+ones chosen for the next release are known before Stage 1 of its cycle.
 
 ---
 

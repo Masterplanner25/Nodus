@@ -1,9 +1,28 @@
 # Nodus v6.0.0 — Scope
 
-**Status:** scope fixed (D1-D5 decided). Next: 5.21.0, then the flip PRs, then the cut. No date is set.
-**Last reviewed:** 2026-11-27, against 5.20.0.
+**Status:** **shipped.** 6.0.0 was published 2026-11-28 with all seven flips and the
+D2/D3 removals, and no features. This is now a record of how the major was scoped; the
+text below is as it stood before the cut and is not updated to match the tree. What
+the release did: `CHANGELOG.md` § 6.0.0. What a user has to change:
+`docs/migration/v6.0-staged-flips.md`.
+**Last reviewed:** 2026-12-03, against 6.1.0 (status only; see "After the cut" below).
 **The register is `nodus/support/staged_flips.json`**, checked by `nodus_gate --flips`.
 §1 below is a reader's copy; the gate is the authority.
+
+**After the cut** (checked 2026-12-03):
+
+- Nothing in this document is still open. Every flip issue it names is closed
+  (#609, #545, #547, #798, #797, #174, #917, #1021), and so are #1018 and #1022 from
+  §8 step 6. All five decisions (§6) were taken.
+- The register now targets **7.0.0** and lists **no** flips: its `flips` section is
+  empty, and the seven moved to `landed`, each with `landed_in: "6.0.0"`.
+- §8 step 4 says R2 (the dynamic half of G3, for #545) was "deferred by decision";
+  §4's G3 row says it shipped. The G3 row is right: `NODUS_STAGED_FLIP_REPORT` is read
+  by `nodus/support/staging.py` and `nodus check --staged`.
+- §7's last sentence came true: SQLite is the default store, so durable coroutines no
+  longer need `NODUS_WORKFLOW_STORE_BACKEND=sqlite`.
+- G6 (re-running `check_downstream_constraints` at the cut) is not recorded here
+  either way.
 
 ## What this document is
 

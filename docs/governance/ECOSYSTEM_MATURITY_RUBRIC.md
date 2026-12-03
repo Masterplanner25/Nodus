@@ -1,6 +1,6 @@
 # Ecosystem Maturity Rubric
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 

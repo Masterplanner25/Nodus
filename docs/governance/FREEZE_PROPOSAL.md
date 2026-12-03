@@ -1,5 +1,10 @@
 # Nodus Opcode Freeze — v1.0
 
+**Last reviewed:** 2026-12-03, against 6.1.0. The freeze declaration, decisions and
+amendments below are dated records; the "Today" column, the stability tables, the
+summary counts and the extension process are live, and `nodus_gate --opcodes` checks
+the tables and counts against the VM dispatch table.
+
 ---
 
 ## ✅ FREEZE DECLARED — Nodus v1.0
@@ -18,11 +23,12 @@ The Nodus opcode set is hereby frozen.
 | Stable | **47** | **52** |
 | Provisional | **0** | **0** |
 | Removed | 1 (`LOAD_LOCAL`) | 1 (`LOAD_LOCAL`) |
-| Total in opcode space | 48 | 50 |
+| Total in opcode space | 48 | 53 |
 
-The two post-freeze additions (`MOD`, `RESET_LOCAL_IDX`) bypassed the extension process
-and were recorded retroactively on 2026-08-07 — see the amendment near the end of this
-document.
+Five opcodes were added after the freeze. Two (`MOD`, `RESET_LOCAL_IDX`) bypassed the
+extension process and were recorded retroactively on 2026-08-07; three (the fused
+instructions of #969) went through it in 5.17.0 and were promoted to stable in 5.19.0 —
+see the amendments near the end of this document.
 
 All opcodes previously classified as provisional have been resolved:
 
@@ -62,8 +68,8 @@ The three stability classifications used here:
 | Class | Meaning |
 |---|---|
 | **stable** | Behavior is frozen. No breaking changes permitted after v1.0. |
-| **provisional** | Behavior may change before v1.0. Embedders should not depend on this opcode's encoding or exact semantics. |
-| **deprecated** | Will be removed at v1.0. Use the replacement opcode listed. |
+| **provisional** | Behavior may change before promotion (before v1.0 for the original set; after the freeze, until step 6 of the extension process). Embedders should not depend on this opcode's encoding or exact semantics. |
+| **deprecated** | Will be removed (at v1.0 for `LOAD_LOCAL`, the only one). Use the replacement opcode listed. |
 
 ---
 
@@ -441,8 +447,9 @@ After v1.0 opcode freeze, new opcodes must follow this process:
    - Alternatives considered
 2. **Add to `BYTECODE_REFERENCE.md`** as `provisional` with the same fields as
    existing entries.
-3. **Bump `BYTECODE_VERSION`** in `compiler.py` and `bytecode_cache.py` so existing
-   cached bytecode is invalidated.
+3. **Bump `BYTECODE_VERSION`** so existing cached bytecode is invalidated. It is
+   defined once, as `NODUS_BYTECODE_VERSION` in `src/nodus/runtime/module.py`; the
+   compiler, the bytecode cache and the CLI read it from there (since #969).
 4. **Implement the VM handler** (`_op_<name>`) and register it in
    `_build_dispatch_table()`.
 5. **Update this document** with the new opcode in the stability table.
@@ -466,7 +473,10 @@ PYTHONPATH="C:/dev/Coding Language/src;C:/dev/Coding Language" `
 It reads the dispatch table out of a constructed `VM` and requires
 `BYTECODE_REFERENCE.md` §3, the appendix quick table, and the stability tables in
 this document to name exactly the same opcodes — plus the declared counts and
-`BYTECODE_VERSION` values in both files to match the live ones. Registering a
+`BYTECODE_VERSION` values in both files to match the live ones. It also reads
+`INSTRUCTION_SEMANTICS.md`, `BYTECODE.md` and the opcode-set row of
+`LANGUAGE_STABILITY_INDEX.md`; `CLAIM_ANCHORS` in `tools/nodus_gate/opcode_phase.py`
+lists every sentence it polices, so reword one of them only together with that list. Registering a
 handler without documenting it fails CI on the commit that does it, which is the
 check that was missing when `MOD` and `RESET_LOCAL_IDX` went in (see the
 amendment below).
@@ -575,5 +585,5 @@ execute the stable sequences they replace.
 | v4.0.x | `MOD` added 2026-05-24 (`7520fc3`) outside the extension process. Not recorded at the time. |
 | v4.0.x | `RESET_LOCAL_IDX` added 2026-06-10 (`53da7f7`) outside the extension process. Not recorded at the time. |
 | — | 2026-08-07 doc sweep found both. Inventory corrected to 49 active; amendment added above; #366 filed. BYTECODE_VERSION deliberately left at 4. |
-| 5.x | 2026-11-21: `LOAD_LOCAL_FIELD`, `JUMP_IF_LOCAL_NE_CONST`, `ENTER` added as **provisional** through the extension process (#969). BYTECODE_VERSION 4 → 5. 52 active. |
-| 5.x | 2026-11-26: the three promoted to **stable** after one release cycle (#969). 52 active, all stable. BYTECODE_VERSION stays 5. |
+| 5.17.0 | 2026-11-21: `LOAD_LOCAL_FIELD`, `JUMP_IF_LOCAL_NE_CONST`, `ENTER` added as **provisional** through the extension process (#969). BYTECODE_VERSION 4 → 5. 52 active. |
+| 5.19.0 | 2026-11-26: the three promoted to **stable** after one release cycle (#969). 52 active, all stable. BYTECODE_VERSION stays 5. |

@@ -7,6 +7,12 @@ that followed it via Playbook A)
 **Maturity:** one-cycle evidence base. This playbook captures the pattern
 that worked once. Revise after the next major release adds a second data
 point.
+**Last reviewed:** 2026-12-03, against 6.1.0 (claims about the tree and process
+checked; not revised against 4.0.0, 5.0.0 or 6.0.0 — see "Maturity caveat")
+
+> **Release mechanics live elsewhere, and win.** The step order is
+> `.claude/commands/release-sequence.md`; gate standards are
+> `docs/governance/RELEASE_GATES.md`. Phase 5 below must follow them.
 
 ---
 
@@ -89,7 +95,8 @@ documentation:
   quirks, GitHub API patterns, etc.). Updated in the same session
   that surfaces the pattern.
 - **.claude/commands/*** — for repeatable workflows that warrant a
-  named skill (file-bug, release-prep, milestone-transition, etc.).
+  named skill (file-bug, release-prep, release-sequence, etc.;
+  milestone-transition is superseded, since milestones are not used).
   Created or updated in the same session that surfaces the workflow.
 
 The discipline is: if a Claude Code session needed something the
@@ -336,7 +343,9 @@ Phase 3 work happens against a clean baseline. Mixing fixes with
 breaking changes makes both harder to verify.
 
 **Inputs:**
-- GitHub issues on the major release milestone, tagged with severity
+- GitHub issues in the major release's scope, tagged with severity
+  (milestones are not used since 2026-08-26; scope is the plan document and
+  `CHANGELOG.md`'s `[Unreleased]` section)
 - The plan document's Phase 2 batching (Batch 2A: HIGH severity,
   Batch 2B: MEDIUM, Batch 2C: LOW/cosmetic)
 
@@ -428,7 +437,9 @@ to match shipped behavior.
 **Outputs:**
 - Every code example in `docs/guide/` re-tested against the new version
   per the `CLAUDE.md` guide file testing standard
-- Migration guide complete (`docs/migration/v(N-1)-to-vN.md`)
+- Migration guide complete (`docs/migration/`; the name has varied —
+  `v3-to-v4.md`, `v5.0-deny-by-default.md`, `v6.0-staged-flips.md`), and one
+  row per breaking change in `docs/migration/what-can-stop-working.md`
 - New policy docs as needed (v3.0 added `docs/policy/error-surfaces.md`)
 - `CHANGELOG.md` `[Unreleased]` complete and accurate
 - `llms.txt` updated with new surfaces
@@ -445,7 +456,9 @@ anything that doesn't behave as documented.
   exists. v3.0 shipped six functions documented in `error-surfaces.md`
   that didn't exist. Mechanical check, would have caught all six
   pre-release. **This gate is the most important addition to Playbook B
-  going forward.**
+  going forward.** It exists now: `nodus_gate --static` and `--runtime`
+  (designed in `docs/design/v4/12-doc-vs-code-gate.md`; `RELEASE_GATES.md`
+  Gate 3).
 - Re-testing every guide example is tedious but catches real bugs.
   v3.0 found behavioral findings in five guide files via this pass.
 - Don't forget non-`docs/` doc locations: `README.md`, `llms.txt`,
@@ -520,16 +533,20 @@ Record results in `docs/evals/vX.0.0/CREATOR_VALIDATION.md`.
 clean working tree, test suite green, CHANGELOG ready.
 
 **Outputs:** version bumped, tagged, pushed, built, uploaded, GitHub
-release published.
+release published — the GitHub release **last**, only after the PyPI upload
+succeeds (release immutability makes the other order unrecoverable).
 
-**The workflow:** use the `release-prep` skill. It mechanizes the entire
-sequence. Maintainer reviews each step's output before proceeding.
+**The workflow:** follow `.claude/commands/release-sequence.md`. The
+`release-prep` skill walks it but is older than it (its Step 5 pushes to
+`main`, which `enforce_admins` rejects): use it as a prompt, not a script.
+Maintainer reviews each step's output before proceeding.
 
 **Lessons from v3.0:**
 - The `release-prep` skill compresses this phase from ~30 minutes of
   procedure-reading to ~10 minutes of confirming each step.
 - For a major release, TestPyPI is mandatory regardless of packaging
-  changes. The release is too consequential to skip the dry-run.
+  changes. The release is too consequential to skip the dry-run. (A v3.0
+  lesson; `release-sequence.md` has no TestPyPI step.)
 - After PyPI publish, post-release eval starts immediately. Stage 5 of
   Playbook A applies here — adapt for major release scope.
 
@@ -547,10 +564,11 @@ shipped v3.0.1 within 24 hours of the eval landing.
 
 The eval itself is Playbook A Stage 5 with adaptations for the major
 release:
-- The stress-test prompt is the v3.0.0 template (capture pending at
-  `docs/governance/release-prompts/major/04_stress_test_eval.md`)
-  adapted for the specific release's design decisions, breaking changes,
-  and migration paths.
+- The stress-test prompt is the v3.0.0 template adapted for the specific
+  release's design decisions, breaking changes, and migration paths. It was
+  never captured under `docs/governance/release-prompts/` (that directory does
+  not exist); `docs/evals/v4.0.0/STRESS_TEST_PROMPT.md` is a later adaptation,
+  and `docs/evals/EVAL_STAGE4_TEMPLATE.md` the current template.
 - The prompt should explicitly probe each design doc's claims.
   Falsifying design docs is high-value.
 - The rubric should include dimensions for the new features specifically
@@ -625,6 +643,15 @@ The next major release will either:
 Revise this playbook after the next major release. Mark the revision
 date and the cycle it was validated against.
 
+**As of 6.1.0 that revision has not happened**, though three majors have
+shipped since v3.0 (4.0.0, 5.0.0, 6.0.0; `CHANGELOG.md`). Their records are
+the evidence for it: `docs/history/plans/V4_0_PLAN.md` and
+`docs/design/v4/00-phase-0-decisions.md` follow this shape; 5.0.0 carried one
+breaking change (`docs/migration/v5.0-deny-by-default.md`); 6.0.0 landed
+seven flips staged through 5.x with warnings, plus the D2/D3 removals, and no features
+(`docs/governance/V6_0_PLAN.md`, `docs/migration/v6.0-staged-flips.md`), a
+pattern this playbook does not describe.
+
 ---
 
 ## File index
@@ -634,13 +661,16 @@ date and the cycle it was validated against.
 | This document | `docs/governance/PLAYBOOK_MAJOR.md` |
 | Overview | `docs/governance/RELEASE_PLAYBOOK.md` |
 | Patch/minor playbook | `docs/governance/PLAYBOOK_PATCH_MINOR.md` |
-| Captured prompts (Playbook B) | `docs/governance/release-prompts/major/` *(pending)* |
+| Release sequence (authority) | `.claude/commands/release-sequence.md` |
+| Gate standards | `docs/governance/RELEASE_GATES.md` |
+| Eval template | `docs/evals/EVAL_STAGE4_TEMPLATE.md` |
 | Per-cycle design docs | `docs/design/vN/` |
-| Per-cycle plan | `docs/governance/VN_PLAN.md` |
+| Per-cycle plan | `docs/governance/VN_PLAN.md` (finished ones: `docs/history/plans/`) |
 | Standing context | `CLAUDE.md` (project root) |
 | Skills | `.claude/commands/` |
 | Tech debt tracker | `docs/governance/TECH_DEBT.md` |
-| Compatibility log | `docs/governance/COMPATIBILITY.md` |
+| What can stop working, per release | `docs/migration/what-can-stop-working.md` |
+| Compatibility log (frozen at v5.2.0) | `docs/governance/COMPATIBILITY.md` |
 
 ---
 
@@ -658,6 +688,7 @@ If you are starting a major release cycle:
 5. Phases 2–5 happen in Claude Code execution sessions. Each phase ends
    with the plan document's exit condition met.
 6. After Phase 5 publishes to PyPI, run the post-release eval via
-   Playbook A Stage 4.
+   Playbook A Stage 5 (`RELEASE_GATES.md`, "Stage 5"), then the downstream
+   sweep (`RELEASE_GATES.md`, "Stage 6").
 7. If the eval finds CRITICAL or HIGH issues, ship a patch via Playbook A.
 8. After the cycle settles, revise this playbook with any lessons.

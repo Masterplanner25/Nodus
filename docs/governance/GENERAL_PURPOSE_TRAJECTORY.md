@@ -16,6 +16,14 @@
 > | Bytecode stability | *"All 47 opcodes"* | **52 stable**. `MOD` and `RESET_LOCAL_IDX` were added after the v1.0 freeze ([#366](https://github.com/Masterplanner25/Nodus/issues/366)), and three fused instructions arrived in 5.17.0 through the extension process ([#969](https://github.com/Masterplanner25/Nodus/issues/969)), which moved `BYTECODE_VERSION` from 4 to 5 and were promoted to stable after one release cycle. |
 > | Async / coroutines / channels | *"Marked Experimental in stability index"* | **Mostly Stable** since v4.0.5, as are `workflow` / `goal` / `step`. |
 >
+> **One more, found 2026-12-03 against 6.1.0, and wrong at the baseline itself:** the
+> `std:time` row (*"Partial — sleep, now (ms timestamp) — no datetime parsing/formatting"*)
+> and the `std:datetime` row (*"no parse/format/timezone"*). `std:time` already had 31
+> functions on 2026-06-08, including `parse`, `format`, `from_iso8601`/`to_iso8601`,
+> `to_zone` and `add_months` (`git show` of `src/nodus/stdlib/time.nd` at that date), so
+> Priority 1's `std:datetime` item asks for what largely exists. The two sections about
+> `ROADMAP.md` describe that file as it was on 2026-06-08; it has been revised since.
+>
 > `LANGUAGE_STABILITY_INDEX.md` is the current classification for any row here.
 
 ---
