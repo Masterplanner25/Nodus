@@ -1138,7 +1138,13 @@ Inside a `catch` block, the caught error record has these fields:
 | `err.column` | int | Source column number; `0` if unavailable. |
 | `err.stack` | list | Stack trace as a list of strings (one entry per frame). |
 
-All explicit `throw` statements set `err.kind = "thrown"`, regardless of value type.
+All explicit `throw` statements set `err.kind = "thrown"`, regardless of value type,
+with one exception: throwing the error a `catch` handed you (`catch e { throw e }`)
+raises that error again, with its own kind, message, payload, line and stack, as the
+record holds them when it is thrown. `try`/`finally` without `catch` re-raises the
+same way. Through 6.1.0 a re-throw became a new `"thrown"` error at the `throw` line,
+with the caught record as its payload (#1109). A copy of the record (`copy(e)`) is an
+ordinary value and is thrown as one.
 The difference is in `err.payload`:
 - String throw (`throw "msg"`): `err.message` contains the string; `err.payload` is `nil`.
 - Int, float or bool throw (`throw 5i`): `err.message` is its string form (`"5"`); `err.payload` is `nil`.
