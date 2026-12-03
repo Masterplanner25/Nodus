@@ -1,6 +1,6 @@
 # Security Posture
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -59,7 +59,7 @@ asks whether the path is inside a root the runtime is *currently* using
 through that module is unprotected**.
 
 **What CLI mode does protect against:**
-- Relative import path traversal (cannot escape the project root)
+- Relative import path traversal (cannot escape the project root; §9 has the gaps)
 - Bearer-token authentication for the HTTP server mode (if running server mode on
   non-local bindings)
 
@@ -80,7 +80,7 @@ happened to call the same runner.
 | `allow_env` / `allow_subprocess` / `allow_network` flags | Honoured (deny by default) | **Deny by default** (#754); `--allow-subprocess`, `--allow-network`, `--allow-env` grant | Not wired — VM defaults apply, i.e. **all three allowed** |
 | `allowed_commands` / `allowed_hosts` | Honoured | Honoured — `--allowed-commands`, `--allowed-hosts` | Not wired |
 | `capability_policy`, `approval_channel`, `agent_timeout_ms` | Wired onto the VM | **Never wired**, and no flag to set them | **Never wired**, and no CLI surface to set them |
-| Filesystem confinement | `allowed_paths` = **the cwd** | `allowed_paths` = `--allow-paths` (unset ⇒ unrestricted) | `fs_root` = **the project root** |
+| Filesystem confinement | `allowed_paths` = **the cwd** | `allowed_paths` = `--allow-paths` (unset ⇒ **the cwd**, since 5.13.0, #843) | `fs_root` = **the project root** |
 | Error shape | Consistent `{ok, error, errors}` | Consistent `{ok, error, errors}` | Varies by call site |
 
 The CLI row is a **decision**, not a gap: what deny-by-default protects is work
@@ -93,7 +93,7 @@ Consequence: sandbox flags set on a `NodusRuntime` instance in tests or applicat
 code do **not** apply when the same script is executed via the CLI. If your
 security posture relies on `allow_env=False` or similar controls, enforce them
 through `NodusRuntime` in your host application — never assume the CLI shares
-that configuration. See GitHub #192 for the long-term unification plan (v5 scope).
+that configuration. #192 is closed: the split was kept as a decision, not unified.
 
 **The filesystem row is a difference in *mechanism*, not in configuration**, and
 it is the one that surprises. The two answers to *"where may this program read"*
@@ -127,6 +127,13 @@ default, matching `NodusRuntime`. `--allow-subprocess`, `--allow-network` and
 `--allow-env` grant them, and `--allowed-commands` / `--allowed-hosts` narrow a
 grant further; each also reads a `NODUS_SERVER_ALLOW_*` environment variable, for
 a server started by a supervisor that owns the command line.
+
+**Through 6.0.2 that denial covered only the module forms** (#1070, fixed in
+6.1.0). A default server refused `import "std:subprocess"`, `std:http` and
+`std:env`, and ran `subprocess_run`, the `http_*` builtins and `env_get` called
+directly, because the flags were assigned after the VM had installed its
+builtins. Setting a flag now re-applies its gate;
+`tests/test_gated_builtins_follow_the_flag.py` covers both forms over the server.
 
 Two things this did **not** change, and one worth stating plainly:
 
@@ -269,16 +276,16 @@ The Nodus sandbox is not a full security sandbox. It does not protect against:
   And it is refused at construction where the platform cannot be metered, rather
   than accepted and silently unenforced.
 - **Subprocess execution** — `std:subprocess` (v4.0+) allows arbitrary process execution.
-  Disable via `allow_subprocess=False` on `NodusRuntime`. When enabled, the subprocess
+  Denied unless `allow_subprocess=True`. When enabled with no `allowed_commands`, the
   binary and its arguments are unrestricted — only `stdout`/`stderr` redirect paths and
-  `cwd` are validated against `allowed_paths`. A script can run `subprocess_run(["cat",
-  "/etc/passwd"])` regardless of `allowed_paths`. Prefer `allow_subprocess=False` for
-  untrusted code.
-- **Network access** — `std:http` (v4.0+) allows arbitrary outbound HTTP. Disable via
-  `allow_network=False` on `NodusRuntime`. When enabled, there is no `allowed_hosts`
-  restriction — scripts can reach any reachable host.
+  `cwd` are validated against `allowed_paths`, so a script can run `subprocess_run(["cat",
+  "/etc/passwd"])` regardless of `allowed_paths`. `allowed_commands=[...]` narrows the
+  grant to the listed binaries (basename match); the arguments stay unrestricted.
+- **Network access** — `std:http` (v4.0+) allows arbitrary outbound HTTP. Denied unless
+  `allow_network=True`. When enabled with no `allowed_hosts`, scripts can reach any
+  reachable host; `allowed_hosts=[...]` narrows it by hostname (port not considered).
 - **Environment variable access** — `std:env` (v4.0+) exposes full read/write/delete
-  access to `os.environ`. Disable via `allow_env=False` on `NodusRuntime`. When enabled,
+  access to `os.environ`. Denied unless `allow_env=True`. When enabled,
   a script can read any process-level environment variable including credentials
   (`AWS_SECRET_ACCESS_KEY`, `DATABASE_URL`, API tokens, etc.). Prefer `allow_env=False`
   for untrusted code running in environments with secrets in the process environment.
@@ -320,7 +327,9 @@ Every workflow run persists **the whole program source, verbatim**, into
 cross-process resume work (`_rebuild_workflow_graph` recompiles it). The copy
 is plaintext, lands in the CWD-relative `.nodus/` tree, and carries everything
 the module carries: string literals (including any hardcoded secret), comments,
-unrelated functions.
+unrelated functions. Since the default store became SQLite (6.0.0), the run
+record in `.nodus/workflow_framework.sqlite3` holds the source too; checked
+with a marker string on 6.1.0, which appeared in both files.
 
 Controls:
 
@@ -345,9 +354,10 @@ source itself, or opt out.
 
 ## 7. HTTP server mode security
 
-Server mode (`nodus-lang[server]`, using FastAPI/Uvicorn) enforces bearer-token
-authentication when binding to non-local addresses. The token is configured via the
-host or environment. Local-only binding (127.0.0.1) does not require a token by default.
+Server mode (`nodus serve`: FastAPI/Uvicorn when `nodus-lang[server]` is installed,
+otherwise the built-in `http.server`) refuses to bind to a non-local address without
+a bearer token. The token is set with `--auth-token` or `NODUS_SERVER_TOKEN`.
+Local-only binding (127.0.0.1) does not require a token; it prints a warning.
 
 Server mode is experimental. Do not expose it to the public internet without a reverse
 proxy that enforces TLS, rate limiting, and authentication.
@@ -356,9 +366,13 @@ proxy that enforces TLS, rate limiting, and authentication.
 
 ## 8. Security fix policy
 
-Security fixes that close sandbox bypasses are applied as patch releases regardless of
-whether they change observable behavior. Scripts that relied on the bypass were relying
-on a bug.
+Security fixes that close sandbox bypasses ship regardless of whether they change
+observable behavior. Scripts that relied on the bypass were relying on a bug.
+
+**The version number follows the SemVer rule, not the word "security".** A release
+that makes something stop working carries a "not additive" row, and such a release
+is a minor even with no feature (decided at 5.15.0). So 5.15.1 (#891) was a patch
+and 6.1.0 (#1070, a default `nodus serve` now refuses calls it used to run) a minor.
 
 Example: `allowed_paths` enforcement (BUG-046, v2.1.1) was applied as a security patch.
 The fix broke scripts that bypassed the sandbox, but those scripts were relying on a
@@ -366,7 +380,7 @@ vulnerability.
 
 **Test rule:** Any security boundary fix must have tests covering both CLI mode and
 `NodusRuntime` embedded mode. The enforcement code path differs between contexts.
-See `docs/governance/TECH_DEBT.md §Security boundary test rule`.
+See `docs/governance/TECH_DEBT.md` § Testing Methodology.
 
 ---
 
@@ -378,10 +392,8 @@ import files outside the project root via relative paths (`../`). This applies i
 - Embedded mode when `project_root` is set
 - REPL mode
 
-The containment check uses the resolved absolute path, not the string representation.
-Symlinks that point outside the project root are currently resolved by the OS before
-the check; the check sees the symlink target, not the symlink path. A symlink inside
-the project root that points outside can be used to bypass containment. This is a known
+The check compares normalised path strings (`normpath`), not resolved ones: a symlink inside the project root that points
+outside is not seen through, and can be used to bypass containment. This is a known
 limitation.
 
 ---
@@ -465,8 +477,8 @@ is `False`.
 | Workflow runner | No — process-global | `workflow_runner=` gives a runtime its own |
 
 **A guest cannot register an agent**, which is why the registry is shared by
-default. The only agent builtins are `agent_call` / `agent_available` /
-`agent_describe`; registration is host-only from Python. So a shared registry
+default. The only agent builtins are `agent_call` / `agent_call_async` /
+`agent_available` / `agent_describe`; registration is host-only from Python. So a shared registry
 holds what the *host* put there, and isolating it by default would break
 `register_agent(...)` → `run_source(...)` — it broke 11 tests when tried — to
 prevent a leak guests cannot cause. Memory is the opposite: a guest script writes

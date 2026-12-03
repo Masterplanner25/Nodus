@@ -137,13 +137,7 @@
     "",
     "Widening the marker list to silence these would have hidden that one too."
   ],
-  "ignore": [
-    {
-      "file": "docs/governance/ECOSYSTEM_READINESS_ASSESSMENT.md",
-      "contains": "**Current version:** 0.1.0",
-      "why": "Companion-package versions, not nodus-lang's. Drift for those is owned by tools/check_publish_drift.py, which resolves published metadata rather than reading prose. Duplicating it here would give two sources for one fact."
-    }
-  ],
+  "ignore": [],
   "scan": {
     "files": [
       "README.md",

@@ -1,6 +1,6 @@
 # Change Impact Matrix
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Reference document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -52,6 +52,9 @@ operand meaning moves with it — hence `?`.
 - `BYTECODE_REFERENCE.md` **§3 and its appendix table** and the
   `FREEZE_PROPOSAL.md` stability tables must all name the same set, with matching
   counts and `BYTECODE_VERSION` ([#366](https://github.com/Masterplanner25/Nodus/issues/366)).
+  `INSTRUCTION_SEMANTICS.md` and `BYTECODE.md` must cover it too, and the count in
+  `LANGUAGE_STABILITY_INDEX.md`'s opcode-set row must move; `CLAIM_ANCHORS` in
+  `tools/nodus_gate/opcode_phase.py` lists every count sentence the gate checks.
 - Every dispatched opcode must carry a **semantic spec** in
   `tests/test_opcode_semantics*.py` and a `- Category:` line
   ([#412](https://github.com/Masterplanner25/Nodus/issues/412) phase 4). The
@@ -71,6 +74,9 @@ The step-by-step procedure is in `RELEASE_CHECKLIST.md § "Adding a new opcode"`
 | Breaking run_source() result change | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | New host function registration API | ✅ | ✅ | ✅ | — | — | — |
 
+A new public embedding surface also needs a row in `LANGUAGE_STABILITY_INDEX.md` §3,
+or it has no tier. As of 6.1.0 several constructor parameters have none.
+
 ---
 
 ## Sandbox / security changes
@@ -81,6 +87,10 @@ The step-by-step procedure is in `RELEASE_CHECKLIST.md § "Adding a new opcode"`
 | Security bug fix | ✅ | ? | ✅ | ✅ | ✅ |
 | Sandbox enforcement tightened | ✅ | ✅ | — | ✅ | ✅ |
 | Sandbox enforcement relaxed | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+A fix or tightening that can stop a working setup also needs a row in
+`docs/migration/what-can-stop-working.md`, and that row makes the release a minor
+(6.1.0 was one; `COMPATIBILITY_MODEL.md` §6).
 
 ---
 
@@ -102,7 +112,7 @@ The step-by-step procedure is in `RELEASE_CHECKLIST.md § "Adding a new opcode"`
 | Workflow syntax change | ✅ | — | ✅ | ✅ | ✅ |
 | Task graph persistence format change | ✅ | ✅ | — | — | ✅ |
 | Scheduler behavior change | — | ✅ | — | — | ✅ |
-| Workflow API graduation (Experimental → Stable) | — | — | ✅ | ✅ | ✅ |
+| Workflow surface changes tier (e.g. Experimental → Mostly Stable, as at v4.0.5) | — | — | ✅ | ✅ | ✅ |
 
 ---
 
@@ -146,9 +156,10 @@ freezing the target files updated neither.
 
 ## Changes that add a required entry to a manifest
 
-Six gates read a hand-maintained manifest. A change of the kind in the left
-column fails `nodus_gate` until the manifest moves with it — these are the rows
-most easily missed, because the code compiles and the tests pass.
+Each row below names a hand-maintained manifest that a gate or a test reads. A
+change of the kind in the left column fails until the manifest moves with it —
+these are the rows most easily missed, because the code compiles and the other
+tests pass.
 
 | Change | Manifest to update | Gate that fails |
 |--------|--------------------|-----------------|
@@ -158,6 +169,9 @@ most easily missed, because the code compiles and the tests pass.
 | New keyword | a set in `lexer.py` — never a bare literal in `parser.py` — then `tools/consumers.json` | `--consumers`, `tests/test_keyword_coverage.py` |
 | New field on an existing AST node | nothing to declare, but `fmt` must render it | `tests/test_formatter_round_trip.py` |
 | A second implementation of a question already answered elsewhere | `tools/shape_manifest.json`, with a stated reason | `--shapes` (advisory; `--strict` fails) |
+| Behaviour staged to change at the next major | `src/nodus/support/staged_flips.json`, and a `# v6-flip: <name>` marker at each site | `--flips` |
+| New stdlib module, or a tier change in `LANGUAGE_STABILITY_INDEX.md` | a row in the index **and** `SUMMARY` in `src/nodus/cli/stability.py` (what `nodus stability` prints) | `tests/closed_issues/issue_1098.py` |
+| A release that can stop a working setup | a row (or a *Releases with no rows* entry) in `docs/migration/what-can-stop-working.md` | `tests/test_migration_upgrade_table.py` |
 
 Two of these exist because the failure they catch shipped. `each` was matched by
 a bare string literal in `parser.py`, so `lexer.ALL_KEYWORDS` never named it and

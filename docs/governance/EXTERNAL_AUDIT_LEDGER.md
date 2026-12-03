@@ -508,6 +508,10 @@ outsiders read the code — it is about coverage we own.
 
 ## Open decisions
 
+> **Both are settled** (checked 2026-12-03): D1 was decided 2026-08-26 (#474, below).
+> D2's #409 is closed, and its Part A, `goal … over …`, shipped in 5.0.0 and is
+> Experimental in `LANGUAGE_STABILITY_INDEX.md`. The heading is kept so links to it work.
+
 ### D1 — Positioning: "agentic host ecosystem", not "for building agentic systems"
 
 The tagline claim the audit rejects is a wording problem, not a capability gap.
@@ -548,6 +552,7 @@ clause, so it needed nothing for this decision — but `Home.md` and `Roadmap.md
 both still name a release from the v4 line as the stable one, four minors and a
 major behind what ships, and repeat the 32-package count. That is a wiki-wide version sweep, not
 a wording change, and a partial update would be worse than none.
+*(Since done: as of 2026-12-03 both pages name v6.1.0, wiki commit `aa1c6a6`.)*
 
 ### D2 — `goal` after unification — proposed as #409
 

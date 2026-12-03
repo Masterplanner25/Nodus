@@ -1,5 +1,6 @@
 # Issue Response Policy
 
+**Last reviewed:** 2026-12-03, against 6.1.0  
 **Maintainer:** Shawn Knight (Masterplanner25)  
 **Status:** Governing — applies to all issues filed against Nodus and its companion libraries
 
@@ -29,10 +30,11 @@ timeline for a filed bug is days to weeks, not months to years.
 ## What happens when you file a bug
 
 1. **Triage** — within one week, the issue gets a severity label
-   (`severity:critical`, `severity:high`, `severity:medium`, `severity:low`),
-   a subsystem label, and a severity label. (**Not** a milestone — they are
+   (`severity:critical`, `severity:high`, `severity:medium`, `severity:low`,
+   `severity:cosmetic`) and a `subsystem:` label. (**Not** a milestone — they are
    not used; see `CLAUDE.md`.) If it can't be triaged,
-   it gets the `needs-repro` label and a clarifying comment.
+   it gets a clarifying comment asking for a repro. (This said a `needs-repro`
+   label until 2026-12-03; the repository has no such label.)
 
 2. **Fix or defer decision** — CRITICAL and HIGH bugs get a fix started
    immediately or in the next release cycle. MEDIUM bugs are batched into
@@ -86,13 +88,15 @@ maintainer without it.
 
 - **Zero bugs in any release.** The creator validation gate reduces the number
   of bugs that ship; it does not guarantee zero. A language with a scheduler,
-  VM, coroutines, module system, and 40+ stdlib modules will have edge cases
+  VM, coroutines, module system, and a large stdlib will have edge cases
   that no amount of pre-release testing fully covers.
 
-- **Backwards compatibility for experimental surfaces.** Workflows, goals, and
-  coroutines are marked experimental. They can change between releases without
-  a deprecation cycle. Stable surfaces have the compatibility commitment in
-  `docs/governance/COMPATIBILITY_MODEL.md`.
+- **Backwards compatibility for experimental surfaces.** A surface marked
+  Experimental can change between releases without a deprecation cycle. Which
+  surfaces those are is in `docs/governance/LANGUAGE_STABILITY_INDEX.md` (this
+  line named workflows, goals and coroutines until 2026-12-03; all three
+  graduated to Mostly Stable at v4.0.5). Stable surfaces have the compatibility
+  commitment in `docs/governance/COMPATIBILITY_MODEL.md`.
 
 - **Immediate response on duplicate or won't-fix.** Issues that are clearly
   duplicates or design decisions (not bugs) get a brief explanation and close.
@@ -122,5 +126,6 @@ shape if filing via Claude Code.
 
 - `docs/governance/RELEASE_GATES.md §Gate 10` — pre-publish creator validation
 - `docs/governance/PLAYBOOK_PATCH_MINOR.md §Stage 3` — validation protocol
-- `docs/governance/COMPATIBILITY_MODEL.md` — what's stable vs experimental
+- `docs/governance/LANGUAGE_STABILITY_INDEX.md` — what's stable vs experimental
+- `docs/governance/COMPATIBILITY_MODEL.md` — what each stability class promises
 - `CHANGELOG.md` — known issues are noted in each version's entry

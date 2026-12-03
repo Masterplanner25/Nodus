@@ -1,6 +1,6 @@
 # Nodus Positioning
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document — supersedes any positioning claims in older docs
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -87,9 +87,11 @@ this document wins. Phase plans, design docs, and roadmap docs describe aspirati
 this document describes ground truth as of the current release.
 
 In particular:
-- Phase plans (`docs/governance/V*_PLAN.md`) describe design decisions for the
-  cycle they were written for. All four — V2_1, V3_0, V3_1, V4_0 — describe
-  cycles that have shipped, so they are history, not intent.
+- Phase plans describe design decisions for the cycle they were written for.
+  The four in `docs/history/plans/` — V2_1, V3_0, V3_1, V4_0 — describe cycles
+  that have shipped, so they are history, not intent; so does
+  `docs/governance/V6_0_PLAN.md`, whose cycle shipped as 6.0.0. (This line put
+  all four under `docs/governance/` until 2026-12-03.)
 - LIBRARY_ECOSYSTEM.md describes architectural commitments and planned scope
 - This document describes current identity
 
@@ -132,7 +134,10 @@ This positioning holds until one of the reconsideration triggers in
 **None has fired as of 5.9.0.** Checked 2026-09-01: the adapter pattern carries
 the whole published companion ecosystem, no general-purpose stdlib request is
 open at all (let alone ten across distinct use cases), and the identity was
-sharpened rather than abandoned by D1.
+sharpened rather than abandoned by D1. Re-checked 2026-12-03 against 6.1.0 for
+the trigger that can be checked mechanically: no open issue requests a
+general-purpose stdlib addition (regex, CSV, string, math or template), so that
+trigger has not fired as of 6.1.0. The other two were not re-assessed.
 
 This section previously read *"locked through the v4.0 cycle"*, with a trigger
 status *"as of 3.0.2"*. A lock that expires with a cycle needs renewing at every

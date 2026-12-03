@@ -1,6 +1,15 @@
 # Technical Debt / Follow-ups
 
+**Last reviewed:** 2026-12-03, against 6.1.0
+**Status:** Working document
+
 This document tracks known follow-ups and cleanup items that are not blocking current work.
+
+**Most of it is now record, not backlog.** On 2026-12-03 every GitHub issue this file
+names was closed, and the tracker held one open issue (#1073), which is not in it. Entries
+whose issue has since closed carry an inline *Closed* note with the release that shipped
+the fix, rather than being deleted. For what is open now, read the issue tracker and
+`CHANGELOG.md`'s `[Unreleased]` section; an item here with no issue is tracked nowhere else.
 
 ## CLI command-table follow-ups (2026-08-22, from #534)
 
@@ -9,6 +18,9 @@ the site that has them — this section exists so they are findable without read
 merged PR description.
 
 ### #535 — `nodus doctor` cannot yet diagnose the gap it exists for
+
+> *Closed 2026-08-24.* `doctor` shipped in 5.2.0, so every release since carries it
+> and the "not in any published release" premise below no longer holds.
 
 `doctor` reports which tree `import nodus` resolved to, which is the answer to the
 `.venv`-shadows-`src/` trap. It is not in any published release, so against an
@@ -27,6 +39,9 @@ the installed console script in a clean venv, and confirm `version sync` goes to
 FAIL when an older `nodus-lang` is deliberately installed alongside a newer checkout.
 
 ### #536 — two of four completion shells are unverified beyond structure
+
+> *Closed 2026-08-29.* 5.7.0: the completion scripts are executed, not just inspected
+> (`CHANGELOG.md` [5.7.0], #536). The table below is the state before that.
 
 | Shell | Syntax | Behaviour |
 |---|:---:|:---:|
@@ -50,6 +65,9 @@ Keep the structural tests when execution tests land — they are what runs where
 shell is installed.
 
 ### #537 — the plan does not record `on: [...]`, so `graph show` cannot draw it
+
+> *Closed 2026-08-25.* 5.3.0: a conditional edge is carried in the plan and drawn in the
+> diagram (`CHANGELOG.md` [5.3.0], #471 / #537).
 
 `plan_graph()` returns `edges` as `[source, target]` pairs. A step's
 `with { on: [...] }` dependency-outcome filter is validated against `JOIN_ON_STATES`
@@ -91,22 +109,22 @@ Items below were raised in a third-party review and are now validated with concr
 - ✅ VM builtin extraction complete: I/O, math, coroutine, and collection builtins extracted into `src/nodus/builtins/` category modules and registered at VM construction time via `BuiltinRegistry` (`src/nodus/builtins/__init__.py`).
 - ✅ Compiler unreachable `For`/`ForEach` branches: the duplicate `return`-only handlers at the old compiler.py:513/515 have been removed. A single handler per node type now exists: `For` at compiler.py:435, `ForEach` at compiler.py:454. Confirmed resolved in v0.9 code hygiene pass.
 - ✅ VM execute() dispatch table implemented: if/elif chain replaced with dict dispatch (_dispatch) built at construction time; each opcode is handled by a _op_XXX method (src/nodus/vm/vm.py).
-- Long `elif` dispatch chains remain in the compiler (compiler.py:327 for compile_stmt and compiler.py:540 for compile_expr). Consider dispatch tables for maintainability.
+- Long `isinstance` dispatch chains remain in the compiler (`Compiler._compile_stmt` and `Compiler.compile_expr` in `compiler.py`; still so as of 6.1.0). Consider dispatch tables for maintainability.
 - AST node type hints are overly broad (`object`) in `src/nodus/frontend/ast/ast_nodes.py` (e.g., `Unary.expr`, `Bin.a`, `Bin.b`, `Call.callee`, `Let.expr`, `If.cond`).
 - ✅ Deadline checking batched in `record_instruction`: `time.monotonic()` is now called only every `_deadline_check_interval` instructions, not on every step. Check interval logic at `src/nodus/vm/vm.py` in `record_instruction`.
 - ✅ Channel waiting queues converted to `collections.deque`: `waiting_receivers` and `waiting_senders` in `channel.py`; `pop(0)` replaced with `popleft()` in `builtins/coroutine.py`.
 - ✅ `_op_throw` (`src/nodus/vm/vm.py:2142`) now preserves structured thrown values; fixed in v1.0. `handle_exception` (vm.py:310) is also correct. See Open Items for full resolution notes.
 - ✅ Anonymous functions now have unique display names: `src/nodus/compiler/compiler.py:791` emits `f"__anon_{self.fn_counter}"`, giving each anonymous function expression a distinct, traceable name.
-- File I/O builtins are unrestricted by default (`src/nodus/vm/vm.py:1464-1510`). An allowlist hook is available (`VM.allowed_paths`) and now wired into CLI/server; it remains opt-in.
+- ~~File I/O builtins are unrestricted by default.~~ **No longer true.** File access is confined by default in both contexts: `nodus run` refuses a path that escapes the project root, and `NodusRuntime` defaults to `allowed_paths=[os.getcwd()]` (EMBED-001, 4.0.1). Checked 2026-12-03 against 6.1.0 by reading a file outside the root both ways; both refused with `kind` `sandbox`. `allowed_paths=None` is the explicit opt-out.
 - ✅ Relative import containment implemented: non-std, non-package relative paths are guarded by project-root containment checks in `src/nodus/tooling/loader.py` and `src/nodus/runtime/module_loader.py`. Error messages now name the offending path (`"Invalid import: path '../outside.nd' escapes the project root."`). Check applies in project mode, single-file mode, and the REPL — all using the same `resolve_import_path` code path (Phase 5, 2026-05-23).
 - ✅ HTTP bearer-token auth implemented: `src/nodus/services/server.py` enforces token authentication. Non-local binding requires a token; local-only binding remains opt-in.
 - ✅ VM call stack max depth check: enforced in `call_closure` and the `CALL` opcode path. The `self.max_frames` guard raises `sandbox / Call stack overflow` if exceeded. On by default in both contexts since the #350 fix — `None` resolves to `MAX_STACK_DEPTH` (10,000) via `configure_vm_limits`.
-- `input()` uses `input_fn` defaulting to Python `input()` (`src/nodus/vm/vm.py:137` and `src/nodus/vm/vm.py:162`). Server mode now blocks `input()` by default, but embedding still uses the default unless configured.
+- `input()` uses `input_fn`, defaulting to Python `input()` in the VM. Server mode blocks `input()` by default, and **so does embedding now**: `NodusRuntime(allow_input=False)` is the default and installs a refusing `input_fn` (`embedding.py`, `_blocked_input`). The CLI still reads stdin.
 
 ## Additional Validated Items
 
 - ✅ Optimizer fixed-point loop: `collect_jump_targets()` hoisted to once per outer iteration; O(n) list equality dirty-detection fallback removed from `fold_constants` and `remove_useless_stack_ops` (`src/nodus/compiler/optimizer.py`).
-- Module qualification uses `__modN__` prefixes (`src/nodus/tooling/loader.py:70`), but there is no documentation in code or docs explaining the scheme.
+- ✅ Module qualification uses `__modN__` prefixes (`src/nodus/tooling/loader.py`). The scheme is now explained in that file's header comment.
 
 ## Phase 3 Fixes Applied (performance)
 
@@ -226,7 +244,7 @@ describe the workaround patterns used until these are fixed.
   throughput ceilings. Closing the residual likely needs the run-loop to block on a
   worker signal instead of a 1ms busy-poll (a scheduler change, deferred).
 
-- **DAP-001** (open, severity: high, GitHub #106): The DAP server does not implement
+- **DAP-001** (*closed 2026-06-06*; `evaluate` implemented in 4.0.1, #106) — was open, severity: high: The DAP server does not implement
   the `evaluate` command. When paused at a breakpoint, users cannot evaluate
   expressions in the debug console — VS Code and other DAP clients show an error.
   `evaluate` is the most-used debugger feature in interactive sessions. Fix direction:
@@ -234,7 +252,7 @@ describe the workaround patterns used until these are fixed.
   execute in the current frame's local/global context, return DAP `EvaluateResponse`.
   Skill: `/nodus-dap-evaluate`. GitHub: #106.
 
-- **CHAN-001** (open, GitHub #107): A coroutine blocked on `recv()` of an empty
+- **CHAN-001** (*closed 2026-06-06*; fixed in 4.0.0, #107) — was open: A coroutine blocked on `recv()` of an empty
   channel is silently orphaned — `run_loop` exits when it sees no pending work even
   though the channel has waiting receivers. Fix: `recv()` on an empty channel should
   register the channel in `scheduler._io_channels` so the scheduler stays alive.
@@ -247,7 +265,8 @@ describe the workaround patterns used until these are fixed.
   execution counts against the deadline. A coroutine sleeping 4×100ms with
   `timeout_ms=500` completes cleanly.
 
-- **SCHED-002** (Phase B graduation blocker): A limit breach kills only the coroutine
+- **SCHED-002** (*closed 2026-06-06*, #95; resolved for the 4.0.5 graduation of
+  `spawn`/`coroutine`/`channel` to Mostly Stable — was a Phase B graduation blocker): A limit breach kills only the coroutine
   that tripped it; other coroutines continue running. Full session termination on
   limit breach is required for correct semantics. GitHub: #95.
   Skill: `/nodus-scheduler-freeze`.
@@ -260,7 +279,8 @@ describe the workaround patterns used until these are fixed.
 
 Nine issues surfaced while verifying the docset against shipped behavior. All are
 filed. #361 is fixed (2026-08-14, along with the sibling defects #370 and #371 it
-exposed); the rest are open. Ordered by severity.
+exposed); the rest were open when this was written. *As of 2026-12-03 every issue in
+this section is closed.* Ordered by severity.
 
 - **#361 (HIGH, fixed 2026-08-14) — `finally` was skipped when `catch` rethrew.**
   The other four exit paths ran `finally` correctly. It contradicted
@@ -373,7 +393,8 @@ exposed); the rest are open. Ordered by severity.
   `series` must-not-regress guards.
 
   #157 (a library cannot return a value from a spawned coroutine) is **not**
-  closed by this and remains the open design question.
+  closed by this and remains the open design question. *Later: closed by `wait(t)` in
+  5.8.0 (#395 / #157).*
 
 - **#348 (LOW, fixed 2026-08-15) — `--trace-imports` emitted nothing once the
   on-disk bytecode cache was warm.** `_build_metadata()` returns early on a cache
@@ -600,7 +621,8 @@ here.
   now states the guarantee and what enforces it.
 
 - **#395 (MEDIUM, design) — nothing can *request* cancellation.** Design record:
-  `docs/design/v5/04-cancellation.md`.
+  `docs/design/v5/04-cancellation.md`. *Closed 2026-08-30: 5.8.0 added `cancel(t)` /
+  `wait(t)` and `nodus workflow cancel <graph_id>`. The text below is the state before.*
 
   The unwind mechanism exists and is correct: `VM.unwind_cancelled_coroutine`
   resumes a timed-out coroutine with cancellation set, so pending `finally`
@@ -624,7 +646,8 @@ here.
   CLI print"*, copied from the issue, which was filed before #502. It is 23 hits
   across six files.
 
-- **#396 (LOW) — `nodus check` does not catch dependency cycles.** #323 correctly
+- **#396 (LOW) — `nodus check` does not catch dependency cycles.** *Fixed in 5.0.3:
+  `nodus check` reports a workflow dependency cycle.* #323 correctly
   moved detection ahead of the scheduler (`task_graph.py:549`); parse-time
   detection would additionally give CI and LSP diagnostics. The other two
   structural checks are already at parse time (`parser.py:528`, `:537`).
@@ -638,7 +661,9 @@ here.
   `EXECUTION_INVARIANTS.md` would have prevented them and makes "Nodus has no X"
   cheap to settle. Worth building before the next audit in the series lands.
 
-- **Open decision — positioning.** "For building agentic systems" is not
+- **Open decision — positioning.** *Since decided:* `NODUS_POSITIONING.md` now
+  reads "an orchestration DSL and embedded runtime for building agentic hosts", the
+  candidate below. As written: "For building agentic systems" is not
   supported (there is no model in the core, confirmed: 0 grep hits). This is a
   wording problem, not a capability gap — the absence of a model is what makes
   the semantic boundary unblurrable. Candidate reframing: **an ecosystem for
@@ -687,7 +712,8 @@ record in [EXTERNAL_AUDIT_LEDGER.md](EXTERNAL_AUDIT_LEDGER.md); debt only here.
   `run_workflow` result.** Which is how every guide example is written. Rebuild
   suppression makes `run_workflow` return nil, the next line indexes nil, a bare
   `except Exception: return None` swallows it, and the caller reports
-  `Unknown graph` for a run `nodus workflow runs` lists as `waiting`. Discard the
+  `Unknown graph` for a run `nodus workflow runs` lists as `waiting`. *Fixed in 5.0.0
+  (#399, closed 2026-08-16).* Discard the
   result and the identical workflow resumes fine. **Every failed attempt also
   re-runs the module's top-level side effects** — suppression covers
   `run_workflow`/`run_goal`/`print` and nothing else; five failed resumes produced
@@ -755,6 +781,9 @@ Third audit of `3376702`, by a third auditor. Verification record in
   mistake case.
 
 - **#405 (HIGH, design) — the host-function chokepoint is built and ungoverned.**
+  *Closed 2026-08-17. 5.0.0 shipped the capability policy at the host boundary and
+  made `allow_subprocess`/`allow_network`/`allow_env` default to `False` for
+  `NodusRuntime`; the defaults described below are the pre-5.0.0 ones.*
   `_invoke_host_function` (`embedding.py:878`) is 8 lines, is the single path for
   every host-function call, and cannot be bypassed by guest code — Nodus has no
   imports into the host, no `eval`, no cross-boundary attribute access. It
@@ -780,7 +809,8 @@ Third audit of `3376702`, by a third auditor. Verification record in
   (1,375 lines) and `nodus_lang_workflow/` (~1,900) are separately maintained
   engines over the same domain. Audit 03: *"two engines is not a position you can
   defend."* Not filed — it needs a direction before it needs an issue, and it
-  overlaps #390 (process-global workflow state with no owner).
+  overlaps #390 (process-global workflow state with no owner). *#390 was fixed in
+  5.0.3; both engines still exist as of 6.1.0, and no issue tracks the duplication.*
 
 **Test-coverage pattern worth acting on (P5 in the ledger).** Every wait/resume
 test has a downstream step returning a constant — `step finish after gate { return
@@ -806,17 +836,17 @@ repo's long-running "a check that cannot fail" theme.
 - ✅ `BUILD_MODULE` stability declaration: promoted to stable as part of v1.0 module system freeze. Module system feature-complete. Recorded in FREEZE_PROPOSAL.md and ROADMAP.md.
 - ✅ `NodusRuntime` added to `__all__`: `src/nodus/__init__.py` now imports and exports `NodusRuntime` directly. `from nodus import NodusRuntime` works as of v1.0. EMBEDDING.md updated. Fixed in v1.0.
 - ✅ `LOAD_LOCAL` compiler fallbacks: audited and fixed in v1.0. All three paths (compiler.py lines 584, 619, 731) confirmed unreachable — `SymbolTable.define()` always assigns `symbol.index` when `in_function_scope()` is True, making "local + in_function + index is None" a logical contradiction. Fallback emissions replaced with `assert symbol.index is not None` guards. See DEPRECATIONS.md.
-- `vm.py` line count: ~2,500 lines as of v4.0.0 (Phase 6 added `secrets` import,
+- `vm.py` line count: ~2,500 lines as of v4.0.0 (5,735 as of 6.1.0) (Phase 6 added `secrets` import,
   `execution_unit_id`/`trace_id` attrs, `effect_store`, `circuit_breakers`, `builtin_syscall`,
   `builtin_syscall_list`, `_dict_to_record()`, and inlined 5 memory builtins were moved
   to `memory_module.py`). Further extraction of workflow/goal builtins and scheduler
   helpers is possible.
 
-- **Phase 6 module.py propagation pattern:** `NodusModule.invoke_function` now propagates
-  `trace_id`, `execution_unit_id`, `event_bus`, `effect_store`, `memory_store`, and
-  `circuit_breakers` from caller_vm to each fresh module VM. Any new VM-level shared
-  state added in future phases must also be added to this propagation block
-  (`src/nodus/runtime/module.py:206-220`).
+- **Phase 6 module.py propagation pattern:** `NodusModule.invoke_function` propagates
+  the caller VM's host wiring and authority to each module VM. That used to be a block
+  of attributes copied by hand in `module.py`, which missed `agent_registry` (#868); it
+  is now one call, `derive_child_vm()` in `src/nodus/runtime/capability.py`. Any new
+  VM-level shared state must be inherited there.
 
 - **Phase 6 bridge return type:** `webhook_send` and `sql_query` host functions (in
   nodus-sdk) return Python dicts (maps), not Records. `.nd` code must use `r["key"]`
@@ -835,7 +865,9 @@ repo's long-running "a check that cannot fail" theme.
   - `src/nodus/tooling/loader.py`: 48% (370 stmts — legacy pipeline; modern tests use ModuleLoader. Needs dedicated test pass.)
   - `src/nodus/tooling/tiny_vm_lang_functions.py`: 0% (4 stmts — demo/wildcard re-export helper, not a production code path; deleted at 6.0.0, D2)
 
-- **mypy baseline (mypy 2.1.0, 2026-05-31 — Phase A+B+C+D: ZERO ERRORS):** CI gate is **blocking** (`continue-on-error` removed from ci.yml). Total: **0 errors across 114 source files** (down from 260 over 4 phases). Phase breakdown: A −70 (except-as-err, module-callable), B −42 (task_graph.py), C −60 (AST nodes, formatter, loader, dap, vm), D −88 (scatter across 37 files: scheduler, server/api, repl, lsp, optimizer, module_loader, module, workflow_lowering, testing/cli, ast_printer, 13 small files).
+- **mypy baseline (mypy 2.1.0, 2026-05-31 — Phase A+B+C+D: ZERO ERRORS):** *The table
+  and "Next" line below predate Phase D and are history; mypy is clean and blocking in CI
+  (root `CLAUDE.md`, "Lint gate").* CI gate is **blocking** (`continue-on-error` removed from ci.yml). Total: **0 errors across 114 source files** (down from 260 over 4 phases). Phase breakdown: A −70 (except-as-err, module-callable), B −42 (task_graph.py), C −60 (AST nodes, formatter, loader, dap, vm), D −88 (scatter across 37 files: scheduler, server/api, repl, lsp, optimizer, module_loader, module, workflow_lowering, testing/cli, ast_printer, 13 small files).
 
   | Module | Errors |
   |--------|--------|
@@ -864,7 +896,7 @@ repo's long-running "a check that cannot fail" theme.
   **Phase C (2026-05-31):** formatter/dap/loader/vm/ast_nodes — AST `body: Block`, `_tok: Tok|None`, `import_error: NoReturn`, `BuiltinInfo.fn: Callable`, dict narrowing. −60 errors. All these modules now 0.
   **Next:** `services/server.py` (9), `tooling/repl.py` (8), `lsp/server.py`+`runtime/module_loader.py` (7 each). Goal: zero errors before promoting mypy to blocking. See `pyproject.toml [tool.mypy]` for configuration.
 
-- `.ndignore` support: `nodus publish` currently excludes a hardcoded list (`.nodus/`, `__pycache__/`, `.git/`, `*.pyc`, `nodus.lock`, `.gitignore`). A `.ndignore` file would give package authors control over what is included in the published archive. Target: post-v0.9.
+- `.ndignore` support: `nodus publish` currently excludes a hardcoded list (`.nodus/`, `__pycache__/`, `.git/`, `*.pyc`, `nodus.lock`, `.gitignore`). A `.ndignore` file would give package authors control over what is included in the published archive. Target: post-v0.9. *Still not built as of 6.1.0* (`docs/tooling/PACKAGE_MANAGER.md` lists it as a future consideration).
 
 ## Testing Methodology
 
@@ -991,13 +1023,16 @@ Each has a GitHub issue for scope discussion.
   Skill: `/nodus-workflow-freeze`.
 
 - **CIRC-001** (GitHub: #103): `nodus.vm.vm` imports `nodus_lang_workflow.runner`
-  at module level. Fix: lazy import inside the function body. One-liner. Still open.
+  at module level. Fix: lazy import inside the function body. One-liner. *Closed
+  2026-06-01: the import is lazy (`vm.py`, inside the workflow-runner accessor). Do
+  not hoist it.*
   Skill: `/nodus-scheduler-freeze` (included as Phase A quick-win).
 
 - **NAME-COL-001** (GitHub: #104): `nodus_lang_schema` / `nodus_lang_workflow` in-tree
   modules vs standalone `nodus-schema` / `nodus-workflow` PyPI packages. Resolved at
   4.0.0 via Option A rename (in-tree prefixed `nodus_lang_*`). Option C full
-  consolidation tracked post-launch. Skill: `/nodus-name-col-consolidation`.
+  consolidation tracked post-launch. *#104 closed 2026-06-06; Option C is deferred
+  indefinitely, with no open work item (root `CLAUDE.md`).* Skill: `/nodus-name-col-consolidation`.
 
 - ✅ **run_goal WorkflowFrameworkRunner bypass** (GitHub: #108): **CLOSED** (2026-06-05).
 
@@ -1006,6 +1041,9 @@ Each has a GitHub issue for scope discussion.
 - ✅ **Checkpoint API completeness** (GitHub: #110): **CLOSED** (2026-06-05).
 
 ## Phase 4 Deferred Content: STDLIB_PHILOSOPHY.md
+
+*`docs/governance/STDLIB_PHILOSOPHY.md` now exists; this section is the
+input it was written from.*
 
 The following principles surfaced during v4.0 Phase 1 design and need to
 be captured in `docs/governance/STDLIB_PHILOSOPHY.md` when it is created
@@ -1066,7 +1104,8 @@ becomes visible once they ship.
 `std:http` is a client. `std:server` would provide the listening side:
 bind a port, handle incoming requests, dispatch to Nodus handlers, return
 responses. Not in v4.0 scope. v4.1 candidate pending post-launch
-evaluation of nodus-mcp and nodus-a2a server implementations.
+evaluation of nodus-mcp and nodus-a2a server implementations. *Not built as of
+6.1.0: there is no `std:server` module.*
 
 **Source:** `docs/design/v4/01-http-api.md` § "Scope ceiling" and
 § "MCP and A2A consumer validation".
@@ -1074,6 +1113,12 @@ evaluation of nodus-mcp and nodus-a2a server implementations.
 ---
 
 ## Phase 3B Open Implementation Questions: std:http
+
+> **The Phase 3B sections below are v4.0 design-time records.** Phase 3B ran for 4.0.0
+> (2026-06-10), and these lists keep the *tentative* directions as they stood then; they
+> were not updated as each question was settled. They are not an open backlog. The
+> shipped behaviour is in `docs/guide/standard-library.md`, the spec and the
+> `docs/design/v4/` documents they cite.
 
 From `docs/design/v4/01-http-api.md` § "Open implementation questions
 for Phase 3B". These are resolved during Phase 3B execution; they do

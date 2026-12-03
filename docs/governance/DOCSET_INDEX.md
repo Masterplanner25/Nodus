@@ -1,6 +1,6 @@
 # Docset Index
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document — the authoritative reader's guide to the Nodus docset
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -113,12 +113,12 @@ documents have been found carrying superseded content under their own authority:
 | `docs/governance/LIBRARY_ECOSYSTEM.md` | Ecosystem architecture and tiers |
 | `docs/governance/ECOSYSTEM_MATURITY_RUBRIC.md` | How to assess companion libraries |
 | `docs/governance/ECOSYSTEM_READINESS_ASSESSMENT.md` | Current companion library state |
-| `docs/history/ECOSYSTEM_COVERAGE_ANALYSIS.md` | Coverage vs. 12 reference systems (strict, gaps + strengths) |
 | `docs/governance/RELEASE_GATES.md` | What must pass before a release |
 | `docs/governance/TECH_DEBT.md` | Open items and known limitations |
 | `docs/governance/VERSIONING.md` | Semver policy |
 | `docs/governance/STABILITY.md` | Stability summary (superseded by LANGUAGE_STABILITY_INDEX.md for detail) |
 | `docs/governance/COMPATIBILITY.md` | What is deprecated and when it goes (complement to COMPATIBILITY_MODEL.md); its release timeline is historical and ends at v5.2.0 |
+| `docs/governance/DEPRECATIONS.md` | Product deprecations and removals (the 6.0.0 D2/D3 removals) and test-runtime warnings |
 | `docs/governance/DOCSET_GOVERNANCE.md` | How the docset is governed: frontmatter, adding/superseding a document, where doc changes are recorded |
 | `docs/governance/ECOSYSTEM_BOUNDARY.md` | Where the ecosystem ends; membership and distribution |
 | `docs/governance/STDLIB_PHILOSOPHY.md` | Why capabilities stay narrow |
@@ -167,6 +167,8 @@ precedence list until 2026-09-01:
 | `docs/security/` | `SECURITY_MATRIX.md` — the security test matrix |
 | `docs/ecosystem/` | Companion roster, per-repo detail, and incubator specs |
 | `docs/evals/` | Three documents per release (creator validation, post-publish, downstream sweep) |
+| `docs/history/` | Dated records and superseded plans; its `README.md` says what each is. `ECOSYSTEM_COVERAGE_ANALYSIS.md` (coverage vs. 12 reference systems, pinned to v4.0.7) is here, and was listed among the governing documents until 2026-12-03 |
+| `docs/archive/` | Older audit reports and task notes; not maintained |
 | `docs/migration/` | Per-release migration guides |
 | `docs/onboarding/`, `docs/policy/`, `docs/projects/`, `docs/tooling/` | Supporting material |
 
@@ -184,8 +186,9 @@ precedence list until 2026-09-01:
 
 | Directory | Role |
 |-----------|------|
-| `docs/design/v6/` | v6.0 designs; record equality (#545) landed for 6.0.0 |
-| `docs/design/throughput/` | Runtime throughput for #173 — **open**; compiling Nodus functions to Python is the live proposal |
+| `docs/design/v6/` | v6.0 designs; record equality (#545) landed in 6.0.0, and the readiness check (G3) shipped as `nodus check --staged` |
+| `docs/design/throughput/` | Runtime throughput for #173 — **decided and shipped**: compiling Nodus functions to Python, opt-in in 5.17.0 and on by default from 5.19.0. #173 is closed |
+| `docs/design/workflow-framework/` | The in-tree workflow framework plan; carries its own `Last reviewed:` |
 | `docs/design/workflow-dsl/` | The workflow-DSL cluster, decided 2026-08-26 |
 | `docs/design/v5/` | v5 design decisions — **decided and shipped**, not proposals |
 | `docs/design/v4/` | v4.0 design decisions (Phase 0 + Phase 1 docs) |
@@ -219,7 +222,7 @@ stopping condition (#409) in 5.0.0, cancellation (#395) in 5.7.0. Read them as r
 | `docs/history/docset-sweep-2026-05-29/DOCSET_CHANGELOG.md` | Dated record; **one entry in nine releases** |
 | `docs/history/HIGH_CONFLICT_DOC_RECONCILIATION_PLAN.md` | **Closed** — all seven conflicts verified resolved 2026-08-07. Not a to-do list |
 
-`INVARIANT_TEST_MAPPING.md` is **superseded**: the mapping is
+`docs/history/INVARIANT_TEST_MAPPING.md` is **superseded**: the mapping is
 `tools/invariant_coverage.json`, checked by `nodus_gate --invariants`.
 
 ---
@@ -247,10 +250,13 @@ Phase plans (`V2_1_PLAN.md`, `V3_0_PLAN.md`, etc.) describe process and intent f
 cycle. They are **not ground truth** for the current state — always prefer the implementation
 and the governing docs above.
 
-**The active plan is [`V6_0_PLAN.md`](V6_0_PLAN.md)** — scoping for the next major,
-with the staged-flip reasoning and the open decisions. It is a reader's copy: the
-register is `nodus/support/staged_flips.json`, checked by `nodus_gate --flips`, and the
-gate is the authority.
+**[`V6_0_PLAN.md`](V6_0_PLAN.md) is now the record of a shipped major.** It scoped
+6.0.0 — the staged-flip reasoning and decisions D1–D5 — and 6.0.0 shipped on
+2026-11-28 with the seven flips and the D2/D3 removals (`CHANGELOG.md`, `[6.0.0]`).
+Read it as the reasoning behind that release, not as a plan. The register,
+`nodus/support/staged_flips.json`, now targets 7.0.0 and holds no pending flips; it is
+checked by `nodus_gate --flips`, and the gate is the authority. There is no 7.0 plan
+document as of 6.1.0.
 
 This section said *"there is no active plan document"* until 2026-09-08, which was true
 between v4.0 shipping and V6_0_PLAN.md being written, and contradicted
@@ -266,7 +272,7 @@ four `V*_PLAN.md` files under `history/plans/` are history.
 | File | What it is |
 |---|---|
 | [`ROADMAP.md`](ROADMAP.md) | Long-range direction and the record of what each phase delivered |
-| [`EVOLUTION.md`](EVOLUTION.md) | How the language has changed, and the reasoning behind the shape it has |
+| [`EVOLUTION.md`](EVOLUTION.md) | How the language and runtime are allowed to evolve: principles, with the binding rules left to `COMPATIBILITY_MODEL.md` and `VERSIONING.md` |
 | [`PLAYBOOK_PATCH_MINOR.md`](PLAYBOOK_PATCH_MINOR.md) | The step-by-step for a patch or minor release |
 | [`PLAYBOOK_MAJOR.md`](PLAYBOOK_MAJOR.md) | The step-by-step for a major release |
 | [`CAPABILITY_POLICY_DESIGN.md`](CAPABILITY_POLICY_DESIGN.md) | Design input for the capability policy (#405). **Its staging is not what shipped** — it puts builtins fourth; they had to come first |

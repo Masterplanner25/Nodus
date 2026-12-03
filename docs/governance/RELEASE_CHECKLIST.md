@@ -1,7 +1,7 @@
 # Nodus Release Checklist
 
-**Last reviewed:** 2026-09-01, against 5.9.0
-**Status:** Pointer — the release sequence is authoritative in `CLAUDE.md`
+**Last reviewed:** 2026-12-03, against 6.1.0
+**Status:** Pointer — the release sequence is authoritative in `.claude/commands/release-sequence.md`
 **Maintainer:** Shawn Knight (Masterplanner25)
 
 > **This document no longer restates the release sequence.** It restated a
@@ -15,13 +15,13 @@
 
 | What you need | Where it is |
 |---|---|
-| **The sequence itself**, in order, with the traps | `CLAUDE.md § "Version sync — must keep in step"` — the authority |
+| **The sequence itself**, in order, with the traps | `.claude/commands/release-sequence.md` — the authority (moved out of the root `CLAUDE.md` on 2026-11-05) |
 | Which playbook a given release follows | `docs/governance/RELEASE_PLAYBOOK.md` |
 | Gate definitions and passing criteria | `docs/governance/RELEASE_GATES.md` |
 | Build and runtime validation detail | `docs/release.md` |
 | Pre-publish eval prompt (Gate 10) | `docs/evals/EVAL_PREPUBLISH.md` |
 | Post-publish eval prompt (Stage 5) | `docs/evals/EVAL_POSTPUBLISH.md` |
-| Semver policy | `docs/release.md#semantic-versioning` |
+| Semver policy | `docs/release.md#semantic-versioning`, plus the rule that a release adding a row to `docs/migration/what-can-stop-working.md` is a **minor** (`release-sequence.md`, "SemVer policy") |
 
 `/release-prep` (`.claude/commands/release-prep.md`) walks the sequence, but it is
 older than the sequence and its Step 5 pushes to `main`, which `enforce_admins`
@@ -67,20 +67,24 @@ checklist ends up prescribing the unrecoverable step.
 
 ## Adding a new opcode (post-v1.0 freeze)
 
-The opcode set was frozen at v1.0. Today it holds **49 stable and 3 provisional
-opcodes** (#969), at `BYTECODE_VERSION` 5; `FREEZE_PROPOSAL.md` keeps the count.
+The opcode set was frozen at v1.0. As of 6.1.0 it holds **52 stable and 0 provisional
+opcodes** (the three fused instructions from #969 were promoted on 2026-11-26), at
+`BYTECODE_VERSION` 5; `FREEZE_PROPOSAL.md` keeps the count.
 To add one:
 
 1. Open `docs/governance/FREEZE_PROPOSAL.md` and add an "Extension Proposal" entry
    with the opcode name, motivation, and provisional/stable classification.
 2. Add `_op_<name>` to `src/nodus/vm/vm.py` and register it in `_build_dispatch_table()`.
 3. Emit it from `src/nodus/compiler/compiler.py`.
-4. Bump `BYTECODE_VERSION` in `compiler.py` and `NODUS_BYTECODE_VERSION` in
-   `src/nodus/runtime/module.py`.
+4. Bump `NODUS_BYTECODE_VERSION` in `src/nodus/runtime/module.py`. That is the only
+   definition: `compiler.py` imports it as `BYTECODE_VERSION`.
 5. Document it in `docs/runtime/BYTECODE_REFERENCE.md` (**both** §3 and the
    appendix table), `docs/runtime/BYTECODE.md`, and
    `docs/runtime/INSTRUCTION_SEMANTICS.md`. Add a version-history entry to
-   `BYTECODE.md`.
+   `BYTECODE.md`. Update the opcode-count row of
+   `docs/governance/LANGUAGE_STABILITY_INDEX.md` and the row name that
+   `src/nodus/cli/stability.py` cites for it; `tests/closed_issues/issue_1098.py`
+   fails if the two disagree.
 6. **Write a semantic spec** in `tests/test_opcode_semantics*.py`. Execute the one
    instruction against a hand-built VM state — not a program whose output you
    check, which is what the golden tests already do and is why #370 survived them.

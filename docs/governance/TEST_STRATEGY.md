@@ -1,6 +1,6 @@
 # Test Strategy
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -18,12 +18,12 @@ explicitly excludes, and how different testing levels relate to each other.
 | Metric | Value | Measured |
 |--------|-------|----------|
 | Coverage gate | **≥70%** (`--cov-fail-under=70`, `.github/workflows/ci.yml`) | current |
-| Test files | 243 | 2026-09-01 |
-| Tests collected | 3,360 | 2026-09-01 |
+| Test files | 360 (`test_*.py`, 351 of them top-level) plus 61 `tests/closed_issues/issue_*.py` | 2026-12-03 |
+| Test functions | 4,996 `def test_` (a grep, not a collection; 3,360 collected on 2026-09-01) | 2026-12-03 |
 | Deselected in CI's coverage run | **1** (`test_worker_death_detection`) | current |
 | Overall coverage | 76.82% | **2026-08-07, at 1,878 tests** — a floor, not a reading |
 
-**Do not quote the coverage figure as current.** It was measured at roughly half the
+**Do not quote the coverage figure as current.** It was measured at well under half the
 present suite and has not been re-measured. The gate was raised from 60% to 70% on
 2026-05-31; this table said 60% until 2026-09-01, and said "~40 (approximate)" test
 files when there were 243.
@@ -77,6 +77,10 @@ That marker is how `nodus_gate --closed-issues` finds the test. **A test named a
 issue but not marked is invisible to the gate**, which reports the issue as "no test
 found" — this section described the convention as "their relation to an issue number in
 the test name or docstring" until 2026-09-01, which is not what the scanner reads.
+
+Tests that exist only to pin one issue can also live in `tests/closed_issues/` as
+`issue_*.py`; `pyproject.toml`'s `python_files` makes plain `pytest` collect them
+(since 5.15.1).
 
 **Policy:** every closed issue referenced in `CHANGELOG.md` must have at least one
 marked regression test. The gate reads issue numbers from CHANGELOG **entry lines
@@ -161,8 +165,8 @@ LSP protocol tests)" and the same for DAP. There are 21 LSP tests and 9 DAP test
 had been listed as uncovered since 2026-05-29.
 
 **Non-functional gaps:**
-- Performance regression tests (no benchmark suite; performance is validated
-  informally). One exception: `tests/test_vm_attribute_budget.py` fails if a bare `VM`
+- Performance regression tests. `tools/benchmark_runtime.py` measures throughput and
+  startup, but nothing in CI fails on a slowdown. One exception: `tests/test_vm_attribute_budget.py` fails if a bare `VM`
   or a `NodusRuntime`-built VM reaches PyPy's 80-instance-attribute cliff (#702). It is
   the only thing in the tree that can see that cliff — do not raise the number, shed an
   attribute.
@@ -190,8 +194,8 @@ The eval score (7.57/10 on v3.0.2) measures language quality, not just test cove
 
 ## 7. Doc-vs-code gate
 
-The doc-vs-code gate (`tools/nodus_gate/`) is a separate test system with **nine**
-phases — this section listed four until 2026-09-01:
+The doc-vs-code gate (`tools/nodus_gate/`) is a separate test system with **eleven**
+phases — this section listed four until 2026-09-01, and nine until 2026-12-03:
 
 | Phase | Checks | Fails the gate? |
 |---|---|---|
@@ -202,8 +206,10 @@ phases — this section listed four until 2026-09-01:
 | `--opcodes` | the frozen set, its documents, and a semantic spec per opcode | yes |
 | `--versions` | prose still agrees with the version files | yes |
 | `--invariants` | the invariant-to-test ledger is honest | yes |
+| `--flips` | `src/nodus/support/staged_flips.json` and the `# v6-flip:` sites in `src/` agree | yes |
 | `--consumers` | non-PyPI consumers a release has left behind | advisory |
 | `--shapes` | new instances of the recurring bug shape | advisory |
+| `--open-claims` | prose calling a closed issue still open | advisory (fails under `--strict`, or if its cache is unreadable) |
 
 `--all` runs every phase. Mandatory before every release; see
 `docs/governance/RELEASE_GATES.md`.
@@ -215,8 +221,8 @@ added the `each` keyword, because the fingerprint it hashes is `lexer.ALL_KEYWOR
 for is *places where one question is answered in more than one voice* — its first run
 produced #597 and #598.
 
-**Never run the gate alongside the test suite.** `--runtime` executes 270 blocks and
-writes to the same repo-root `.nodus/` the suite uses; concurrent runs corrupt each
+**Never run the gate alongside the test suite.** `--runtime` executes every documented
+block and writes to the same repo-root `.nodus/` the suite uses; concurrent runs corrupt each
 other and look exactly like a real race.
 
 ---

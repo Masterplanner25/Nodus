@@ -1,8 +1,15 @@
 # Nodus Release Playbook
 
-**Last validated:** 2026-05-25
-**Releases this playbook has shipped:** v2.0.0, v2.0.1, v2.1.0, v2.1.1, v3.0.0, v3.0.1
+**Last reviewed:** 2026-12-03, against 6.1.0 (claims about the tree and process
+checked; the cycle shapes below were captured 2026-05-25 and are not re-validated)
+**Releases this playbook was captured from:** v2.0.0, v2.0.1, v2.1.0, v2.1.1, v3.0.0, v3.0.1
 **Maintainer:** Shawn Knight (solo)
+
+> **The release mechanics are not here.** The step order (gates, bump, tag, Gate 10,
+> PyPI, Stage 5, the GitHub release, Stage 6) is `.claude/commands/release-sequence.md`,
+> and the gates' standards are `docs/governance/RELEASE_GATES.md`. Where these
+> playbooks disagree with either on order or gates, those two win. The playbooks
+> describe the shape of a cycle around them.
 
 ---
 
@@ -37,20 +44,29 @@ those ARE breaking.
 When in doubt, ask: "will a working v(N-1) program produce different
 behavior in vN without code changes?" If yes, breaking. If no, not breaking.
 
+**Picking the number is a separate question from picking the playbook.** A
+release that adds a row to `docs/migration/what-can-stop-working.md` is a
+**minor**, not a patch, even with no feature (`release-sequence.md`, "SemVer
+policy"). Some such rows are not breaking by `docs/release.md`'s definition — a
+security fix that restricts previously-permitted behaviour, for one — so they
+stay on Playbook A, as a minor.
+
 ---
 
 ## How the two playbooks differ
 
-**Playbook A** runs a five-stage cycle: docs audit → tiered fixes → PyPI
-publish → independent stress-test eval → issue filing and next-version
-planning. All five stages happen in roughly the order listed, in a single
-release window. Evidence base: five cycles.
+**Playbook A** runs a six-stage cycle: docs audit → tiered fixes →
+pre-publish creator validation → PyPI publish → independent stress-test eval
+→ issue filing and next-version planning. All six stages happen in roughly
+the order listed, in a single release window. Evidence base: five cycles.
 
 **Playbook B** runs a six-phase cycle: Phase 0 decisions → Phase 1 design
 docs → Phase 2 non-breaking fixes → Phase 3 breaking changes → Phase 4 docs
 sweep → Phase 5 release. The phases happen in strict order, and Phase 0 and
 Phase 1 happen weeks before the release window in a separate planning
-conversation. Evidence base: one cycle (v3.0.0 + v3.0.1 patch).
+conversation. Evidence base: one cycle (v3.0.0 + v3.0.1 patch). Three more
+majors have shipped since (4.0.0, 5.0.0, 6.0.0) and Playbook B has not been
+revised against them; see its maturity caveat.
 
 The fundamental difference: Playbook A treats execution as the primary work,
 with prompt artifacts produced in the moment. Playbook B treats design as
@@ -71,9 +87,10 @@ than self-contained.
 
 Standing context that Claude Code reads on every session. Captures
 conventions, file locations, command patterns, and project-specific
-invariants. The current version captures: how to run dev code with
-`PYTHONPATH`, version sync requirements, GitHub API access (no `gh` CLI),
-guide file testing standard, security boundary test rule.
+invariants. As of 6.1.0 it holds the always-needed rules (dev `PYTHONPATH`,
+version sync, `gh` CLI usage, guide file testing, the security boundary test rule,
+the PR workflow) and points to on-demand files under `.claude/commands/` for the
+rest — the release sequence among them.
 
 **Updated between cycles**, not within them. After a cycle, review the
 working conversation for patterns that repeated more than twice. Those
@@ -87,10 +104,14 @@ Mechanize high-frequency operations so they don't need to be re-explained
 each cycle. Current skills:
 
 - **`file-bug`** — files GitHub issues with the project's standard shape
-  (severity labels, subsystem labels, milestone routing). Used during
-  stress-test evals and during any cycle that surfaces multiple findings.
+  (severity labels, subsystem labels; no milestone — milestones are not used
+  since 2026-08-26). Used during stress-test evals and during any cycle that
+  surfaces multiple findings.
 - **`release-prep`** — walks the version-bump + tag + build + upload
-  sequence. Used at Stage 3 of Playbook A and Phase 5 of Playbook B.
+  sequence. Used at Stage 4 of Playbook A and Phase 5 of Playbook B. It is
+  older than `release-sequence.md` (its Step 5 pushes to `main`, which
+  `enforce_admins` rejects): use it as a prompt, not a script.
+- **`release-sequence`** — the authoritative release order and its traps.
 
 **New skills get written when an operation repeats across cycles.** If
 the same multi-step procedure has to be re-explained three times, it
@@ -98,13 +119,15 @@ becomes a skill on the third occurrence.
 
 ### 3. Governance docs (`docs/governance/`)
 
-The plan documents (`V2_1_PLAN.md`, `V3_0_PLAN.md`, future `V3_1_PLAN.md`)
-serve as per-cycle working documents. They live in this directory,
-intentionally untracked or tracked depending on the cycle. They capture
-scope, phase ordering, risk register, open questions, and decision logs.
+The plan documents (`VN_PLAN.md`) serve as per-cycle working documents,
+capturing scope, phase ordering, risk register, open questions, and decision
+logs. The live one sits in this directory (as of 6.1.0, `V6_0_PLAN.md`);
+finished cycles' plans (`V2_1` through `V4_0`) are in `docs/history/plans/`.
 
-`TECH_DEBT.md` and `COMPATIBILITY.md` are the cross-cycle persistent
-state. Updated during cycles when relevant findings emerge.
+`TECH_DEBT.md` is cross-cycle persistent state, updated during cycles when
+relevant findings emerge. `COMPATIBILITY.md` was too, but its release timeline is
+frozen at v5.2.0 (#991): what each release can break is now recorded in
+`docs/migration/what-can-stop-working.md`.
 
 For major releases, the design docs under `docs/design/vN/` are part of
 this infrastructure — they're the falsifiable contracts that Phase 2-5
@@ -182,7 +205,9 @@ These have been hit at least once and should not be hit again:
 - **Skipping TestPyPI on a release that introduces new packaging behavior.**
   v3.0.1 skipped TestPyPI and shipped clean, but that was a low-risk
   patch with no packaging changes. For any release with new dependencies,
-  new entry points, or new package data, TestPyPI is mandatory.
+  new entry points, or new package data, TestPyPI is mandatory. (The
+  authoritative sequence in `release-sequence.md` has no TestPyPI step; it
+  validates the built wheel in Gate 10 and the published one in Stage 5.)
 
 - **Treating design questions as fix work.** If a finding requires deciding
   something rather than implementing something, it's design work, not a
@@ -196,8 +221,9 @@ These have been hit at least once and should not be hit again:
 ## Quickstart
 
 **Routine patch release (vX.Y.Z+1):** open `PLAYBOOK_PATCH_MINOR.md`, start
-at Stage 1 (docs audit), proceed in order. Most patches skip Stage 4
-(eval) since they're targeted fixes; that's documented in Playbook A.
+at Stage 1 (docs audit), proceed in order. The post-publish eval (Stage 5)
+runs for every release (`RELEASE_GATES.md`, "Stage 5"); for a patch it can be
+scoped to the patched surfaces, as Playbook A describes.
 
 **Feature release (vX.Y+1.0):** open `PLAYBOOK_PATCH_MINOR.md`, run the
 full Stage 1-5 sequence.
@@ -220,16 +246,18 @@ get created under `docs/governance/`.
 | This document | `docs/governance/RELEASE_PLAYBOOK.md` |
 | Patch/minor playbook | `docs/governance/PLAYBOOK_PATCH_MINOR.md` |
 | Major release playbook | `docs/governance/PLAYBOOK_MAJOR.md` |
-| Captured prompts (Playbook A stages) | `docs/governance/release-prompts/patch-minor/` (capture pending) |
-| Captured prompts (Playbook B phases) | `docs/governance/release-prompts/major/` (capture pending) |
-| Per-cycle plans | `docs/governance/V*_PLAN.md` |
+| Release sequence (authority) | `.claude/commands/release-sequence.md` |
+| Gate standards | `docs/governance/RELEASE_GATES.md` |
+| Eval prompts | `docs/evals/EVAL_PREPUBLISH.md`, `docs/evals/EVAL_POSTPUBLISH.md`, `docs/evals/EVAL_STAGE4_TEMPLATE.md` |
+| Per-cycle plans | `docs/governance/V*_PLAN.md` (live); `docs/history/plans/` (finished) |
 | Tech debt tracker | `docs/governance/TECH_DEBT.md` |
-| Compatibility log | `docs/governance/COMPATIBILITY.md` |
+| What can stop working, per release | `docs/migration/what-can-stop-working.md` |
+| Compatibility log (frozen at v5.2.0) | `docs/governance/COMPATIBILITY.md` |
 | Design docs (major releases) | `docs/design/vN/` |
 | Standing context | `CLAUDE.md` (project root) |
 | Skills | `.claude/commands/` |
 
-The `release-prompts/` directory is populated as a separate follow-up
-task. Until that's done, the playbooks reference prompts by the existing
-filenames in `C:\dev\Coding Language\` root (e.g., `DOCS AUDIT TASK.md`,
-`P0 BLOCKER FIXES.md`, `PYPI RELEASE.md`).
+The `release-prompts/` directory these playbooks mention was never
+created, and the root-level prompt files they name (`DOCS AUDIT TASK.md`,
+`P0 BLOCKER FIXES.md`, `PYPI RELEASE.md`) are not in the repository (checked
+2026-12-03). The eval prompts above are what exists.

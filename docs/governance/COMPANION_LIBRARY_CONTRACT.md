@@ -1,6 +1,6 @@
 # Companion Library Contract
 
-**Version:** 4.0.0  
+**Last reviewed:** 2026-12-03, against 6.1.0  
 **Status:** Governing document  
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -69,7 +69,9 @@ rt.tool_registry.register({
 **What nodus-lang guarantees:**
 - `ToolRegistry` interface is stable (Stable tier in LANGUAGE_STABILITY_INDEX.md).
 - Tool calls from Nodus scripts reach the registered Python handler.
-- Handler exceptions are caught and translated to Nodus error records.
+- Handler exceptions are caught and translated to Nodus error records (`kind: "runtime"`,
+  the exception's message preserved), which the script can `catch`. A *host function*
+  that raises behaves differently — see §7.
 
 ---
 
@@ -82,7 +84,8 @@ rt.register_function("_mylib_internal", handler_fn, arity=2)
 ```
 
 **Contract:**
-- `register_function(name, fn, arity)` is Stable.
+- `register_function(name, fn, arity)` is Stable. `arity` (and every parameter after
+  `fn`) is keyword-only: `arity=2`, as above; a positional `2` is a `TypeError`.
 - Host functions are called from Nodus scripts by name: `_mylib_internal(a, b)`.
 - Cannot shadow builtin names. Raises `ValueError` if attempted.
 - Arguments are marshaled Python→Nodus automatically (see §5).
@@ -104,12 +107,12 @@ A companion library's Python code may call:
 | `rt.set_effect_store(store)` | Mostly Stable | |
 | `rt.reset()` | Stable | |
 | `rt.shutdown()` | Stable | |
-| `rt.last_vm` | Internal | May be used read-only for inspection; do not modify |
+| `rt.active_vm()` | Mostly Stable | Added v5.0.1. The accessor is supported; the `VM` it returns is Internal — read-only inspection, do not modify. (This row named `rt.last_vm`, which was renamed `_last_vm` in 4.0.1 (PR #200) and removed in 6.0.0, D3.) |
 
 **What a library must NOT do:**
 - Import from `nodus.vm.vm` or `nodus.runtime.scheduler` directly for production code.
   These are internal. Anything accessed through them has no stability guarantee.
-- Modify `rt.last_vm` state directly.
+- Modify the state of the VM `rt.active_vm()` returns.
 - Depend on `nodus.tooling.*` (tooling modules are CLI-facing, not library-facing).
 
 ---
@@ -124,11 +127,17 @@ When Python and Nodus values cross the boundary:
 | `bool` | `bool` | |
 | `str` | `string` | |
 | `int` | `int` | |
-| `float` (whole number) | `int` | e.g. `42.0` → `42i` |
-| `float` (fractional) | `number` | |
+| `float` | `float` | A whole float stays a float: `42.0` arrives as `42.0`, `type()` `"float"` |
 | `list` | `list` | Elements recursively marshaled |
 | `dict` | `map` | Keys stringified |
-| `Record` (Nodus runtime) | `dict` | `record.fields` dict returned |
+
+The other direction, a Nodus value passed to a host function: a record arrives as a
+`dict` of its fields, and a **whole-number float arrives as `int`** (`42.0` → `42`).
+
+Until 2026-12-03 this table said a whole Python float arrives in Nodus as `int`, and
+listed the record row as if it ran Python → Nodus. Measured against 6.1.0: a host
+function returning `42.0` gives `type()` `"float"`, as `docs/guide/embedding-nodus.md §7`
+already said.
 
 This marshaling happens automatically for host functions and tool handlers.
 The full table is in `docs/guide/embedding-nodus.md §7`.
@@ -152,20 +161,29 @@ A library's `.nd` files ship inside the package and are importable as:
 
 ## 7. Error translation contract
 
-When a Python host function raises an exception, nodus-lang catches it and wraps it:
+When a Python **host function** (`register_function`) raises, the exception is not
+catchable by the script: the run ends, and the host gets a failed result.
 
 ```python
 # Python:
 def my_fn(arg):
     raise ValueError("bad input")
 
-# Nodus receives:
-# err record with kind="host_error", message="bad input"
+# run_source(...) returns ok=False, with
+# error == {'type': 'runtime', 'message': 'bad input', 'path': ..., 'line': None, 'column': None}
 ```
 
-Libraries should raise standard Python exceptions. The error kind and message are
-preserved. Stack traces from Python are NOT forwarded to Nodus scripts (they go to
-the host's logging).
+This is deliberate (#56/#150: a host function's failure propagates to the host), and
+is recorded as finding F32 in `docs/guide/embedding-nodus.md`. The error has no `kind`
+key (it carries `type: "runtime"` and the exception's message), so read it with
+`error.get("kind")`. A **tool handler** that raises is different:
+the script receives a catchable err record (§2).
+
+Until 2026-12-03 this section said the script receives an err record with
+`kind="host_error"`. No such kind exists in `src/nodus/`; measured against 6.1.0.
+
+Libraries should raise standard Python exceptions; the message is preserved. Stack
+traces from Python are NOT forwarded to Nodus scripts.
 
 ---
 
@@ -238,8 +256,11 @@ taking it — which is the second reason not to simply delete a misnamed project
 3. Say on the old project page what the reader who guessed that name actually
    wants.
 
-**Open instance:** #477 — `nodus-a2a-wire` declares the taken name `nodus-a2a`,
-so the A2A wire protocol is uninstallable. Same policy question, not yet decided.
+**Second resolved instance:** #477 (closed 2026-08-26) — the A2A wire protocol
+had declared the taken name `nodus-a2a`. It is published as `nodus-a2a-wire`, with
+the module `nodus_a2a_wire`: renaming the distribution alone would not have been
+enough, because both projects shipped a module called `nodus_a2a` and installing
+one over the other deleted the other's classes.
 
 ---
 

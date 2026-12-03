@@ -84,10 +84,12 @@ For any release:
   [`docs/migration/what-can-stop-working.md`](../migration/what-can-stop-working.md).
   It lists each release that can break a setup that worked, and what to do
   about it, and names the releases with nothing to list.
-- **What is deprecated now, and when it goes:** the *Deprecated* section above,
-  which is still maintained. What changes at 6.0.0, and what each change costs,
-  is in `V6_0_PLAN.md`. `nodus_gate --flips` checks that every 6.0.0 promise in
-  the code is registered in `src/nodus/support/staged_flips.json`.
+- **What is deprecated now, and when it goes:** `docs/governance/DEPRECATIONS.md`.
+  The *Deprecated* section above was maintained until 6.0.0 and is frozen with
+  the rest of this file; every item in it was removed or flipped at 6.0.0.
+  Behaviour staged for the next major is registered in
+  `src/nodus/support/staged_flips.json` (checked by `nodus_gate --flips`, and
+  reported by `nodus check --staged`); as of 6.1.0 it holds none for 7.0.0.
 
 - v0.9.x: continued support with warnings.
 - **v1.0.0 (2026-03-15):** `compile_source()` loader body removed.
@@ -124,3 +126,5 @@ For any release:
 - Use `.nd` files for new code.
 - Use the `nodus` CLI (`nodus run`, `nodus check`, `nodus fmt`, `nodus repl`).
 - Keep legacy `.tl` only for compatibility; the stdlib still ships `.tl` mirrors for now.
+  *(Superseded: `.tl` was removed at 6.0.0, D2, and the stdlib ships no `.tl`
+  files. Rename to `.nd`; see `docs/migration/v6.0-staged-flips.md`.)*

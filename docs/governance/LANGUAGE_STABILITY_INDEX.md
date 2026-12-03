@@ -1,16 +1,18 @@
 # Language Stability Index
 
-**Last reviewed:** not as a whole since 4.1.1 (this line said "Version: 4.1.1").
-On 2026-12-02 `std:loop` was added and the compound-assignment note corrected
-(#1098). `nodus stability` prints a summary of these tables, and
-`tests/closed_issues/issue_1098.py` fails if a tier it prints differs from the
-row here.
+**Last reviewed:** 2026-12-03, against 6.1.0. `nodus stability` prints a summary
+of these tables, and `tests/closed_issues/issue_1098.py` fails if a tier it
+prints differs from the row here, so change a first-column cell only together
+with `src/nodus/cli/stability.py`.
 **Status:** Governing document — supersedes `docs/governance/STABILITY.md`
 **Maintainer:** Shawn Knight (Masterplanner25)
 
-This is the surface-by-surface stability index for Nodus. Every public surface is
-classified. Classifications apply to the current release only; changes between
-releases are recorded in CHANGELOG.md and the relevant eval reports.
+This is the surface-by-surface stability index for Nodus. It is meant to classify
+every public surface; as of 6.1.0 some have no row yet — among them `extern`
+declarations, several CLI commands (`nodus serve`, `worker`, `doctor`, `add`,
+`stability`, …) and several `NodusRuntime` constructor parameters. A surface with
+no row has no tier. Classifications apply to the current release only; changes
+between releases are recorded in CHANGELOG.md and the relevant eval reports.
 
 ---
 
@@ -51,11 +53,11 @@ releases are recorded in CHANGELOG.md and the relevant eval reports.
 | Export syntax | Mostly Stable | Visibility rules may be refined |
 | String interpolation `"\(expr)"` | Stable | Implemented in v4.0; syntax frozen |
 | `workflow`, `goal`, `step` | Mostly Stable | Graduated v4.0.5; WorkflowFrameworkRunner path unified; checkpoint API documented |
-| `goal … over …` (stopping condition) | Experimental | New in this release (#409 Part A) and **additive** — the `goal g { step … }` form above is unchanged. `until` accepts `reached("literal")` composed with `&&`/`\|\|`/`!`; `budget` is mandatory. Not yet frozen: state-at-checkpoint predicates, ordered history (*reached A then B*), a cost bound, and pursuing a workflow declared in another module are all unimplemented and would extend the surface. |
+| `goal … over …` (stopping condition) | Experimental | New in 5.0.0 (#409 Part A) and **additive** — the `goal g { step … }` form above is unchanged. `until` accepts `reached("literal")` composed with `&&`/`\|\|`/`!`; `budget` is mandatory. Not yet frozen: state-at-checkpoint predicates, ordered history (*reached A then B*), a cost bound, and pursuing a workflow declared in another module are all unimplemented and would extend the surface. |
 | `action` expressions in steps | Experimental | Step modifier; API not yet frozen |
 | `yield expr` | Stable | Promoted v4.0.5; `YIELD` opcode stable since v1.0; no further changes planned |
 | `spawn`, `coroutine`, `channel` | Mostly Stable | Graduated v4.0.5; SCHED-001/002, CHAN-001, CIRC-001 all resolved |
-| `durable_spawn(key, fn, args)`, `checkpoint` in a function | Experimental | New in 5.16.0 (#180). A coroutine whose `checkpoint`s are persisted; a crash resumes it at the last one (at-least-once between checkpoints). Needs a store with cross-process claims (SQLite today). Not yet frozen: the run-record metadata layout and continuation format (`nodus-continuation/2`), checkpoints inside a `for` over a user-defined iterator (refused; over a list works, #911), and frames inside an imported module (refused). `checkpoint` stays a contextual word, not a reserved one. Guide: `docs/guide/durable-coroutines.md`. |
+| `durable_spawn(key, fn, args)`, `checkpoint` in a function | Experimental | New in 5.16.0 (#180). A coroutine whose `checkpoint`s are persisted; a crash resumes it at the last one (at-least-once between checkpoints). Needs a store with cross-process claims: SQLite, the default store since 6.0.0 (#797). Not yet frozen: the run-record metadata layout and continuation format (`nodus-continuation/2`), checkpoints inside a `for` over a user-defined iterator (refused; over a list works, #911), and frames inside an imported module (refused). `checkpoint` stays a contextual word, not a reserved one. Guide: `docs/guide/durable-coroutines.md`. |
 | Optional type annotations | Experimental | Syntax accepted and preserved in AST; **no runtime enforcement** — under `nodus run`, `let x: int = "hello"` succeeds silently. `nodus check` reports the mismatches it can infer, including that one, and exits 1; there is no `--strict` flag (`LANGUAGE_SPEC.md`, Static Types). An unknown type name is a syntax error since 6.0.0. |
 | `break` / `continue` | Mostly Stable | Shipped v4.1.0 (#309) for `while`, C-style `for`, and `for … in`. Compile-time error outside a loop or across a `try`/`catch`/`finally` boundary. No new opcodes. |
 | `match` expression | Mostly Stable | Shipped v4.1.0 (#308). Value-matching arms compared with `==`, first match wins, `_` catch-all must be last. **No destructuring or binding patterns** — those would extend the surface, so it is not yet Stable. |
@@ -114,13 +116,13 @@ releases are recorded in CHANGELOG.md and the relevant eval reports.
 | `NodusRuntime.__init__` taking no `**kwargs` | Stable | Deliberate: with a catch-all, a renamed confinement flag would be silently swallowed and the guest would run unconfined. A rename must raise `TypeError` so the embedder fails closed |
 | Confinement flags keyword-only | Stable | `allow_subprocess`, `allow_network`, `allow_env`. Positional acceptance would let an argument reorder silently change which boundary is denied |
 | `reset()` | Stable | |
-| `shutdown()` | Stable | Added v4.0; clears last_vm, host functions, tools |
+| `shutdown()` | Stable | Added v4.0; kills subprocesses spawned on the runtime, clears the last-VM reference, host functions, tools |
 | `set_trace_id(id)` | Mostly Stable | Added v4.0 |
 | `set_effect_store(store)` | Mostly Stable | Added v4.0 |
 | `run_source()` result shape | Stable | `ok`, `stdout`, `stderr`, `error` keys |
 | `run_file()` result shape | Stable | Consistent with run_source (ok=False for missing files, v4.0) |
-| Event subscription API | Experimental | Not yet implemented |
-| Module loading hooks | Experimental | Not yet implemented |
+| Event subscription API | Experimental | Not yet implemented as of 6.1.0. The `event_sinks` constructor parameter (v4.0.1) attaches sinks to the event bus; there is no subscribe/unsubscribe API |
+| Module loading hooks | Experimental | Not yet implemented as of 6.1.0 |
 | `host_globals` parameter | Mostly Stable | |
 | `initial_globals` parameter | Mostly Stable | |
 | `nodus.tooling.loader.run_source()` | Internal | Low-level; no sandbox controls; prefer `NodusRuntime` |
@@ -155,11 +157,11 @@ our source for want of it.
 
 | Surface | Tier | Notes |
 |---------|------|-------|
-| Opcode set (52 opcodes) | Stable | Frozen at v1.0 (2026-03-15) with 47; `MOD` and `RESET_LOCAL_IDX` added post-freeze — see [#366](https://github.com/Masterplanner25/Nodus/issues/366). all 52 stable. The 3 fused instructions from #969, emitted only by the optimizer, were promoted from provisional on 2026-11-26 |
+| Opcode set (52 opcodes) | Stable | Frozen at v1.0 (2026-03-15) with 47; `MOD` and `RESET_LOCAL_IDX` added post-freeze — see [#366](https://github.com/Masterplanner25/Nodus/issues/366). All 52 stable. The 3 fused instructions from #969, emitted only by the optimizer, were added as provisional in 5.17.0 and promoted to stable in 5.19.0 (2026-11-26) |
 | `BYTECODE_VERSION = 5` | Stable | 4 for `finally` support; 5 for the fused instructions (#969). Any change makes an older VM refuse the bytecode cleanly |
 | Bytecode cache format | Mostly Stable | Uses `marshal` + SHA-256 + `NDSC` magic; invalidated on version change |
 | `FunctionInfo` serialization | Internal | Cache format; may change without notice on `BYTECODE_VERSION` bump |
-| Adding new opcodes | Requires major version bump | See RELEASE_CHECKLIST.md for opcode addition procedure |
+| Adding new opcodes | Extension process | Not a major-version change: a new opcode enters as provisional with a `BYTECODE_VERSION` bump, through the post-freeze extension process in `FREEZE_PROPOSAL.md` (#969 added three in 5.17.0, a minor). A breaking change to a stable opcode needs a major. Checklist: `RELEASE_CHECKLIST.md` § "Adding a new opcode" |
 
 ---
 
@@ -171,7 +173,7 @@ our source for want of it.
 | `BuiltinRegistry` | Internal | Internal structure; subject to change |
 | `ModuleLoader` | Internal (but stable path) | `load_module_from_source()` / `load_module_from_path()` used internally; no public API contract |
 | `TASK_STEP_BUDGET = 1000` | Mostly Stable | Scheduler fairness parameter; may be tunable in future |
-| Workflow persistence format (`.nodus/graphs/`) | Experimental | JSON format; may change between releases |
+| Workflow persistence format (`.nodus/graphs/`) | Experimental | JSON format; may change between releases. Workflow run records are a separate store: SQLite (`.nodus/workflow_framework.sqlite3`) by default since 6.0.0 (#797), the JSON store with `NODUS_WORKFLOW_STORE_BACKEND=local` |
 | Module cache (`.nodus/cache/`) | Internal | Invalidated by `BYTECODE_VERSION` change |
 | Dependency graph (`.nodus/deps.json`) | Internal | |
 
@@ -192,7 +194,7 @@ our source for want of it.
 | `nodus install` | Mostly Stable | Package manager; registry auth added in v0.9 |
 | `nodus publish` | Mostly Stable | |
 | `nodus login` / `nodus logout` | Mostly Stable | |
-| `nodus workflow` subcommands | Mostly Stable | `runs`, `inspect`, `dead-letters`, `replay`, `migrate-state`, `cleanup` |
+| `nodus workflow` subcommands | Mostly Stable | The list is `nodus workflow --help` (run, list, resume, runs, inspect, cancel, replay, sweep, deliver, migrate-store, cleanup and more, as of 6.1.0) |
 | `nodus lsp` | Experimental | LSP server; hover, go-to-definition, completions |
 | `nodus dap` | Experimental | DAP debug server; breakpoints, stepping, variable inspection, evaluate |
 | `nodus dis` | Internal | Bytecode disassembler; output format not guaranteed |
@@ -208,14 +210,19 @@ our source for want of it.
 | LSP server (`nodus lsp`) | Experimental | LSP 3.17; hover docs, go-to-definition, completions |
 | DAP server (`nodus dap`) | Experimental | Breakpoints, stepping, variable inspection, evaluate (#106 closed v4.0.4) |
 | Server mode (HTTP/FastAPI) | Experimental | Requires `nodus-lang[server]`; protocol not frozen |
-| **nodus-vscode** extension | Experimental | VS Code Marketplace (`MasterplanInfiniteWeave`); v0.1.0 (2026-06-15) |
-| **nodus-jupyter** kernel | Experimental | `pip install nodus-jupyter`; v0.1.0 (2026-06-15) |
-| **nodus-mcp-server** | Experimental | Standalone MCP server; v0.1.0 on GitHub (2026-06-15) |
+| **nodus-vscode** extension | Experimental | VS Code Marketplace (`MasterplanInfiniteWeave`); first released 2026-06-15 |
+| **nodus-jupyter** kernel | Experimental | `pip install nodus-jupyter`; first released 2026-06-15 |
+| **nodus-mcp-server** | Experimental | Standalone MCP server on PyPI; first released 2026-06-15 |
+
+Published versions and channels: `docs/ecosystem/COMPANION_REPOS.md`.
 
 **Tooling drift policy:** The formatter has a CI gate that catches formatting
-regressions automatically. The LSP and DAP do not have equivalent gates —
-both implement AST visitor patterns that must be manually updated when new
-syntax constructs are added to the language.
+regressions automatically, plus tests that fail on a new AST node or field it
+does not render (`tests/test_formatter_completeness.py`,
+`tests/test_formatter_round_trip.py`). The LSP's document indexer has a
+node-level guard too (`tests/test_lsp_step_bodies.py`, #597). The rest of the
+LSP and the DAP have no equivalent — they implement AST visitor patterns that
+must be manually updated when new syntax constructs are added to the language.
 
 **Rule:** Any PR that adds new AST node types (new syntax) must update the
 following tooling surfaces in the same PR or explicitly defer with a filed issue:
@@ -223,9 +230,10 @@ following tooling surfaces in the same PR or explicitly defer with a filed issue
 2. `src/nodus/lsp/server.py` — new node types in the analysis visitor
 3. `src/nodus/dap/server.py` — new control flow nodes that affect stepping behavior
 
-The formatter CI gate (`find . -name "*.nd" | xargs python nodus.py fmt --check`)
-catches formatter drift on every commit. LSP and DAP have no equivalent gate.
-Until gated tests exist for those, this rule is the process guard against drift.
+The formatter CI gate (`python -m tools.check_nd_format`) catches formatter
+drift on every commit. Outside the LSP indexer, LSP and DAP have no equivalent
+gate. Until gated tests exist for those, this rule is the process guard against
+drift.
 
 ---
 
@@ -247,7 +255,7 @@ Until gated tests exist for those, this rule is the process guard against drift.
 
 | Surface | Tier | Notes |
 |---------|------|-------|
-| Eval score (composite weighted, 21 dimensions) | Informational | v4.0.3: 6.3/10 (Stage 5 independent eval, 2026-06-13); not a stability guarantee |
+| Eval score (composite weighted, 21 dimensions) | Informational | Per-version results in `docs/evals/vX.Y.Z/`. v4.0.3: 6.3/10 (Stage 5 independent eval, 2026-06-13); not a stability guarantee |
 | Coverage gate (≥70%) | Internal quality gate | Raised from 60% on 2026-05-31; not a public API commitment |
 | Ruff lint gate | Internal quality gate | |
 | Doc-vs-code gate (nodus_gate) | Internal quality gate | |
@@ -268,11 +276,15 @@ completed all four criteria after the v4.0.3 and v4.0.4 eval cycles. The primary
 remaining experimental surfaces are the v4.0 stdlib modules (`std:http`, `std:tool`,
 `std:identity`, etc.) — these need one more eval cycle before graduation is considered.
 
+**Since then (as of 6.1.0):** compile-to-Python moved from Experimental to Mostly
+Stable in 5.19.0 (#976). No other surface has changed tier; the v4.0 stdlib
+modules are still Experimental.
+
 ---
 
 ## Related documents
 
-- `docs/governance/STABILITY.md` — original stability summary (still valid; this doc supersedes it)
+- `docs/governance/STABILITY.md` — a pointer to this document; it holds no classification of its own
 - `docs/governance/COMPATIBILITY_MODEL.md` — what breaks between versions
 - `docs/governance/RELEASE_GATES.md` — release quality gates
 - `docs/governance/VERSIONING.md` — versioning policy
