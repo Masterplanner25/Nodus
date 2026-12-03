@@ -1082,6 +1082,16 @@ def resolve_with_extensions(base_path: str, import_path: str, tok: Tok | None, m
     )
 
 
+def _is_within(path: str, root: str) -> bool:
+    """Whether the normalised ``path`` is ``root`` or below it."""
+    path_norm = os.path.normcase(os.path.normpath(path))
+    root_norm = os.path.normcase(os.path.normpath(root))
+    try:
+        return os.path.commonpath([path_norm, root_norm]) == root_norm
+    except ValueError:  # different drives
+        return False
+
+
 def resolve_import_path(
     import_path: str,
     base_dir: str,
@@ -1160,21 +1170,19 @@ def resolve_import_path(
             import_error("Invalid std import: path escapes std directory", tok, module_id)
         return resolve_with_extensions(base, import_path, tok, module_id)
 
-    if os.path.isabs(import_path):
-        base = import_path
-    elif import_path.startswith("."):
+    if import_path.startswith("."):
         base = os.path.join(base_dir, import_path)
-        base_norm = os.path.normcase(os.path.normpath(base))
-        root_norm = os.path.normcase(os.path.normpath(project_root))
-        try:
-            if os.path.commonpath([base_norm, root_norm]) != root_norm:
-                import_error(f"Invalid import: path {import_path!r} escapes the project root.", tok, module_id)
-        except ValueError:
-            import_error(f"Invalid import: path {import_path!r} escapes the project root.", tok, module_id)
     else:
+        # An absolute path ignores the root it is joined to.
         base = os.path.join(project_root, import_path)
 
     base = os.path.normpath(base)
+    # Every path form is checked, not only the `./` and `../` ones: a
+    # project-relative path with `..` inside it, or an absolute one, reaches
+    # outside the root just as well. The `.nodus/modules` lookup below joins
+    # the same path, so it is confined by the same check.
+    if not _is_within(base, project_root):
+        import_error(f"Invalid import: path {import_path!r} escapes the project root.", tok, module_id)
     resolved = try_resolve_with_extensions(base)
     if resolved is not None:
         return resolved
