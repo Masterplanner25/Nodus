@@ -4,6 +4,17 @@
 
 ### Fixes
 
+- **#1114: a directory passed to `std:fs` is reported as a directory on
+  Windows too.** Windows raises `PermissionError`, not `IsADirectoryError`,
+  when a directory is opened or removed as a file. `fs.read` and
+  `fs.read_bytes` checked for a directory in that branch, but `fs.write`,
+  `fs.write_bytes`, `fs.append` and `fs.delete` did not. So on Windows they
+  said `permission denied: "d"` for a directory, where Linux said
+  `expected a file, got a directory` (`cannot delete a directory with fs.delete`
+  for `delete`). All six now ask one helper, and a real permission failure
+  still says `permission denied`. The test forces the Windows error, so it
+  runs on CI's Linux runners as well.
+
 - **#1113: an import or re-export of a name that is not exported names the
   file that asked.** Take `import { hidden } from "./base"` or `export { hidden }
   from "./base"`, where `base.nd` does not export `hidden`. The import error took
