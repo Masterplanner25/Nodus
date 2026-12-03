@@ -712,7 +712,7 @@ F4: Fixture default scope "test" confirmed: a counter fixture returns 1 then 2
     (testing/runner.py _take_snapshot).
 F5: `nodus test --help` lists --format as "pretty, plain, auto" but
     `--format json` works (JSON Lines, one object per test plus a summary).
-    The help text omits it. --filter matches a glob OR a substring,
+    The help text omitted it; fixed in #1116. --filter matches a glob OR a substring,
     case-insensitively (testing/discovery.py).
 F6: #1015 (coverage counts lines) shipped in 5.20.0.
 F7: (ADDED section) A test in tests/ importing "../lib" fails with "Invalid

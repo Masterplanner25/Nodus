@@ -713,9 +713,12 @@ _DETAILED_HELP: dict[str, str] = {
         "  --trace-filter STR         Only show trace lines containing STR",
         "  --trace-scheduler          Include scheduler events in trace output",
         "  --trace-events             Include runtime event bus entries in trace output",
+        "  --trace-json               Write runtime events to stdout as JSON lines",
+        "  --trace-file PATH          Write runtime events to PATH (JSON lines unless only --trace-events is given)",
         "  --dump-bytecode            Print compiled bytecode before executing",
         "  --no-opt                   Disable the bytecode optimizer",
         "  --no-compile               Run every function interpreted (compiling hot ones to Python is the default, #173)",
+        "  --compile                  Compile hot functions to Python: the default, accepted; refused with --no-compile",
         "  --project-root PATH        Override the project root directory",
         "  --step-limit N             Abort after N VM instructions",
         "  --time-limit SECS          Abort after SECS seconds of wall time",
@@ -751,6 +754,7 @@ _DETAILED_HELP: dict[str, str] = {
         "",
         "Options:",
         "  --path PATH    Directory to initialize (default: current directory)",
+        "  --project-root PATH  Alias for --path",
         "",
         "Examples:",
         "  nodus init",
@@ -939,7 +943,7 @@ _DETAILED_HELP: dict[str, str] = {
         "",
         "Options:",
         "  --filter PATTERN           Only run tests whose name contains PATTERN",
-        "  --format FMT               Output format: pretty, plain, auto (default: auto)",
+        "  --format FMT               Output format: pretty, plain, json (JSON lines), auto (default: auto)",
         "  --bail                     Stop after the first failing test",
         "  --verbose                  Show each test as it runs",
         "  --quiet                    Show only the summary line",
@@ -1112,23 +1116,30 @@ _DETAILED_HELP: dict[str, str] = {
         "             Resume a previously saved workflow.",
         "  dead-letters [--project-root PATH]",
         "             List dead-lettered workflow runs.",
-        "  runs [--status STATUS] [--workflow NAME] [--execution-kind KIND] [--cursor CURSOR] [--project-root PATH]",
-        "             List workflow framework runs with optional filtering.",
+        "  runs [--status STATUS] [--workflow NAME] [--execution-kind KIND]",
+        "       [--updated-after-ms MS] [--updated-before-ms MS] [--has-retry BOOL]",
+        "       [--has-wait BOOL] [--replay-count-min N] [--limit N] [--offset N]",
+        "       [--cursor CURSOR] [--project-root PATH]",
+        "             List workflow framework runs with optional filtering. BOOL is",
+        "             true/false (also 1/0, yes/no, on/off).",
         "  inspect <graph_id> [--project-root PATH]",
         "             Show a workflow framework run record.",
-        "  cancel <graph_id> [--project-root PATH]",
+        "  cancel <graph_id> | --key KEY [--project-root PATH]",
         "             Cancel a run. Marks it cancelled (terminal); a run owned by",
-        "             another process stops at its next step boundary.",
+        "             another process stops at its next step boundary. --key names",
+        "             a durable coroutine by the key it was spawned with (#912).",
         "  replay <graph_id> [--checkpoint LABEL] [--rearm-only] [--project-root PATH]",
         "             Replay or rearm a dead-lettered workflow run.",
         "  migrate-state [--graph-id ID] [--project-root PATH]",
         "             Rewrite persisted workflow state into the normalized format.",
-        "  sweep [--min-idle-ms N] [--project-root PATH]",
+        "  sweep [--min-idle-ms N] [--rebuild-effects warn|refuse|allow] [--project-root PATH]",
         "             Expire due waits, resume due retries, and adopt orphaned runs",
         "             once. The same sweep `nodus serve` runs in the background --",
         "             point a cron at this to resume work across process lifetimes.",
         "             Rehydration is deliberately explicit: a run record carries the",
         "             program's source, so this compiles and runs it (#499).",
+        "             --rebuild-effects decides a top-level effect met while",
+        "             rebuilding a stored program (#917).",
         "  deliver EVENT_TYPE [--correlation-key K] [--payload JSON] [--all]",
         "                     [--project-root PATH]",
         "             Deliver an external event to the run(s) waiting for it, by",
@@ -1151,6 +1162,8 @@ _DETAILED_HELP: dict[str, str] = {
         "             parent. Snapshots include the run's program source (#499).",
         "             There is no dry run: --dry-run belongs to migrate-store",
         "             and is refused here (#791). Count first to preview.",
+        "",
+        "Every subcommand that takes --project-root also takes --path as an alias.",
         "",
         "Examples:",
         "  nodus workflow run pipeline.nd",
@@ -1205,16 +1218,27 @@ def command_help(command: str) -> str:
             ]
         )
     signature, description = summary
-    return "\n".join(
-        [
-            f"Usage: nodus {signature}",
-            "",
-            description + ".",
-            "",
-            "No detailed option help has been written for this command yet.",
-            "Run 'nodus --help' for the full command list.",
-        ]
-    )
+    lines = [f"Usage: nodus {signature}", "", description + "."]
+    # #1116: the flags come from the table the parser reads, so a command
+    # without hand-written help still lists every option it accepts. It said
+    # only that no option help had been written, hiding them.
+    options = _table_options(command)
+    if options:
+        lines += ["", "Options (from the command table; no descriptions yet):"]
+        lines += [f"  {option}" for option in options]
+    lines += ["", "Run 'nodus --help' for the full command list."]
+    return "\n".join(lines)
+
+
+def _table_options(command: str) -> list[str]:
+    """Each flag `command` parses, `--flag VALUE` for one that takes a value."""
+    entry = COMMANDS[command]
+    with_values, no_values = set(entry.with_values), set(entry.no_values)
+    for sub_with, sub_no in entry.subcommands.values():
+        with_values |= set(sub_with)
+        no_values |= set(sub_no)
+    return [f"{flag} VALUE" if flag in with_values else flag
+            for flag in sorted(with_values | no_values)]
 
 
 def render_help() -> str:
