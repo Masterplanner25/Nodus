@@ -333,11 +333,11 @@ def register(vm, registry) -> None:
                 derive_child_vm(child_vm, rvm)
                 setattr(child_vm, "_caller_vm", rvm)
                 try:
-                    result = child_vm.run_closure(handler, [args])
+                    result = child_vm.run_closure_for(vm, handler, [args])
                 finally:
                     charge_run_bounds(child_vm, rvm)
             else:
-                result = rvm.run_closure(handler, [args])
+                result = rvm.run_closure_for(vm, handler, [args])
         elif callable(handler):
             host_args = _to_host_value(args)
             result = handler(host_args)

@@ -1040,7 +1040,7 @@ Coroutine and concurrency primitives.
 
 | Function | Description |
 |----------|-------------|
-| `sleep(ms)` | Suspend current coroutine for `ms` milliseconds. Returns nil. |
+| `sleep(ms)` | Suspend current coroutine for `ms` milliseconds. Returns nil. Outside a coroutine it refuses as the builtin `sleep` does (`sleep(ms) outside coroutine — wrap your code in spawn(...)`); through 6.1.0 it said `Task yielded during graph execution` (#1112). |
 | — | For an *absolute* deadline rather than a relative delay, see `sleep_until` under [std:loop](#stdloop) — a loop of relative sleeps drifts. |
 | `queue()` | Takes **no arguments**; returns a new channel. A thin alias for `channel()`. |
 | `parallel(tasks)` | Spawn every task in `tasks` and drive until each has settled. Returns nil, *not* a list of results. A failing task is reported and the others still run; `nodus run` then exits 1 (#1117). |

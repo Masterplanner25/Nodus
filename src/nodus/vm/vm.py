@@ -3818,6 +3818,23 @@ class VM:
         # `Coroutine` (the opcode specs install a minimal stand-in).
         return coroutine is None or bool(getattr(coroutine, "top_level", False))
 
+    def run_closure_for(self, asker, closure, args: list):
+        """`run_closure` for a call made by code running on *asker* (#1112).
+
+        The temporary coroutine stands in for top level exactly when the code
+        that made the call was outside any coroutine. A module function called
+        from top level runs on a child VM, and a callback handed back to its
+        caller runs nested in the caller: in both, `sleep`, `recv` and `yield`
+        saw the temporary coroutine, tried to suspend it, and failed with
+        "Task yielded during graph execution" instead of their own "outside
+        coroutine" refusal. Inside a real coroutine those calls do not come here
+        at all -- they run in the coroutine's own loop and can suspend.
+        """
+        return self.run_closure(
+            closure, args,
+            as_top_level=asker is not None and asker.outside_coroutine(),
+        )
+
     def run_closure(self, closure, args: list, workflow_context: dict | None = None,
                     step_authorized: bool = False, as_top_level: bool = False):
         """Run *closure* to completion on this VM, in a nested `execute()`.
@@ -4348,7 +4365,7 @@ class VM:
         """
         def _adv_record(_rec=iterator_record):
             next_fn = _rec.fields["__next__"]
-            result = self.run_closure(next_fn, [_rec])
+            result = self.run_closure_for(self, next_fn, [_rec])
             if result is None:
                 return None, True
             return result, False
@@ -4365,7 +4382,7 @@ class VM:
             if "__iter__" in value.fields:
                 # Call __iter__ synchronously; its return value is the iterator record.
                 iterator_fn = value.fields["__iter__"]
-                iterator_record = self.run_closure(iterator_fn, [value])
+                iterator_record = self.run_closure_for(self, iterator_fn, [value])
                 if isinstance(iterator_record, list):
                     self.stack.append(Iterator.over_list(iterator_record))
                 elif isinstance(iterator_record, Record) and "__next__" in iterator_record.fields:
@@ -4744,7 +4761,7 @@ class VM:
             # through the caller VM, exactly as a proxy would.
             if self._try_enter_foreign_closure(self._caller_module_ctx(), callee, args):
                 return None
-            self.stack.append(self._caller_vm.run_closure(callee, args))
+            self.stack.append(self._caller_vm.run_closure_for(self._caller_vm, callee, args))
             self.ip += 1
             return None
         pycompile_state = self._pycompile
