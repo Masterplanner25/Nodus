@@ -4,6 +4,19 @@
 
 ### Fixes
 
+- **#1106: a cached run checks where each import resolves.** The bytecode
+  cache is keyed on the importing file's path and modification time, and its
+  staleness check followed the modification times of the files the imports
+  had resolved to. Neither changes when a module is added at a path that
+  resolves first. So after one run, a project-local `m.nd` added next to a
+  cached `.nodus/modules/m/`, or a `.nodus/modules/<name>/` copy added after an
+  installed package, was ignored until the importing file was touched. This
+  broke the documented "local always wins". `.nodus/deps.json` now records
+  each import as written next to what it resolved to, and a cached run asks
+  `resolve_import_path` again for each. An unchanged project still runs from
+  the cache. An entry written by an earlier version has no record of the
+  imports, so it recompiles once.
+
 - **#1119: `nodus test` fails a case whose spawned coroutine failed.** A case
   that spawned a coroutine which failed, with nobody waiting on it, was reported
   as passed, and `nodus test` exited 0. The trace was printed above the summary

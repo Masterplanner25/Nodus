@@ -137,9 +137,10 @@ project, it shadows the pip-installed package. This is intentional: a developer
 can drop a local copy of a library into `.nodus/modules/` to override the
 installed version during development.
 
-One exception today: a file that has already run keeps the resolution it
-cached. Add the local copy, then touch the importing file (or change it) so
-the next run resolves again ([#1106](https://github.com/Masterplanner25/Nodus/issues/1106)).
+This holds after a cached run too: each run checks that every import still
+resolves where it did, so a local copy added later is picked up on the next
+run. Through 6.1.0 the cached resolution was kept until the importing file
+changed ([#1106](https://github.com/Masterplanner25/Nodus/issues/1106)).
 
 ---
 
@@ -226,8 +227,10 @@ F1: get_nd_root() as previously written returned the package directory
     site\nodus_example\index.nd)". Fixed to join "nd", as nodus-mcp's nd.py does.
 F2: A bare import name also resolves into the bundled stdlib: import "json"
     works like import "std:json".
-F3: "Local always wins" does not hold after a cached run. Run once (installed
+F3: "Local always wins" did not hold after a cached run. Run once (installed
     copy resolves), then add .nodus/modules/<name>/index.nd: the next run still
     uses the installed copy, until the importing file's mtime changes. Same with
-    a project-local m.nd added after .nodus/modules/m/ was cached. Filed as #1106.
+    a project-local m.nd added after .nodus/modules/m/ was cached. Filed as #1106;
+    fixed after 6.1.0 (deps.json records each import as written, and a cached
+    run re-resolves it).
 -->
