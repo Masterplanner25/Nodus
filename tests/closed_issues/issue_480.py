@@ -141,10 +141,11 @@ workflow w {
     step plan { return [1i, 2i, 3i, 4i] }
     step process each item in plan { sleep(300); return item }
 }
+import "std:runtime" as rt
 fn main() {
-    let started = clock()
+    let started = rt.time_ms()
     let r = run_workflow(w)
-    print(clock() - started)
+    print((rt.time_ms() - started) / 1000.0)
 }
 """
     result = _run(src)
