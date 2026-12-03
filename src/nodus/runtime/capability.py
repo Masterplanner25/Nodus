@@ -22,22 +22,27 @@ here are deliberately named `Capability*` rather than `Policy*` — two things n
 `Policy` in one ecosystem, meaning "operator authority" and "guest authority", is
 a NAME-COL-001 repeat waiting to happen.
 
-## What this stage does and does not do
+## What is implemented, and what is not
 
-Implemented (stages 1–2 of that document's staging):
+This section described stages 1–2 only, and called the decision cascade, the
+floor and deny-by-default "not implemented" long after all three shipped. As of
+6.1.0:
 
-- a policy consulted at **both** chokepoints, defaulting to allow, so nothing
-  changes for anyone who does not set one;
+- a policy consulted at **both** chokepoints, defaulting to allow when none is set;
 - `capability_denied` on the event bus, so a refusal is *recorded* rather than
-  only raised — including for the pre-existing `allow_subprocess=False` style
-  blocks, which until now emitted nothing structured;
-- capability requirements declared per builtin and per host function, so
-  authority is a property of the callable rather than of the runtime.
+  only raised, including for the `allow_subprocess=False` style blocks;
+- capability requirements declared per builtin and per host function
+  (`requires=`), so authority is a property of the callable;
+- the three-valued `CapabilityDecision` (`allow | ask | deny`), where `ask` with
+  no `approval_channel` is `deny`;
+- an unbypassable `Floor` (`DEFAULT_FLOOR`) consulted before any policy;
+- `inherit_authority`, so a VM derived from another carries its authority;
+- deny-by-default in `NodusRuntime`: `allow_subprocess`, `allow_network` and
+  `allow_env` are `False` unless granted (5.0.0, #405). The CLI is unchanged.
 
-Not implemented, and deliberately: the three-valued `allow | ask | deny` cascade
-with its unbypassable floor, layered rule sources, approval caching, attenuation,
-and deny-by-default. Those are where the design questions are, and
-deny-by-default is a compatibility decision rather than an engineering one.
+Not built: layered rule sources, approval caching, and pre/post-call hooks that
+rewrite a call. `docs/governance/CAPABILITY_POLICY_DESIGN.md` is the design input
+for those, and is a record rather than a plan.
 """
 
 from __future__ import annotations
