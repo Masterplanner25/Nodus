@@ -4,6 +4,18 @@
 
 ### Fixes
 
+- **#1111: a named retry policy works.** `retry.call(f, {"name": "..."})` and
+  `@retry(name: "...")` called `resolve_retry_policy(name.upper())`. That
+  function is keyword-only and takes an execution type, not a policy name, so
+  every named policy failed with `resolve_retry_policy() takes 0 positional
+  arguments but 1 was given`. A name now selects one of nodus-retry's named
+  policies, read from the installed package and matched case-insensitively:
+  `flow_node_default`, `agent_low_medium`, `agent_high_risk`,
+  `async_job_default`, `nodus_scheduled_default` and `no_retry`. An unknown
+  name is refused with the known ones listed. A name given together with other
+  fields is refused instead of the fields being dropped. Needs
+  `nodus-lang[retry]`, as `retry.call` always has.
+
 - **#1109: re-throwing a caught error raises that error again.** `throw e` in
   a `catch` treated the error record like any structured value. The outer
   handler got kind `"thrown"`, the record as its payload, and the line and
