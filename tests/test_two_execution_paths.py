@@ -33,7 +33,9 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -272,13 +274,19 @@ class TheDeadlineDiffersTests(unittest.TestCase):
     happens.
     """
 
-    # Busy for 400 ms of wall clock, not for a count of iterations. A count
+    # Busy for 400 ms of elapsed time, not for a count of iterations. A count
     # assumed CPython's speed: PyPy finished the old 400,000-iteration loop
     # inside the 200 ms budget, on #173's first PyPy CI run.
+    #
+    # Timed with `rt.time_ms()`, which is monotonic, not `clock()`, which is the
+    # wall clock (#1132): a forward step of the system clock ended the loop
+    # inside the deadline, and the run printed "finished" on PyPy's CI job
+    # while the same commit passed in the other run.
     BUSY = (
-        "let start = clock()\n"
+        "import \"std:runtime\" as rt\n"
+        "let start = rt.time_ms()\n"
         "let n = 0i\n"
-        "while (clock() - start < 0.4) { n = n + 1i }\n"
+        "while (rt.time_ms() - start < 400.0) { n = n + 1i }\n"
         "print(\"finished\")\n"
     )
 
@@ -295,6 +303,27 @@ class TheDeadlineDiffersTests(unittest.TestCase):
         embedded = NodusRuntime(max_steps=None).run_source(self.BUSY)
         self.assertTrue(embedded.get("ok"), embedded.get("error"))
         self.assertIn("finished", embedded.get("stdout", ""))
+
+    # closes: #1132
+    def test_a_wall_clock_jump_does_not_end_the_loop_early(self):
+        """The flake, made deterministic: the system clock steps forward.
+
+        `time.time` jumps by 1000 s after its first reading. The deadline is on
+        `time.monotonic`, and so is the loop's own measure now, so the run
+        still times out. Measured with `clock()`, the loop ended at once and
+        the run printed "finished" inside the deadline -- the CI failure.
+        """
+        real_time = time.time
+        readings = {"n": 0}
+
+        def stepped_time():
+            readings["n"] += 1
+            return real_time() + (1000.0 if readings["n"] > 1 else 0.0)
+
+        with mock.patch("time.time", stepped_time):
+            result, _vm = runner.run_source(self.BUSY, filename="busy.nd", max_steps=None)
+        self.assertFalse(result.get("ok"), "the loop ended inside the deadline")
+        self.assertIn("timed out", str(result.get("error")).lower())
 
 
 class TheServiceIsAThirdPositionTests(unittest.TestCase):
