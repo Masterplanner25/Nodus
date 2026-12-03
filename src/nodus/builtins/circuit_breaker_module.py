@@ -59,8 +59,8 @@ def register(vm, registry) -> None:
             vm.runtime_error("key", f"No circuit breaker registered with name: {name!r}")
         def _invoke():
             if isinstance(fn_value, _ClosureProxy):
-                return fn_value.caller_vm.run_closure(fn_value._proxied_closure, [])
-            return vm.run_closure(fn_value, [])
+                return fn_value.caller_vm.run_closure_for(fn_value.caller_vm, fn_value._proxied_closure, [])
+            return vm.run_closure_for(vm, fn_value, [])
         try:
             return cb.call(_invoke)
         except CircuitOpenError:

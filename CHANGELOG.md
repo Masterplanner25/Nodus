@@ -4,6 +4,30 @@
 
 ### Fixes
 
+- **#1112: `sleep`, `recv` and `yield` reached through a module call from top
+  level give their own refusal.** Outside a coroutine they refuse with a
+  message saying what to do (`sleep(ms) outside coroutine — wrap your code in
+  spawn(...)`). When they were reached through a module call from top-level
+  code, they failed instead with the internal `Task yielded during graph
+  execution`. Examples: `async.sleep(1)`, a user module's `recv`, and a
+  callback passed to `col.map` or nested in a list. The call runs in a
+  temporary coroutine, which the suspension tried to suspend. #1086 fixed the
+  same thing for the auto-run `main()`. `VM.run_closure_for(asker, ...)` now
+  decides it once: the temporary coroutine stands in for top level exactly
+  when the code that made the call was outside a coroutine. The module call,
+  the closure proxy and the foreign-closure fallback all go through it. So do
+  the builtins that call back into Nodus, which were the same door: an
+  iterator's `__next__`, a tool handler, and `std:retry` and
+  `std:circuit_breaker` callbacks. Inside a coroutine these calls still run in
+  the coroutine's own loop and suspend. A module function called through a
+  variable inside a coroutine still meets the temporary-coroutine error, as
+  before, and the #1050 tests now drive that case.
+
+  **Not additive, text and catchability only.** From top level the error is
+  now the `... outside coroutine` refusal, and like that refusal at top level,
+  a `try` inside the same module call catches it. Before, nothing inside the
+  call could catch it.
+
 - **#1111: a named retry policy works.** `retry.call(f, {"name": "..."})` and
   `@retry(name: "...")` called `resolve_retry_policy(name.upper())`. That
   function is keyword-only and takes an execution type, not a policy name, so

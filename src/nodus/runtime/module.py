@@ -280,7 +280,7 @@ class NodusModule:
         closure = Closure(self.functions[name], [])
         returned = False
         try:
-            result = vm.run_closure(closure, args)
+            result = vm.run_closure_for(caller_vm, closure, args)
             returned = True
             return result
         finally:

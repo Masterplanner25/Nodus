@@ -4642,13 +4642,16 @@ def probe_602_dynamic_runs_in_temporary():
     with tempfile.TemporaryDirectory(prefix="probe1050-", ignore_cleanup_errors=True) as td:
         Path(td, "lib.nd").write_text(lib, encoding="utf-8")
         main = Path(td, "main.nd")
-        src = 'import "./lib.nd" as lib\nprint(lib.suspends())\n'
+        # From inside a scheduled coroutine, through a variable, so the module
+        # call takes the child VM's temporary coroutine. From top level it now
+        # stands in for top level and is the "outside coroutine" refusal (#1112).
+        src = ('import "./lib.nd" as lib\nspawn(fn() {\n    let f = lib.suspends\n'
+               '    print(f())\n})\nrun_loop()\n')
         main.write_text(src, encoding="utf-8")
         result, _ = run_source(src, filename=str(main), max_steps=None, timeout_ms=None,
                                compile_functions=True)
-    assert not result.get("ok"), "a suspension in a module call succeeded"
-    message = (result.get("error") or {}).get("message")
-    assert message == "Task yielded during graph execution", message
+    spawned = [e.get("message") for e in result.get("spawned_errors") or []]
+    assert spawned == ["Task yielded during graph execution"], spawned
     return "allowed outside and in the temporary coroutine, refused in a scheduled one; a suspension is still the interpreter's error"
 
 

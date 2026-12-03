@@ -56,7 +56,7 @@ class _ClosureProxy(Closure):
         self.origin_ctx = capture() if capture is not None else None
 
     def __call__(self, *args):
-        return self.caller_vm.run_closure(self._proxied_closure, list(args))
+        return self.caller_vm.run_closure_for(self.caller_vm, self._proxied_closure, list(args))
 
 
 class Record:

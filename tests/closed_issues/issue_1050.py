@@ -17,6 +17,13 @@ the same call, which never sees a `yield`.
 Held three ways: the function compiles and gives the interpreter's results;
 a suspension under it gives the interpreter's error, through compiled code;
 and a coroutine the scheduler runs still keeps it interpreted.
+
+#1112: from top-level code, the temporary coroutine now stands in for top
+level, so a suspension there is the ordinary "outside coroutine" refusal, which
+a `try` catches as at top level. The temporary-coroutine error is still what a
+module call made *inside* a scheduled coroutine meets when it does not run in
+that coroutine's loop -- here, a module function called through a variable --
+so the suspension tests drive it from there.
 """
 import ast
 import os
@@ -111,6 +118,7 @@ class DynamicFunctionsInModuleCalls(unittest.TestCase):
             "message": error.get("message"),
             "line": error.get("line"),
             "stack": (result.get("errors") or [{}])[0].get("stack"),
+            "spawned": [e.get("message") for e in result.get("spawned_errors") or []],
         }
         return observed, set(allowed_in_temporary), refused
 
@@ -126,24 +134,39 @@ class DynamicFunctionsInModuleCalls(unittest.TestCase):
         self.assertEqual(fast["stdout"], "8995\n")
         self.assertIn("work", allowed)
 
+    @staticmethod
+    def in_a_coroutine(call: str, *, catch: bool = False) -> str:
+        """`call` made inside a scheduled coroutine, through a variable, so the
+        module call takes the child VM's temporary coroutine (#1112)."""
+        body = f"let f = lib.{call}\n    print(f())"
+        if catch:
+            body = (f"try {{\n        let f = lib.{call}\n        print(f())\n    }} catch e {{\n"
+                    f"        print(\"caught by the caller: \" + str(e))\n    }}")
+        return f"spawn(fn() {{\n    {body}\n}})\nrun_loop()\n"
+
     def test_a_suspension_under_it_is_the_interpreters_error(self):
-        fast, allowed, refused = self.assert_same("print(lib.suspends())\n")
-        self.assertFalse(fast["ok"])
-        self.assertEqual(fast["message"], "Task yielded during graph execution")
+        fast, allowed, refused = self.assert_same(self.in_a_coroutine("suspends"))
+        self.assertEqual(fast["spawned"], ["Task yielded during graph execution"])
         self.assertIn("apply", allowed)
         self.assertTrue(refused, "the suspension never reached compiled code")
 
     def test_a_try_in_the_same_call_does_not_catch_it(self):
-        fast, _, refused = self.assert_same("print(lib.suspends_inside_try())\n")
-        self.assertFalse(fast["ok"])
+        fast, _, refused = self.assert_same(self.in_a_coroutine("suspends_inside_try"))
+        self.assertEqual(fast["spawned"], ["Task yielded during graph execution"])
         self.assertNotIn("caught in the same call", fast["stdout"] or "")
         self.assertTrue(refused)
 
     def test_a_try_one_module_call_up_does_catch_it(self):
-        fast, _, _ = self.assert_same(
-            "fn main() {\n    try {\n        print(lib.suspends())\n    } catch e {\n"
-            "        print(\"caught by the caller: \" + str(e))\n    }\n}\nmain()\n")
+        fast, _, _ = self.assert_same(self.in_a_coroutine("suspends", catch=True))
         self.assertIn("caught by the caller: Task yielded during graph execution", fast["stdout"])
+
+    def test_from_top_level_it_is_the_outside_coroutine_refusal(self):
+        # #1112: a module call from top level stands in for top level.
+        fast, _, _ = self.assert_same("print(lib.suspends())\n")
+        self.assertFalse(fast["ok"])
+        self.assertIn("sleep(ms) outside coroutine", fast["message"])
+        fast, _, _ = self.assert_same("print(lib.suspends_inside_try())\n")
+        self.assertIn("caught in the same call: sleep(ms) outside coroutine", fast["stdout"])
 
 
 class WhereADynamicFunctionMayRun(unittest.TestCase):
