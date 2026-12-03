@@ -1,5 +1,11 @@
 Nodus Evolution Policy
 
+**Last reviewed:** 2026-12-03, against 6.1.0. This document states principles. Where it
+touches the binding rules, those live elsewhere and win: what counts as breaking and
+the deprecation lifetime in `COMPATIBILITY_MODEL.md`, the version-number rules in
+`VERSIONING.md` and `docs/release.md`, and per-surface tiers in
+`LANGUAGE_STABILITY_INDEX.md`.
+
 This document defines how the Nodus language and runtime are allowed to evolve over time.
 
 Programming languages naturally accumulate features as they grow. Without clear rules, this process can lead to unnecessary complexity, inconsistent semantics, and breaking changes that damage ecosystem stability.
@@ -56,7 +62,9 @@ do not alter language semantics intentionally
 
 should not break correct programs
 
-are released as patch updates
+are released as patch updates — unless a fix can stop a working setup (a row in
+docs/migration/what-can-stop-working.md), which makes the release a minor (since 5.15.0;
+COMPATIBILITY_MODEL.md §1.2)
 
 Example:
 
@@ -89,7 +97,7 @@ The feature cannot reasonably live in the standard library.
 
 The feature does not complicate the parser excessively.
 
-The feature fits the philosophy described in DESIGN.md.
+The feature fits the philosophy described in docs/language/DESIGN.md.
 
 All new language features must include:
 
@@ -101,7 +109,9 @@ runtime implementation
 
 test coverage
 
-specification updates in LANGUAGE_SPEC.md
+specification updates in docs/language/LANGUAGE_SPEC.md
+
+formatter, LSP and DAP updates for new syntax (LANGUAGE_STABILITY_INDEX.md §7, "Tooling drift policy")
 
 Language Semantics Changes
 
@@ -115,7 +125,7 @@ version increment
 
 migration notes
 
-Breaking changes may only occur in major version releases.
+Breaking changes to Stable surfaces may only occur in major version releases. Experimental surfaces may change in any release, and security fixes that close a sandbox bypass are not held for a major (COMPATIBILITY_MODEL.md §1.2, §6).
 
 3. Versioning Policy
 
@@ -221,11 +231,13 @@ Mark the feature as deprecated
 
 Document the replacement
 
-Allow at least one release cycle before removal
+Allow at least one major version cycle before removal (COMPATIBILITY_MODEL.md §5.2; this line said "one release cycle")
 
 Deprecation warnings should be clear and actionable.
 
 8. Long-Term Direction
+
+(This section predates the current positioning; for what Nodus is for, NODUS_POSITIONING.md and docs/design/v5/00-domain-statement.md win.)
 
 Nodus is evolving toward a scripting runtime designed for:
 

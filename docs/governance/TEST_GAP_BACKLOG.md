@@ -1,13 +1,14 @@
 # Test Gap Backlog
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Working document — triage and update at each release cycle
 **Maintainer:** Shawn Knight (Masterplanner25)
 
 This document tracks known gaps in the test suite. Each item notes the invariant
 or behavior that is not covered, the risk of the gap, and the path to closing it.
 
-See `docs/history/INVARIANT_TEST_MAPPING.md` for the full invariant-to-test mapping.
+The invariant-to-test mapping is `tools/invariant_coverage.json`, checked by
+`nodus_gate --invariants` (`docs/history/INVARIANT_TEST_MAPPING.md` is superseded).
 
 ---
 
@@ -137,7 +138,7 @@ recursion than the default, and the two CLI paths that already behaved correctly
 
 ---
 
-### TG-008: Bytecode cache checksum rejection -- STILL OPEN (verified 2026-09-01)
+### TG-008: Bytecode cache checksum rejection -- STILL OPEN (re-verified 2026-12-03)
 
 **Priority:** Low
 **Invariant:** I-SAND-04
@@ -145,7 +146,9 @@ recursion than the default, and the two CLI paths that already behaved correctly
 **cache-format version change** and **nodus-lang version change**, and
 `tests/test_bytecode_cache_content_key.py` covers the content key (#704). None of them
 writes a cache file with a deliberately corrupt SHA-256 and asserts it is rejected and
-recompiled -- which is the tamper case this entry names.
+recompiled -- which is the tamper case this entry names. Re-checked 2026-12-03: no test
+under `tests/` corrupts a cache file's checksum, and `I-SAND-04` has an empty `tests`
+list in `tools/invariant_coverage.json`.
 
 **Test file to extend:** `tests/test_bytecode_cache.py`
 **Effort:** Small
@@ -178,6 +181,9 @@ implemented (#106, closed 2026-06-06; `dap/server.py` dispatches it to
 are dead and removable. #598 already removed two of its exports
 (`resolve_with_extensions` / `try_resolve_with_extensions`) after nothing outside the
 runtime turned out to consume them, which is evidence for the dead-code reading.
+**Not all of it is dead** (checked 2026-12-03): the module is 546 lines, and
+`lsp/server.py` imports `collect_module_info`, `ensure_project_root` and
+`resolve_import_path` from it.
 
 **The 48% figure is from 2026-05-29 and has not been re-measured.** Do not quote it;
 measure. The coverage gate is **70%** (raised from 60% on 2026-05-31, `--cov-fail-under=70`

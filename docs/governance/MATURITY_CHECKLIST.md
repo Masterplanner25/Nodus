@@ -9,6 +9,14 @@ Nodus is being matured as:
 **Re-score date:** 2026-05-31  
 **Re-score result:** `82-83 / 100` — target exceeded
 
+> **Dated record of the 2026-05-31 re-score; not updated to match the tree, and not
+> re-scored since.** The *Outstanding items* table is stale: every issue it and the
+> unticked items cite — #94, #95, #102, #103, #104, #107–#114 — was closed by
+> 2026-06-06 (checked 2026-12-03 with `gh issue view`), `docs/security/SECURITY_MATRIX.md`
+> and `tests/test_bytecode_golden.py` exist, and the surfaces blocker 1 calls
+> Experimental graduated to Mostly Stable at v4.0.5. Current classification:
+> `LANGUAGE_STABILITY_INDEX.md`.
+
 ---
 
 ## Success Criteria

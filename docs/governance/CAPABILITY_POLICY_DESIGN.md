@@ -8,8 +8,18 @@ Source audits live outside this repo; verdicts on their claims about *Nodus* are
 in [EXTERNAL_AUDIT_LEDGER.md](EXTERNAL_AUDIT_LEDGER.md). This document is about
 their claims about *themselves*, used as design input.
 
-**Status:** design input, not a plan. #405 needs a proposal; this is the material
-to write one from. Nothing here is committed to.
+**Status:** a record of design input written before #405, which closed
+2026-08-17. The text below is as it was then and is not updated to match the tree;
+§1's "all default `True`" and §6's "Nodus has no bypass mode yet" describe the
+pre-5.0.0 runtime. What shipped, checked 2026-12-03 against 6.1.0, is in
+`src/nodus/runtime/capability.py` and `SECURITY_POSTURE.md` §4: both chokepoints
+(builtins and host functions) consult a `CapabilityPolicy`; the decision is
+three-valued (`allow | ask | deny`, and `ask` with no `approval_channel` is `deny`);
+`register_function(..., requires=...)`; `capability_denied` events; an unbypassable
+`Floor` (`DEFAULT_FLOOR`); attenuation for child VMs (`inherit_authority`); and
+deny-by-default for the three capability flags (5.0.0). Not built: layered,
+read-only-tiered rule sources (§5), approval caching (§3.4), and pre/post-call
+hooks that rewrite (§3.5).
 
 ---
 

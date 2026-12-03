@@ -1,13 +1,14 @@
 # Release Gates
 
-**Version:** 4.1.1
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
 This document lists every gate that must pass before a Nodus release is declared
-ready. It is authoritative; `docs/governance/RELEASE_CHECKLIST.md` is the procedural
-companion that walks through execution. This document defines the standards; the
-checklist executes them.
+ready, and defines each gate's standard. **The order the gates run in is not here:**
+it is `.claude/commands/release-sequence.md`, which is the authority for the release
+sequence (`RELEASE_CHECKLIST.md` is now only a pointer to it). In particular, the
+GitHub release is created only after the PyPI upload succeeds.
 
 ---
 
@@ -19,36 +20,40 @@ PYTHONPATH="C:/dev/Coding Language/src" "C:/dev/Coding Language/.venv/Scripts/py
 ```
 
 **Passing criteria:**
-- All tests pass (0 failures, 0 errors)
-- Coverage ≥ 70% (gate: `--cov-fail-under=70`; raised from 60% on 2026-05-31)
-- Coverage run uses `--ignore=tests/test_scheduler_fairness.py` to exclude
-  timing-sensitive scheduler fairness tests; those tests must still pass in the
-  non-coverage run. Known pre-existing flaky test under full-suite load:
-  `test_scheduler_fairness.py::test_long_running_task_rotates_with_budget`.
+- All tests pass (0 failures, 0 errors), under both `pytest` and
+  `python -m unittest discover -s tests` — CI runs both, and they are not
+  interchangeable (root `CLAUDE.md`, "Test suite")
+- Coverage ≥ 70% (gate: `--cov-fail-under=70`; raised from 60% on 2026-05-31). CI's
+  coverage step (`.github/workflows/ci.yml`) is the authority for the exact command;
+  as of 6.1.0 it deselects only
+  `tests/test_task_graph.py::TaskGraphTests::test_worker_death_detection`. The
+  scheduler-fairness flake this section used to name was fixed by #631 (closed).
 
 **Exemptions:** None. The coverage gate cannot be lowered without a TECH_DEBT.md entry
 documenting the reason and a plan to recover.
 
 ---
 
-## Gate 2: Ruff lint
+## Gate 2: Ruff lint and mypy
 
 **Command:**
 ```powershell
-& "C:/dev/Coding Language/.venv/Scripts/python.exe" -m ruff check src/ tests/
+& "C:/dev/Coding Language/.venv/Scripts/python.exe" -m ruff check .
+& "C:/dev/Coding Language/.venv/Scripts/python.exe" -m mypy src/nodus/ --ignore-missing-imports --no-error-summary
 ```
 
-**Passing criteria:**
-- Zero violations in any file you changed
-- Pre-existing violations in `src/nodus/vm/vm.py` (E702),
-  `src/nodus/builtins/time_module.py` (E701, F841),
-  `src/nodus/builtins/encoding_module.py` (F401),
-  `src/nodus/builtins/secrets_module.py` (F401) are known and do not block release
-  if no new violations were introduced
+These are CI's invocations (`.github/workflows/ci.yml`, which pins the ruff version).
+Locally, add `--no-site-packages` to mypy: without it mypy silences errors in
+`src/nodus_lang_workflow/` that CI reports (root `CLAUDE.md`, "Lint gate").
 
-**Exemptions:** When running pre-release, scope to files changed in the release cycle.
-Do not introduce new violations; do not fix pre-existing violations as part of a
-release without separate review.
+**Passing criteria:**
+- Zero ruff violations, tree-wide. The tree is clean (re-checked 2026-12-03 with
+  ruff 0.15.14: `All checks passed!`), so any violation is new. The list of
+  pre-existing violations this gate used to exempt was fixed long ago, and
+  scoping the check to changed files now only hides regressions.
+- mypy clean. Both block merges in CI; ruff passing is not evidence mypy will.
+
+**Exemptions:** None.
 
 ---
 
@@ -61,8 +66,13 @@ PYTHONPATH="C:/dev/Coding Language/src;C:/dev/Coding Language" `
   -m tools.nodus_gate.cli --all
 ```
 
-**Passing criteria:**
-- `--static`: all 133 documented symbols exist in the codebase
+**Passing criteria:** every phase passes. What each phase checks, and why, is in
+`tools/CLAUDE.md`; the phases are those `tools/nodus_gate/cli.py` accepts (`--static`,
+`--runtime`, `--closed-issues`, `--contracts`, `--consumers`, `--shapes`, `--opcodes`,
+`--versions`, `--invariants`, `--flips`, `--open-claims`). The ones with release-specific
+handling:
+
+- `--static`: every documented symbol exists in the codebase
 - `--runtime`: all doc code blocks run without failure (0 failures; allowlist covers
   intentionally non-runnable blocks)
 - `--closed-issues`: all closed-issue regression tests pass
@@ -124,10 +134,10 @@ PYTHONPATH="C:/dev/Coding Language/src;C:/dev/Coding Language" `
   -m tools.nodus_gate.cli --versions
 ```
 
-**Run it twice.** Once as part of `--all` at Gate 1, and again **after the version
+**Run it twice.** Once as part of `--all` at Gate 3, and again **after the version
 bump**. The first run compares prose against the version it already matches and passes
 by construction; only the second can tell you which sentences still quote the version
-you just left. This is the same trap as the `--closed-issues` re-run in Gate 5 — a
+you just left. This is the same trap as the `--closed-issues` re-run in Gate 4 — a
 phase that reports a pass because there was nothing left for it to check.
 
 Claims are declared in `tools/version_claims.json`, not grepped, because *"X is
@@ -148,9 +158,10 @@ An unregistered line is advisory only.
 **Standard (established after the `when` keyword shipped unhighlighted):**
 
 Stage 6's downstream sweep detects drift by hashing published sdists and wheels
-against local source. Anything **not on PyPI is invisible to it** — and two things
-are: `nodus-vscode` (a Marketplace VSIX) and `nodus-run-action` (a GitHub Action).
-Both have shipped stale with nothing to notice.
+against local source. Anything **not on PyPI is invisible to it**. `tools/consumers.json`
+is the list of what is: as of 6.1.0, `nodus-vscode` (a Marketplace VSIX),
+`nodus-run-action` (a GitHub Action) and the GitHub wiki. Each has shipped stale with
+nothing to notice.
 
 **Check:**
 
@@ -230,6 +241,16 @@ the **installed wheel**, not just the dev source.
 2. Install in a clean virtualenv: `pip install dist/nodus_lang-X.Y.Z-py3-none-any.whl`
 3. Run the closed-issue regression tests against the installed wheel
 
+> **Step 3 cannot be done by running this repo's tests from the wheel's venv**
+> (checked 2026-12-03). `tests/conftest.py` inserts `src/` at the front of `sys.path`,
+> and `--closed-issues` runs each test with `src/` on `PYTHONPATH`
+> (`tools/nodus_gate/closed_issues_phase.py`, `use_dev_source=True`, which no caller
+> overrides), so those tests import the source tree whatever is installed. What does
+> exercise the artifact is Gate 10b's probes, run from outside the repo with
+> `--require-installed`, and CI's installed-wheel smoke test
+> (`tests.test_distribution_smoke`). A fix whose regression test matters against the
+> wheel needs a probe in `tests/eval/release_claims_probe.py`.
+
 **Why this gate exists:** v3.0.1 shipped without a fix that was present in source but
 not in the wheel (missing push before PyPI upload). This gate catches that class of error.
 
@@ -282,14 +303,22 @@ CHANGELOG entries.
 
 ---
 
-## Gate 7: README version sync (for major releases)
+## Gate 7: README is final before the tag
 
 **Check:**
-- `README.md` JSON-LD block `"version"` matches the release version
+- Every `README.md` edit is finished before the tag. `pyproject.toml` sets
+  `readme = "README.md"`, so the README is the PyPI project page for that version,
+  permanently.
+- The `**Recent:**` paragraph is *replaced* with this release's, not added above the
+  last one; `tests/test_readme_shape.py` fails if they pile up.
+- Version claims in the README are registered in `tools/version_claims.json` and
+  checked by Gate 3d.
 - `README.md` describes current features accurately (no forward-looking claims as present)
 
-**Exemptions:** Patch and minor releases do not require a full README review, but the
-JSON-LD version field must be updated.
+The README no longer carries a JSON-LD block, so the `"version"` field this gate used to
+check does not exist. Details: `.claude/commands/release-sequence.md`, step 2.
+
+**Exemptions:** Patch and minor releases do not require a full README review.
 
 ---
 
@@ -297,6 +326,10 @@ JSON-LD version field must be updated.
 
 For any release that includes companion library changes, the doc-vs-code gate must
 pass for all affected repos before any of them is published.
+
+For a **nodus-lang** release, the dependents' suites are run by Gate 10 step 0
+(`tools.check_dependent_suites`, registry `tools/nodus_lang_dependents.json`), not by
+the hand commands below. Per-repo test commands: `docs/ecosystem/COMPANION_REPOS.md`.
 
 **Companion library test commands:**
 ```powershell
@@ -313,7 +346,7 @@ PYTHONPATH="C:/dev/Coding Language/src" "C:/dev/Coding Language/.venv/Scripts/py
 
 ## Gate 9: Spec version verification (for companion library releases)
 
-Before any companion library is published to the registry, a final-pass spec check
+Before any companion library is published to PyPI, a final-pass spec check
 must confirm the library implements the version of the spec it claims.
 
 For nodus-mcp: verify against the 2026-07-28 RC (or final, if available)
@@ -325,12 +358,13 @@ This catches spec changes between implementation and release.
 
 ## Gate 10: Pre-publish creator validation
 
-**When:** after the wheel is built (Gate 4 artifacts), before `twine upload` to PyPI.
+**When:** after the tag is pushed and the wheel is built **from the tagged tree**,
+before `twine upload` to PyPI (release-sequence steps 6-9).
 
 **Purpose:** the maintainer actively tries to break the language against a real installed
 wheel — not dev source — with the explicit goal of finding bugs before users do. This is
-adversarial by design. It is different from the post-publish independent eval (Stage 5 /
-Gate 4): that stage evaluates "does this work as a new user would expect?" This gate asks
+adversarial by design. It is different from the post-publish eval (Stage 5): that
+stage evaluates "does this work as a new user would expect?" This gate asks
 "what can I personally make fail?"
 
 **Protocol:**
@@ -381,21 +415,29 @@ Gate 4): that stage evaluates "does this work as a new user would expect?" This 
    > can break a subclass that made the same name a property, and no amount of
    > testing nodus-lang against nodus-lang will reveal it.
 
-1. Build the wheel: `python -m build`
-2. Install in a **clean virtualenv** (not the dev venv):
+1. Build the wheel from the tagged tree. Delete `build/` first, or build in a fresh
+   `git worktree add --detach <dir> vX.Y.Z` (what 5.16.0 through 6.1.0 did), which
+   also proves the wheel holds only tracked files.
+2. Install it into `.venv-validation` (not the dev venv). **Upgrade that venv in place;
+   do not delete and recreate it**: Windows Application Control on the release machine
+   blocks native DLLs it has not seen, and a fresh venv's tests then *skip* while
+   pytest reports success (root `CLAUDE.md`, "The venvs in this directory"):
    ```powershell
-   python -m venv .venv-validation
-   .venv-validation/Scripts/pip install dist/nodus_lang-X.Y.Z-py3-none-any.whl
+   & "C:/dev/Coding Language/.venv-validation/Scripts/python.exe" -m pip install --force-reinstall --no-deps dist/nodus_lang-X.Y.Z-py3-none-any.whl
    ```
-3. Write 8–12 Nodus programs targeting the highest-complexity surfaces. Required
-   categories:
+   The venv already carries the `[http]` extra, which one probe needs (see CI's
+   `probes` job); `--no-deps` leaves it in place.
+3. Run the release-claims probes (**Gate 10b**) from a directory outside the repo with
+   `--require-installed`; the command is in `.claude/commands/release-sequence.md`,
+   step 8b. The probes live in `tests/eval/release_claims_probe.py`; write this
+   release's new ones there **before the tag**. The categories to attack:
    - **Closures and upvalue capture** — nested closures, mutation through outer scope
    - **Coroutines and channels** — spawn/yield/recv sequences, closed-channel behavior
    - **Error handling** — try/catch/finally interaction, throw inside finally, rethrow
    - **Import system** — multi-file imports, circular import detection, alias resolution
    - **Operator and type edge cases** — division by zero, nil coercion, integer vs float arithmetic
    - **Error messages** — are they user-legible or internal garbage? Trigger each error category
-   - **The documented quirks** from `CLAUDE.md §"Nodus language quirks"` — every quirk must
+   - **The documented quirks** in `.claude/commands/nodus-quirks.md` — every quirk must
      behave exactly as documented; any deviation is a bug
    - **At least one workflow or goal execution** if the release touches the orchestration layer
 4. For each failure found, apply the disposition:
@@ -409,7 +451,8 @@ Gate 4): that stage evaluates "does this work as a new user would expect?" This 
 
 **Passing criteria:**
 - No unfiled bugs. Every failure either has a fix committed or a filed issue with a severity label.
-- At least 8 programs executed to completion or to expected failures.
+- Every probe passes against the installed wheel (`--require-installed` exits 2 if the
+  probes resolved the source tree instead).
 - No regressions introduced by any fix made during this stage (Gate 1 reruns after each fix).
 
 **Exemptions:**
@@ -436,11 +479,13 @@ longer matches the shipped CLI.
 
 **Protocol:**
 
-1. Fresh virtualenv, nothing else installed, **no `PYTHONPATH`**:
+1. `.venv-postpublish`, nothing else installed, **no `PYTHONPATH`**, upgraded in
+   place for the same Application Control reason as Gate 10:
    ```powershell
-   python -m venv .venv-postpublish
-   .venv-postpublish/Scripts/pip install nodus-lang==X.Y.Z
+   & "C:/dev/Coding Language/.venv-postpublish/Scripts/python.exe" -m pip install --upgrade nodus-lang==X.Y.Z
    ```
+   The PyPI index lags an upload by minutes; only a successful
+   `pip install nodus-lang==X.Y.Z` proves the publish.
 2. `nodus --version` matches the release.
 3. **Run the README quickstart verbatim** in an empty directory. If the README
    says `nodus init` then `nodus run`, type exactly that and nothing else — the
@@ -494,15 +539,17 @@ invisible from this repository.
    install` resolves against. A cap floated in a companion's `main` but not
    released helps nobody — the check must fail until the companion is republished.
 2. **Content drift — compare the published artifact, not version strings and not
-   git history.** Download each package's sdist (or wheel) from PyPI and hash its
-   `.py` / `.nd` / `.toml` / `.rs` files against the local checkout. Equal hashes
-   mean the publish is current; any difference is unpublished work.
+   git history.** `python -m tools.check_publish_drift` downloads each companion's
+   published sdist and compares its files against the local checkout. Equal content
+   means the publish is current; any difference is unpublished work. It exits 2 on a
+   skip, which is not a pass.
 3. **Uncommitted work in companion checkouts.** `git status` each one. A fix
    written during a release cycle and left in a working tree is the most common
    miss, and the one this stage exists for.
-4. **Editor and CI surfaces.** `nodus-vscode` republishes via a manual VSIX
-   upload; `nodus-run-action` pins a nodus-lang version for reproducible CI.
-   Neither is on PyPI, so neither shows up in step 2.
+4. **Non-PyPI consumers** (`nodus-vscode`, `nodus-run-action`, the wiki). None is
+   on PyPI, so none shows up in step 2; `nodus_gate --consumers` (Gate 3c) reports
+   which need republishing.
+5. Record in `docs/evals/vX.Y.Z/STAGE6_DOWNSTREAM_SWEEP.md`.
 
 > **Do not read dependency ranges by eye.** The v5.0.0 sweep did, and transcribed
 > **five of six** with the upper bound dropped — recording `>=4.0.0` where the
@@ -549,11 +596,10 @@ A failed gate blocks the release. The options are:
 
 1. Fix the failing gate → proceed with release
 2. Document the failure as a known issue in `docs/governance/TECH_DEBT.md` → release
-   with a corresponding GitHub issue tracking the fix (only for non-blocking failures
-   like ruff pre-existing violations)
+   with a corresponding GitHub issue tracking the fix (only for non-blocking failures)
 3. Change the gate criteria → requires a governance discussion and update to this document
 
-Option 2 is only available for non-critical gates. Tests, ruff (new violations), and
+Option 2 is only available for non-critical gates. Tests, ruff, mypy and
 doc-vs-code failures cannot be deferred.
 
 ---
@@ -563,27 +609,28 @@ doc-vs-code failures cannot be deferred.
 | Gate | Applies to | Deferrable? |
 |------|-----------|------------|
 | Test suite | All releases | No |
-| Ruff lint | All releases | Only for pre-existing violations |
+| Ruff lint and mypy | All releases | No |
 | Doc-vs-code | All releases | No |
 | No document calls a closed issue open (3e) | All releases | No |
 | Closed-issue regression | Patch/minor | No |
 | Version sync | All releases | No |
 | CHANGELOG entry | All releases | Minor for trivial patches |
-| README version sync | Major releases | No |
+| README final before the tag | All releases (full review for majors) | No |
 | Companion library tests | Coordinated release | No |
 | Spec version verification | Companion library releases | No |
 | **Pre-publish creator validation** | All releases (abbreviated for security patches) | No |
 | **Post-publish eval (Stage 5)** | All releases | No — runs *after* upload, so it cannot block it; a finding sets the next patch's priority |
 | **Downstream republish sweep (Stage 6)** | All releases | No — companions can be stale independently of this repo |
 
-Both validation stages produce a document in `docs/evals/vX.Y.Z/`:
-`CREATOR_VALIDATION.md` (Gate 10) and `POSTPUBLISH_EVAL.md` (Stage 5). **A release
-is not finished until both exist**, whether or not either found anything.
+Gate 10, Stage 5 and Stage 6 each produce a document in `docs/evals/vX.Y.Z/`:
+`CREATOR_VALIDATION.md`, `POSTPUBLISH_EVAL.md` and `STAGE6_DOWNSTREAM_SWEEP.md`. **A
+release is not finished until all three exist**, whether or not any found anything.
 
 ---
 
 ## Related documents
 
-- `docs/governance/RELEASE_CHECKLIST.md` — procedural checklist (should reference this document)
+- `.claude/commands/release-sequence.md` — the release sequence (authority for order)
+- `docs/governance/RELEASE_CHECKLIST.md` — pointer to the sequence, plus the new-opcode procedure
 - `docs/governance/RELEASE_PLAYBOOK.md` — full release playbook
 - `docs/governance/TECH_DEBT.md` — known gate-adjacent issues

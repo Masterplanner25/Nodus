@@ -1,6 +1,6 @@
 # Ecosystem Boundary
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -51,10 +51,12 @@ The ecosystem does not compete with PyPI's breadth. It does not pursue:
 - General math libraries — linear algebra, statistics, matrices, complex numbers
 
 These belong to the components Nodus orchestrates. The boundary here is the
-LANGUAGE_VISION.md principle: "Orchestration Composes; Capabilities Don't."
+`docs/language/LANGUAGE_VISION.md` principle #6: "Orchestration Composes; Capabilities Don't."
 
-**Note what this does not exclude.** `std:strings` (11 functions) and `std:math`
-(26, including bitwise) are bundled Tier 1 modules and always have been. The
+**Note what this does not exclude.** `std:strings` and `std:math` (including
+bitwise) are bundled Tier 1 modules and always have been. (Their function counts
+are not restated here: this line said 11 for `std:strings`, which had 12 then and
+has 14 now, after `span`/`span_until` in #962.) The
 boundary is against *libraries* of general-purpose breadth, not against a narrow
 capability that happens to touch strings or arithmetic. The last two bullets read
 "full string processing libraries" and "general math libraries" until 2026-09-01,
@@ -124,7 +126,7 @@ Curation criteria, applied at publish time rather than by a registry:
 
 **This section previously said "The registry is not yet operational as of 3.0.2.
 Registry governance will be defined before the v4.0 launch."** v4.0 launched, and
-five minors have shipped since; registry governance was never defined because the
+every release since has shipped without one; registry governance was never defined because the
 ecosystem went to PyPI instead. The membership criterion above read *"is
 distributed through the Nodus registry"*, which **no ecosystem member satisfied**
 — a governing test that every real member failed, for nine releases.

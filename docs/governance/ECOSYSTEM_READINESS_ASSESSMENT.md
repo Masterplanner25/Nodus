@@ -1,6 +1,7 @@
 # Ecosystem Readiness Assessment
 
 **Date:** 2026-06-15 (updated from 2026-06-14)
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Current-state assessment — update at each library release
 **Assessor:** Claude Opus 4.8 (post-publication sweep)
 **Rubric:** `docs/governance/ECOSYSTEM_MATURITY_RUBRIC.md`
@@ -10,13 +11,14 @@
 ## Summary
 
 The Nodus ecosystem is **published, real, and awaiting real-world validation.**
-nodus-lang is at **v6.1.0** (current stable on PyPI). The ecosystem spans **36 standalone
-companion packages** — 37 PyPI projects counting nodus-lang itself — all published under
-Masterplanner25. The coordinated launch is
+nodus-lang is at **v6.1.0** (current stable on PyPI). The standalone companion packages are
+published on PyPI under Masterplanner25; the roster and the project count are
+`docs/ecosystem/README.md`, which says how to re-derive the count (it is not restated here: this
+paragraph and the ecosystem-level section below disagreed, 36 against 33). The coordinated launch is
 complete. No package has yet seen significant real-world traffic; that is the honest
 next frontier.
 
-v4.0.5: stability graduation release — spawn/coroutine/channel and workflow/goal/step
+**As of v4.0.5 (2026-06-15):** stability graduation release — spawn/coroutine/channel and workflow/goal/step
 promoted to Mostly Stable; yield to Stable. Language Stability Index updated.
 Companion tooling: nodus-vscode v0.1.0 (VS Code Marketplace), nodus-jupyter v0.1.0
 (PyPI), nodus-run-action v1.0.0 (GitHub Actions), nodus-adapter-base v0.1.0 (PyPI).
@@ -30,13 +32,13 @@ findings in any eval cycle.
 ## Assessment: nodus-lang (core)
 
 **Current version:** 6.1.0 (published to PyPI 2026-11-30)
-**Previous published:** 3.0.2 (last pre-v4 release)
+**Release history:** `CHANGELOG.md`
 
 | Dimension | Level |
 |-----------|-------|
 | Architectural coherence | **Coherent** — orchestration DSL identity well-defined; design decisions documented across 17 Phase 0 and 13 Phase 1 design docs |
 | Implementation completeness | **Complete for v4.0 scope** — core language, VM, embedding API, coroutine scheduler, goals/workflows DSL, AI-native stdlib, full security sandbox all shipped |
-| Operational readiness | **Published and gate-validated** — CLI, embedding API, 2,839 tests (coverage last measured at 76.8% on 2026-08-07, so a floor rather than a current reading), lint gate, doc-vs-code gate, Gate 10 creator validation all pass. Not yet proven under real production traffic. |
+| Operational readiness | **Published and gate-validated** — CLI, embedding API, the test suite (CI runs both `unittest` and `pytest`; coverage last measured at 76.8% on 2026-08-07, so a floor rather than a current reading), lint gate, doc-vs-code gate, Gate 10 creator validation all pass. Not yet proven under real production traffic. |
 | Stability commitment | **Beta classifier (PyPI)** — stable surfaces documented in LANGUAGE_STABILITY_INDEX.md; classifier upgrade to Production/Stable deferred until two consecutive minor releases with clean evals |
 | Publication status | **Published** — v6.1.0 live on PyPI |
 
@@ -45,18 +47,21 @@ findings in any eval cycle.
 **Honest assessment:**
 - Core language (syntax, VM, embedding API) is stable and production-usable for
   scripting, automation, and agent orchestration within its design scope
-- Goals, workflows, and coroutines are implemented and tested; APIs are stable but
-  haven't completed the formal stability graduation process — treat as supported-experimental
-- Three patch release cycles (4.0.1, 4.0.2, 4.0.3) resolved all eval-identified bugs with no
+- Goals, workflows, and coroutines graduated to **Mostly Stable** at v4.0.5. Surfaces built on
+  them since — `goal … over …`, durable coroutines, `NodusRuntime.new_vm()`/`sweep()` — are
+  Experimental. `LANGUAGE_STABILITY_INDEX.md` is the classification; this bullet said
+  "treat as supported-experimental" until 2026-12-03
+- As of 4.0.3, three patch release cycles (4.0.1, 4.0.2, 4.0.3) resolved all eval-identified bugs with no
   CRITICAL findings; the baseline is trustworthy
-- Known identified consumer: aindy-runtime (pinned at 3.0.2; upgrade path to 4.0.3 is
-  a single pin change — embedding API is backward compatible)
+- Known identified consumer: aindy-runtime, third party (it reported #441–#444 and found #445).
+  Its local checkout pins `nodus-lang==6.1.0`, checked 2026-12-03; this line said "pinned at
+  3.0.2" until then
 
 ---
 
 ## Assessment: nodus-mcp
 
-**Current version:** 0.1.0 (published to PyPI)
+**Version assessed:** 0.1.0, on 2026-06-15. The published version is what `tools/check_publish_drift.py` reports.
 
 | Dimension | Level |
 |-----------|-------|
@@ -78,8 +83,8 @@ findings in any eval cycle.
 
 ## Assessment: nodus-a2a
 
-**Current version:** 0.1.0 (published to PyPI — **the AgentCoordinator layer**,
-not the wire-protocol adapter)
+**Version assessed:** 0.1.0 (published to PyPI — **the AgentCoordinator layer**,
+not the wire-protocol adapter). The published version is what `tools/check_publish_drift.py` reports.
 **Note:** Local `C:\dev\nodus-a2a` and the published `nodus-a2a` package are both
 the AgentCoordinator (23 tests, no nodus-lang dep). The original A2A
 **wire-protocol** adapter (180 tests) now has its own repo,
@@ -110,7 +115,7 @@ survived only in its history (commit `10746ce`). Corrected 2026-08-06.
 
 ## Assessment: nodus-sdk
 
-**Current version:** 0.1.0 (published to PyPI)
+**Version assessed:** 0.1.0, on 2026-06-15. The published version is what `tools/check_publish_drift.py` reports.
 
 | Dimension | Level |
 |---|---|
@@ -126,7 +131,7 @@ entry point for the full ecosystem.
 
 ## Assessment: nodus-store-sql
 
-**Current version:** 0.1.0 (published to PyPI)
+**Version assessed:** 0.1.0, on 2026-06-15. The published version is what `tools/check_publish_drift.py` reports.
 
 | Dimension | Level |
 |---|---|
@@ -141,7 +146,7 @@ is the dev-time bootstrap; production teams manage migrations independently.
 
 ## Assessment: nodus-vscode (VS Code extension)
 
-**Current version:** 0.1.0 (published to VS Code Marketplace 2026-06-15)
+**Version assessed:** 0.1.0 (first published to the VS Code Marketplace 2026-06-15). The published version is recorded in `tools/consumers.json`.
 **Source:** `github.com/Masterplanner25/nodus-vscode`
 **Publisher:** `MasterplanInfiniteWeave`
 
@@ -166,13 +171,14 @@ is the dev-time bootstrap; production teams manage migrations independently.
 
 ## Ecosystem-level assessment
 
-**Is the Nodus ecosystem real?** Yes. 33 PyPI projects exist as real GitHub repos with real
-implementations, real tests, and real design documentation. All are published to PyPI.
+**Is the Nodus ecosystem real?** Yes. The companion packages listed in `docs/ecosystem/README.md`
+are real repos with real implementations, real tests, and real design documentation, and the
+ones that table marks published are on PyPI.
 
 **Is the Nodus ecosystem mature?** Partially. The codebase and test coverage are solid.
 No package has yet been proven under real production traffic. aindy-runtime is the
-identified first real-world consumer; that upgrade (3.0.2 → 4.0.3) will be the first
-production validation.
+identified first real-world consumer, and has since upgraded (see above); no production-traffic
+result is recorded here.
 
 **Is the ecosystem architected well?** Yes. The protocols-are-adapters commitment is
 sound. The three-tier ecosystem model is clear. AI-native primitives (Phase 6) make
@@ -180,12 +186,12 @@ execution identity, idempotency, syscall dispatch, and reliability patterns firs
 language features rather than optional library wiring.
 
 **What does the ecosystem prove today?**
-- That Nodus is published, installable, and gate-validated (1,798 tests, Gate 10 pass)
+- That Nodus is published, installable, and gate-validated (Gate 10 creator validation each release; record linked below)
 - That the embedding API is stable enough for real-world consumer integration
 - That MCP, A2A, agent, workflow, memory, auth, observability, and extension patterns
   all compose cleanly on the Nodus runtime
 - That a unified SDK (`nodus-sdk`) can auto-wire the ecosystem with a single install line
-- That four patch release cycles have resolved all identified bugs with no CRITICAL findings
+- That, as of v4.0.5, the patch cycles since 4.0.0 had resolved every bug their evals identified, with no CRITICAL findings
 - That first-party IDE tooling (VS Code extension, all four phases) is complete and working
 
 **What does the ecosystem not yet prove?**
@@ -197,13 +203,13 @@ language features rather than optional library wiring.
 
 ## Remaining gaps (post-publication)
 
-1. **Real-world traffic** — no package has been used in a real production system yet;
-   aindy-runtime upgrade is the near-term validation event
+1. **Real-world traffic** — no package's use in a real production system is recorded here;
+   aindy-runtime has upgraded (its checkout pins 6.1.0), but no traffic result is recorded
 2. **PyPI classifier** — still `4 - Beta`; upgrade to `5 - Production/Stable` requires
    two consecutive minor releases with clean evals (policy in `docs/release.md`)
 3. **OAuth in nodus-mcp** — deferred to v0.2; limits use against production MCP servers
 4. **nodus-a2a Task lifecycle** — deferred to v0.2; limits multi-turn A2A use cases
-5. **Performance at scale** — Python interpreter ceiling (on the order of 1M instr/sec on CPython, no JIT; PyPy ~16× on long runs; re-derive with `tools/benchmark_runtime.py`);
+5. **Performance at scale** — Python interpreter ceiling (on the order of 1M instr/sec on CPython, no JIT; PyPy ~16× on long runs). The figure predates compile-to-Python, on by default since 5.19.0 (#976); re-derive with `tools/benchmark_runtime.py`;
    acceptable for orchestration use cases, not for high-throughput compute (LIMITS-001)
 
 ---

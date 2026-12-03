@@ -1,6 +1,10 @@
 ﻿# Nodus Roadmap
 
-Nodus Roadmap
+**Last reviewed:** 2026-12-03, against 6.1.0
+**Status:** Working document. Most of it is the pre-2.x roadmap, kept as a record of what each
+phase planned and delivered; inline notes say where a "planned" item later shipped. It is not a
+schedule. What each release did is `CHANGELOG.md`; what is in flight is `CHANGELOG.md`'s
+`[Unreleased]` section and the issue tracker.
 
 This document outlines the development direction of the Nodus language and runtime.
 
@@ -19,17 +23,25 @@ Nodus is evolving as a bytecode-based scripting runtime designed for automation 
 
 ## Active Development
 
-Current release: **v4.1.1** (2026-08-05). See root `CHANGELOG.md` for full history.
+As of 6.1.0 (published 2026-11-30). See root `CHANGELOG.md` for full history.
 
-Open milestones:
-- **v4.1** — Substantive new feature addition required; patch (4.0.x) track for bug fixes only.
-- **v5.0** — Tier 2/3 infrastructure and AI-agent runtime libraries (see LIBRARY_ECOSYSTEM.md).
+This section said *"Current release: v4.1.1"* and listed open `v4.1` and `v5.0` milestones
+until 2026-12-03, twenty-odd releases later. **Milestones are not used** (decided
+2026-08-26, all closed): release scope is `CHANGELOG.md`'s `[Unreleased]` section. The
+5.x line ran from 5.0.0 (2026-08-17) to 5.21.0; 6.0.0 (2026-11-28) was a flip-only major
+(seven staged flips and the D2/D3 removals, reasoning in `V6_0_PLAN.md`). The staged-flip
+register, `src/nodus/support/staged_flips.json`, targets 7.0.0 and holds no pending flips
+as of 6.1.0.
 
-Language now includes: coroutines, channels, goals/workflows/steps, AI-native stdlib
-(std:identity, std:effects, std:memory, std:sys, std:retry, std:circuit_breaker), full
-sandbox, embedding API (NodusRuntime), and 36 published ecosystem packages. See CHANGELOG.md.
+Language now includes: coroutines (durable coroutines since 5.16.0, Experimental), channels,
+goals/workflows/steps, AI-native stdlib (std:identity, std:effects, std:memory, std:sys,
+std:retry, std:circuit_breaker), full sandbox with deny-by-default embedding (5.0.0),
+embedding API (NodusRuntime), and compile-to-Python for hot functions (on by default since
+5.19.0). The ecosystem roster and count are `docs/ecosystem/README.md`.
 
 ## Released Versions
+
+This list stops at 2.1.0. Later releases are in `CHANGELOG.md` only; it is not restated here.
 
 ### 2.1.0 — Bug Fixes and Language Completeness (2026-05-24)
 - New builtins: `has_key(map, key)` (O(1) map membership), modulo operator `%`, scientific notation literals.
@@ -136,6 +148,7 @@ sandbox, embedding API (NodusRuntime), and 36 published ecosystem packages. See 
 - ✅ Module bytecode unit format and bytecode version headers — Shipped in v0.7.0 — marshal format with NDSC magic bytes (b'NDSC'), version byte, and SHA-256 source integrity header. See src/nodus/runtime/bytecode_cache.py and test_bytecode_version_mismatch.
 - ✅ Minimal runtime module objects and debugger MVP — Shipped in v0.4.x as planned. DAP stdio server, breakpoints, stepping, stack traces, and variable scopes are all implemented and tested. See docs/tooling/DAP.md and test_dap_server.
 - ⚠️ Semver parsing and lockfile format groundwork — Groundwork shipped — semver parsing, lockfile format, and local package resolution are implemented and tested (test_packages). Registry-backed remote resolution and publishing remain open. Tracked as primary v0.8 blocker in the v0.8 milestone section.
+  *Later: remote resolution shipped in 0.8.0 and publishing in 0.9.0 (see Version 0.8 / 0.9 below).*
 
 ## Compatibility / Deprecations
 Removed at 6.0.0 (D2, D3), after warning for years:
@@ -143,7 +156,7 @@ Removed at 6.0.0 (D2, D3), after warning for years:
 - `tiny_vm_lang_functions.py` compatibility shim.
 - `language.py` / `language.bat` legacy launchers.
 - `NodusRuntime._last_vm` (use `active_vm()`).
-- See `COMPATIBILITY.md` for timeline details.
+- See `DEPRECATIONS.md` and `docs/migration/v6.0-staged-flips.md`. (`COMPATIBILITY.md`'s release timeline is frozen at v5.2.0, #991, and does not cover these removals.)
 
 
 Near-Term Architecture Milestones
@@ -275,13 +288,13 @@ binds, it does not copy. Stated in `docs/guide/types-and-values.md` §6 and pinn
 by `tests/test_container_aliasing.py`; the reasoning, and why the rule is
 documented rather than changed, is in `docs/design/v5/09-container-aliasing.md`.
 
-Still open, and now two separate things rather than one line:
+Both follow-ups shipped in 5.13.0 (#814 and #822 are closed):
 
-- a `copy(value)` surface — recommended in that design doc, not built. A record
-  cannot be copied generically today at all, since `keys()` refuses a record.
-- **#822** — a workflow `state` cell holds a live reference, so a step can change
-  it without writing to it and the write-conflict checks never see it. That is
-  the "cloning workflow state safely" half of this item, and it is a defect.
+- a `copy(value)` surface — **built in 5.13.0**: `copy(value)` deep-copies a list,
+  map or record (#814).
+- **#822** — a workflow `state` cell held a live reference, so a step could change
+  it without writing to it and the write-conflict checks never saw it. **Fixed in
+  5.13.0**: a `state` cell now owns its value.
 
 Sandboxing
 
@@ -295,6 +308,8 @@ output limits
 
 Expose configurable runtime limits for embedded environments.
 
+*Later: a memory bound, `NodusRuntime(max_memory_mb=...)`, shipped in 5.10.0 (#160, closed).*
+
 Coroutine Scheduler Improvements
 
 Planned improvements:
@@ -304,6 +319,8 @@ cooperative fairness
 basic priority queues
 
 bounded message queues
+
+*Later: channels take a `maxsize` bound (#175, 4.0.1). Priority queues are not built as of 6.1.0.*
 
 Runtime Service APIs
 
@@ -401,6 +418,12 @@ Combine common instruction sequences into single instructions.
 Example:
 
 PUSH_CONST + STORE
+
+*Later: three fused instructions (`JUMP_IF_LOCAL_NE_CONST`, `ENTER`, `LOAD_LOCAL_FIELD`) shipped
+in 5.17.0 with `BYTECODE_VERSION` 5 (#969), stable from 5.19.0. 5.19.0 also turned on
+compile-to-Python for hot functions by default (#976); design in
+`docs/design/throughput/01-compile-to-python.md`.*
+
 4. Register VM Conversion (Long-Term)
 
 Large architectural rewrite with uncertain gains in Python.
@@ -427,6 +450,10 @@ By default:
 
 types produce warnings, not errors.
 
+*Later: optional type annotations exist and are checked by `nodus check`, which reports a
+mismatch as a `Type error` and exits 1 — not a warning. They never change runtime behaviour.
+`LANGUAGE_SPEC.md` § Static Types is the authority (Experimental).*
+
 Tooling Roadmap
 
 Order of implementation:
@@ -449,7 +476,7 @@ Language Server Protocol (LSP)
 
 ✅ LSP server with diagnostics, completion, hover, and go-to-definition
 
-IDE integration via VS Code extension
+IDE integration via VS Code extension — ✅ `nodus-vscode`, published on the VS Code Marketplace
 
 Packaging and Ecosystem
 
@@ -525,6 +552,11 @@ proves the language can support complex systems
 
 The initial bootstrap compiler does not need to be optimized; correctness and clarity are the primary goals.
 
+*Later: `examples/selfhost/` holds a lexer, parser, compiler and optimizer written in Nodus
+(the lexer and parser first shipped in 5.17.0), checked against the Python frontend. #173,
+the throughput issue that blocked bootstrapping, is closed. The Python
+compiler remains the one `nodus` runs.*
+
 Version Timeline
 
 Version 0.4
@@ -535,7 +567,7 @@ Focus:
 
 ✅ debugger MVP
 
-registry package resolution
+✅ registry package resolution (shipped in 0.8.0)
 
 Version 0.5
 
@@ -628,6 +660,7 @@ Goals:
 ## v0.9.x (patch — planned)
 - Fix pre-existing timing sensitivity in `test_task_reassignment_after_worker_failure`
   (background thread polling window occasionally missed under full-suite concurrency).
+  *Later: fixed 2026-09-06 (#728, closed); `tests/CLAUDE.md` records the cause.*
 
 Version 1.0
 
@@ -716,11 +749,13 @@ All v1.0 goals complete:
 
 ## v1.0.x — Patch releases (planned)
 
-- `.ndignore` support for `nodus publish` (package authors control archive contents)
-- Memory limit sandbox option (the one gap in production sandboxing)
-- `try { } finally { }` without `catch` — syntax convenience (post-v1.0)
+What happened to each, as of 6.1.0:
+
+- `.ndignore` support for `nodus publish` (package authors control archive contents) — **not built**; still a "future consideration" in `docs/tooling/PACKAGE_MANAGER.md`
+- Memory limit sandbox option (the one gap in production sandboxing) — **shipped in 5.10.0** as `max_memory_mb` (#160)
+- `try { } finally { }` without `catch` — syntax convenience (post-v1.0) — **shipped in 5.4.0** (#415)
 - `YIELD_VALUE` / `SEND` opcode if send-value coroutines become a user requirement
-- Typed / pattern-matched `catch` (post-v1.0 exception model extension)
+- Typed / pattern-matched `catch` (post-v1.0 exception model extension) — **not built**; `match` (4.1.0) on `err.kind` inside a `catch` is the available form
 
 ---
 
@@ -755,6 +790,9 @@ Distributed Task Runtime (Experimental)
 Possible but requires significant runtime changes.
 
 Strategic Identity
+
+The governing statement of what Nodus is, and is not, is `NODUS_POSITIONING.md`; where this
+paragraph and that document differ, that document wins.
 
 Nodus is primarily an automation scripting and orchestration runtime, not a general-purpose application language.
 

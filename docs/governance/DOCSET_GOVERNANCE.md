@@ -1,6 +1,6 @@
 # Docset Governance
 
-**Last reviewed:** 2026-09-01, against 5.9.0
+**Last reviewed:** 2026-12-03, against 6.1.0
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -171,6 +171,12 @@ Each companion library must have at minimum:
 - `CHANGELOG.md` — version history
 - `docs/governance/TECH_DEBT.md` — open items
 
+**As of 2026-12-03 this minimum is not met, and nothing checks it.** Of the fourteen
+checkouts in `docs/ecosystem/COMPANION_REPOS.md`, all have a `README.md`, eleven have a
+`CHANGELOG.md` (not `nodus-store-sql`, `nodus-workflow-ai`, `nodus-jupyter`), and two have
+a `docs/governance/TECH_DEBT.md` (`nodus-mcp`, `nodus-a2a-wire`). Read the list as the
+intended shape, not as a description of the repos.
+
 Optional but recommended:
 - Design docs in `docs/design/`
 - Operational guide
@@ -187,7 +193,8 @@ Maintainers are responsible for:
   non-runnable blocks, and removing stale ones when blocks are fixed
 
 **Know what it cannot see.** The gate checks that documented symbols exist
-(`--static`) and that documented code runs (`--runtime`). It cannot check that a
+(`--static`) and that documented code runs (`--runtime`), plus the registers its other
+phases read (`tools/CLAUDE.md` lists them). It cannot check that a
 *classification*, a *list*, or a *procedure* is still true — which is the whole
 class of error the 2026-09-01 review of this document and six others found. Prose
 that restates something the code owns is unguarded by construction, so the
@@ -200,6 +207,6 @@ must appear in prose, register it in `tools/version_claims.json` so
 ## Related documents
 
 - `docs/governance/DOCSET_INDEX.md` — document map and precedence
-- `docs/history/docset-sweep-2026-05-29/DOCSET_STATUS_AUDIT.md` — per-document status
-- `docs/history/docset-sweep-2026-05-29/DOCSET_CHANGELOG.md` — history of docset changes
-- `docs/history/HIGH_CONFLICT_DOC_RECONCILIATION_PLAN.md` — conflict resolution plan
+- `docs/history/docset-sweep-2026-05-29/DOCSET_STATUS_AUDIT.md` — per-document status as of the 2026-05-29 sweep (frozen)
+- `docs/history/docset-sweep-2026-05-29/DOCSET_CHANGELOG.md` — the 2026-05-29 sweep's change log (frozen; see above)
+- `docs/history/HIGH_CONFLICT_DOC_RECONCILIATION_PLAN.md` — conflict resolution plan, closed 2026-08-07
