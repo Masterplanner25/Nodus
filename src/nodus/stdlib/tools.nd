@@ -6,8 +6,16 @@ fn available() {
     return tool_available()
 }
 
+// #1108: the runtime's own tools, the registry `execute`, `available` and
+// `describe` answer from. It called `tool_has`, which looks in the `std:tool`
+// registry, so a name `has` said was there could be unknown to `execute`, and
+// `has("nodus_ast")` was false while `available()` listed it. Asked through
+// `describe`, so the two cannot disagree.
 fn has(name) {
-    return tool_has(name)
+    if (type(name) != "string") {
+        return false
+    }
+    return tool_describe(name) != nil
 }
 
 fn describe(name) {

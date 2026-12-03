@@ -91,7 +91,7 @@ releases are recorded in CHANGELOG.md and the relevant eval reports.
 | `std:loop` | Experimental | Added v5.11.0 (#182). Timers a program drives itself: `now`, `deadline`, `at`, `run_after`, `every`, `until`. Written in Nodus over `sleep_until` and `runtime_time()`. Missing from this table until #1098 |
 | `std:runtime` | Experimental | Introspection — `typeof`, `fields`, `fn_arity`, `stack_depth`, `tasks`, `scheduler` |
 | `std:utils` | Experimental | `clamp`, `coalesce`, `get` |
-| `std:tools` / `std:agent` | Experimental | Adapters for tools/agents registered by the embedding host; `agent.call_async` added v4.1.0 (#294) |
+| `std:tools` / `std:agent` | Experimental | `std:tools`: Nodus's four built-in tools (`nodus_execute`, `nodus_check`, `nodus_ast`, `nodus_dis`); host- and script-registered tools are `std:tool`'s. `std:agent`: agents registered by the embedding host; `agent.call_async` added v4.1.0 (#294) |
 | `std:bool` | Experimental | Single export `equal(value, bool_value)` |
 | Legacy `.tl` extension | Removed | Removed at 6.0.0 (D2); warned on use from 1.x. A `.tl` file or import is refused, naming the rename |
 
