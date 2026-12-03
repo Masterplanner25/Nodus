@@ -974,14 +974,19 @@ def _print_runner_answer(result: dict) -> int:
 
     One function for every command of that shape (resume, goal resume,
     replay), so the check cannot be added to one and missed by another.
+
+    #1110: the runner now decides that itself -- a refused answer makes its
+    outer `ok` false, with the answer kept under `result` -- so this exits by
+    the outer `ok` alone and prints the answer whenever there is one.
     """
+    answer = result.get("result")
+    if isinstance(answer, dict):
+        _json_print(answer)
+        return 0 if result.get("ok", False) else 1
     if not result.get("ok", False):
         _print_error(result)
         return 1
-    answer = result.get("result")
     _json_print(answer)
-    if isinstance(answer, dict) and answer.get("ok") is False:
-        return 1
     return 0
 
 

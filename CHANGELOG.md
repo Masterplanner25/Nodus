@@ -4,6 +4,24 @@
 
 ### Fixes
 
+- **#1110: a refused resume, replay, goal resume or graph resume is a failed
+  result.** The workflow runner answers a refused call by *returning*
+  `{"ok": false, "error": ...}`. Examples are a run that does not exist, a
+  checkpoint alone on a waiting run, a payload that fails its schema, and a
+  run another process has claimed. `nodus.tooling.runner` wrapped that answer
+  in a success result, so the caller saw an outer `ok: true` with the refusal
+  nested in `result`. Anything that checked `ok` read a refused resume as one
+  that worked: `nodus serve`'s `/workflow/resume`, `/workflow/replay`,
+  `/goal/resume` and `/graph/resume`, and every embedder of the module. Only
+  the CLI looked inside (#920). The runner now makes that decision once. The
+  outer `ok` is `false`, `error` is a `workflow_error` with the refusal's
+  message, and the answer stays under `result`. The CLI prints the same JSON
+  and exits 1 as before.
+
+  **Not additive.** A client that checked the outer `ok` now sees `false` for
+  a refusal, where it saw `true`. A client that read `result["result"]["ok"]`
+  is unaffected.
+
 - **#1106: a cached run checks where each import resolves.** The bytecode
   cache is keyed on the importing file's path and modification time, and its
   staleness check followed the modification times of the files the imports

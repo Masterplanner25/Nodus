@@ -674,7 +674,10 @@ workflow demo {
                     event_type="approval.denied",
                     correlation_key="req-55",
                 )
-            self.assertTrue(resumed.get("ok"))
+            # #1110: a refused resume is a failed result; it was an outer
+            # ok: True with the refusal nested. The answer stays in `result`.
+            self.assertFalse(resumed.get("ok"))
+            self.assertEqual(resumed["error"]["kind"], "workflow_error")
             self.assertFalse(resumed["result"].get("ok"))
             self.assertIn("mismatch", resumed["result"]["error"])
 
@@ -779,7 +782,10 @@ workflow demo {
                     event_type="approval.granted",
                     correlation_key="req-expired",
                 )
-            self.assertTrue(resumed.get("ok"))
+            # #1110: a refused resume is a failed result; it was an outer
+            # ok: True with the refusal nested. The answer stays in `result`.
+            self.assertFalse(resumed.get("ok"))
+            self.assertEqual(resumed["error"]["kind"], "workflow_error")
             self.assertFalse(resumed["result"].get("ok"))
             self.assertIn("Wait timeout expired", resumed["result"]["error"])
             record = runner.get_run(graph_id)
