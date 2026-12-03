@@ -4,6 +4,24 @@
 
 ### Fixes
 
+- **#1116: `--help` lists every option a command accepts.** The parser reads
+  its flags from the command table in `cli/commands.py`, while the help is
+  written by hand beside it. Nothing checked that every accepted flag was in
+  the help, and they had drifted. These all worked but were not listed:
+  - `nodus workflow cancel --key`, which names a durable coroutine;
+  - `workflow sweep --rebuild-effects`;
+  - four `workflow runs` filters;
+  - the `--path` alias on store subcommands;
+  - `run --trace-json`, `--trace-file` and `--compile`;
+  - `init --project-root`.
+
+  `nodus test --format json` was also missing from the format list. Commands
+  with no hand-written help said only that none had been written; they now
+  list the flags from the table. A new test checks that every declared flag
+  of every visible command appears in its help. The one exception is
+  `check`'s trace flags, which `check` declares only so it can refuse them by
+  name. The other two directions of this check already existed.
+
 - **#1115: a module's exports enumerate in sorted order.**
   `rt.module_fields(m)` listed a module's exports in an order that changed
   from run to run, such as `["clamp", "get", "coalesce"]` and then

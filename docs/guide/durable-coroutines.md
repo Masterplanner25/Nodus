@@ -614,7 +614,9 @@ F8 "New in the release after 5.15.1" was 5.16.0 (CHANGELOG [5.16.0]); the
    stability index row said "New after 5.15.1" too; it now says 5.16.0.
 F9 `nodus workflow --help` does not list `cancel --key` (it is accepted:
    cli/commands.py), and its cancel line says a run "stops at its next step
-   boundary", which is the workflow wording, not the coroutine one. Filed as #1116.
+   boundary", which is the workflow wording, not the coroutine one. Fixed in
+   #1116: the help shows `cancel <graph_id> | --key KEY` and says what --key
+   names.
 F10 A refused checkpoint inside a coroutine (custom.nd) prints the error but
    `nodus run` exited 0, as for any failed spawned coroutine. Fixed in #1117:
    it exits 1.
