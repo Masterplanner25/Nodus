@@ -476,5 +476,8 @@ F-NOAS (ADDED): the no-'as' hint, see F28.
 F-REEXPORT: re-exporting a name the source does not export fails with
   "Import error at <abs>/base.nd:1:1: Re-export failed: <abs>/base.nd does not
   export hidden" — the location names the SOURCE module, not the facade line
-  that asked for the name. Filed as #1113.
+  that asked for the name. Fixed in #1113: it now reads
+  "Import error at <abs>/facade.nd:<line>:1: Re-export failed: <abs>/base.nd
+  does not export hidden", and `import { hidden } from "./base"` likewise
+  names the importing file.
 -->
