@@ -9,7 +9,7 @@ from typing import Any
 from nodus.frontend.ast.ast_printer import format_ast
 from nodus.frontend.ast.ast_serializer import ast_to_dict
 from nodus.compiler.compiler import format_bytecode, build_disassembly
-from nodus.runtime.diagnostics import LangSyntaxError
+from nodus.runtime.diagnostics import LangRuntimeError, LangSyntaxError
 from nodus.runtime.errors import coerce_error, legacy_error_dict, NodusRuntimeError
 from nodus.runtime.module_loader import ModuleLoader
 from nodus.tooling.debugger import Debugger, DebuggerQuit
@@ -162,6 +162,49 @@ def _error_result(
         error=legacy,
         extras=extras,
     ).to_dict()
+
+
+def _runner_answer_result(
+    *,
+    stage: str,
+    filename: str | None,
+    stdout: str,
+    stderr: str,
+    answer: object,
+) -> dict:
+    """The result of a resume, replay or goal or graph resume, ok only if the answer is (#1110).
+
+    The workflow runner answers a refused call -- a run that does not exist, a
+    checkpoint that is not there, a payload that fails its schema, a run already
+    claimed -- by *returning* `{"ok": false, "error": ...}`, not raising. Wrapping
+    that in a success result gave the caller an outer `ok: true` with the refusal
+    nested in `result`, so anything checking `ok` read a refused resume as one
+    that worked: the HTTP `/workflow/resume`, `/workflow/replay` and
+    `/goal/resume` endpoints and every embedder of this module. The CLI had its
+    own check for it (#920); this is that decision, made once, here.
+
+    The answer stays under `result`, as it was, so a caller printing the report
+    still has it.
+    """
+    if isinstance(answer, dict) and answer.get("ok") is False:
+        message = answer.get("error") or answer.get("reason") or f"{stage} was refused"
+        if not isinstance(message, str):
+            message = str(message)
+        return _error_result(
+            stage=stage,
+            filename=filename,
+            stdout=stdout,
+            stderr=stderr,
+            err=LangRuntimeError("workflow_error", message),
+            result=answer,
+        )
+    return _success_result(
+        stage=stage,
+        filename=filename,
+        stdout=stdout,
+        stderr=stderr,
+        result=answer,
+    )
 
 
 def _success_result(
@@ -1016,12 +1059,12 @@ def resume_graph_in_vm(
                 vm,
             )
     return (
-        _success_result(
+        _runner_answer_result(
             stage="resume_graph",
             filename=vm.source_path,
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue(),
-            result=result,
+            answer=result,
         ),
         vm,
     )
@@ -1077,12 +1120,12 @@ def resume_workflow_in_vm(
                 vm,
             )
     return (
-        _success_result(
+        _runner_answer_result(
             stage="resume_workflow",
             filename=vm.source_path,
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue(),
-            result=result,
+            answer=result,
         ),
         vm,
     )
@@ -1123,12 +1166,12 @@ def replay_workflow_in_vm(
                 vm,
             )
     return (
-        _success_result(
+        _runner_answer_result(
             stage="replay_workflow",
             filename=vm.source_path,
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue(),
-            result=result,
+            answer=result,
         ),
         vm,
     )
@@ -1159,12 +1202,12 @@ def resume_goal_in_vm(
                 vm,
             )
     return (
-        _success_result(
+        _runner_answer_result(
             stage="resume_goal",
             filename=vm.source_path,
             stdout=stdout.getvalue(),
             stderr=stderr.getvalue(),
-            result=result,
+            answer=result,
         ),
         vm,
     )

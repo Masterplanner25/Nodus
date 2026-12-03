@@ -326,6 +326,13 @@ def resume_nd(graph_id, checkpoint=None, resume_payload=None,
     return result
 ```
 
+`result["ok"]` is `false` when the resume was refused: a run that does not
+exist, a checkpoint alone on a waiting run, a payload that fails the declared
+schema, a run another process has claimed. `result["error"]["message"]` says
+why, and `result["result"]` holds the runner's answer as it gave it. Through
+6.1.0 a refusal came back with `ok: true` and only the nested answer said
+otherwise (#1110).
+
 ### The sweep loop
 
 After a process restart, waiting flow runs are not in memory. The sweep loop
@@ -634,10 +641,11 @@ F2: `runner.store.list_runs_filtered` raised AttributeError
 F3: WorkflowFrameworkRunner.resume_workflow returns the bare result map on
     success (no "ok" key) and {"ok": False, ...} on refusal, so
     `if result.get("ok")` never counted a resumed run.
-F4: tooling.runner.resume_workflow wraps the refusal: the outer dict says
-    ok=True and the refusal ({"ok": false, "error": ...}) is in
+F4: tooling.runner.resume_workflow wrapped the refusal: the outer dict said
+    ok=True and the refusal ({"ok": false, "error": ...}) was in
     result["result"]. Seen for checkpoint-only resume, a missing checkpoint
-    and a schema mismatch. Filed as #1110.
+    and a schema mismatch. Fixed in #1110: the outer ok is false, with a
+    workflow_error naming the refusal.
 F5: `goal` is a keyword; initial_globals={"goal": ...} cannot be read from a
     step body ("Unexpected 'GOAL' in expression"). A Python callable in
     initial_globals is not callable ("Cannot call non-function").
