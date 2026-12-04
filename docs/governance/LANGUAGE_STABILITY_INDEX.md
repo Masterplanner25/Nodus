@@ -215,12 +215,15 @@ our source for want of it.
 | `nodus add` / `nodus remove` | Mostly Stable | Added 0.4.0. 5.3.0 fixed the manifest rewrite; [Unreleased] honours the version constraint (#1064) and refuses extra arguments (#1077). Documented in `PACKAGE_MANAGER.md` |
 | `nodus update` | Mostly Stable | Added 0.4.0, unchanged since |
 | `nodus cache clear` | Mostly Stable | The supported way to clear the Internal `.nodus/cache/`; unchanged, documented in `--help` only |
+| `nodus package-list` | Mostly Stable | Present since the first release; one `name: source` line per dependency. Hidden as a legacy command until #1145, though it is the only command that lists packages (`nodus deps` prints the module graph) |
 | `nodus completion <shell>` | Mostly Stable | Added 5.2.0. Scripts are generated from the command table; the script text itself is not a format promise |
 | `nodus docs [--json]` | Mostly Stable | Added 5.5.0 (#605). The command and its `--json` keys are steady; the URLs change with each version by design |
+| `nodus test-examples` | Mostly Stable | Runs the example scripts bundled with the package; a way to check an install (`llms.txt`). Hidden until #1145. Which examples it runs is not a promise |
 | `nodus doctor [--json]` | Mostly Stable | Added 5.2.0, unchanged since. The exit code and the `{ok, checks}` shape are the contract; the list of checks may grow |
 | `nodus status` | Mostly Stable | Added 2.0.0, unchanged in substance |
 | `nodus stability` | Mostly Stable | The command; its text is a summary of this index (#1098) and changes with it |
 | `nodus goal-run <file>` | Mostly Stable | The goal counterpart of `nodus workflow run`. 5.14.0 added `--time-limit` and stopped running the flow twice (#858); [Unreleased] exits by the runner's answer (#1110) |
+| `nodus goal-plan <file>`, `nodus goal-resume <graph_id>` | Mostly Stable | Present since the first release; hidden from `nodus --help` until #1145, though nothing else plans or resumes a goal and the guide named them. `goal-resume` exits by the runner's answer in [Unreleased] (#1110) |
 | `nodus graph [run\|show]` | Mostly Stable | Shape settled since 5.4.0, where it stopped executing the file (#400). The plan and diagram text is not a format promise. Documented in `runtime/TASK_GRAPHS.md` |
 | `nodus debug <file>` | Experimental | Interactive debugger, like `nodus dap`. [Unreleased] exits 1 when a spawned coroutine fails (#1117). Documented in `tooling/DEBUGGER.md` |
 | `nodus profile <file>` | Experimental | Still changing: 5.20.0 stopped compiling while profiling, and [Unreleased] reshaped `--json` and added imported modules (#1084). The human-readable report is not a format promise |

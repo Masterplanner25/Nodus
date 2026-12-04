@@ -1046,10 +1046,12 @@ Code that follows this convention reads like the problem it solves: a
 `goal release` communicates intent differently from a `workflow release`,
 even though the runtime treats them identically.
 
-CLI commands mirror the keyword: `nodus workflow run` / `nodus workflow-plan` /
+CLI commands mirror the keyword: `nodus workflow run` / `nodus workflow plan` /
 `nodus workflow resume` for workflows; `nodus goal-run` / `nodus goal-plan` /
-`nodus goal-resume` for goals. There is no `nodus goal` command and no
-`nodus workflow plan` subcommand. `nodus workflow run` prints step stdout then
+`nodus goal-resume` for goals. There is no `nodus goal` command. `nodus workflow
+checkpoints <graph_id>` lists a run's checkpoints. (`workflow plan` and
+`workflow checkpoints` were added in #1145; `workflow-plan` and
+`workflow-checkpoints` still work.) `nodus workflow run` prints step stdout then
 a JSON result payload. Using `nodus run` with `run_workflow()` in the script
 gives you control over what to print.
 
@@ -1821,7 +1823,8 @@ F40: §8's top-level-effects note said only run_workflow/run_goal/print are
      warns. Rewritten with the real output (fs.append at top level).
 F41: CLI names: there is no `nodus goal` command and no `nodus workflow plan`.
      The commands are workflow-plan, goal-run, goal-plan, goal-resume (hidden
-     from `nodus --help`). Fixed.
+     from `nodus --help`). Fixed. Later: #1145 added `nodus workflow plan` and
+     made goal-plan and goal-resume visible; §7 names the visible forms.
 F42: §7.1 said budget needs max_iterations and deadline_ms both; the section
      below says at least one, and a goal with only deadline_ms ran. Fixed.
      "there is no cost bound" contradicted budget limits:; fixed.

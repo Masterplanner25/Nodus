@@ -94,8 +94,8 @@ excluded it
 versions, write the range into `[dependencies]` by hand instead.
 
 `nodus deps` prints the runtime module dependency graph used by incremental
-compilation (`.nodus/deps.json`) as JSON. It does not list packages: the hidden
-legacy command `nodus package-list` does, one `name: source` line per
+compilation (`.nodus/deps.json`) as JSON. It does not list packages:
+`nodus package-list` does (hidden from `nodus --help` until #1145), one `name: source` line per
 dependency (`registry`, `path:<dir>` or `not installed`).
 
 ## Lockfile
