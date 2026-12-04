@@ -94,15 +94,23 @@ class TheCliDoesNotImportTheServerTests(unittest.TestCase):
                 )
 
     # closes: #173
-    def test_the_four_lazy_names_are_importable_from_the_server(self):
+    def test_the_lazy_names_are_importable_from_the_server(self):
         """What the lazy imports inside the command bodies name. A rename there
         is a `NameError` only when that command runs, which no fast test path
-        exercises -- so it is checked here instead."""
-        probe = (
-            "from nodus.services.server import "
-            "serve, snapshot_session, restore_snapshot, list_snapshots; "
-            "print('ok')"
-        )
+        exercises -- so it is checked here instead. Read from `cli.py` rather
+        than listed: there were four until #1142 moved the snapshot clients to
+        `_server_call`, and a list here would have kept checking three names
+        nothing imports."""
+        import re
+
+        cli_source = (Path(_SRC) / "nodus" / "cli" / "cli.py").read_text(encoding="utf-8")
+        names = sorted({
+            name.strip()
+            for found in re.findall(r"from nodus\.services\.server import ([\w, ]+)", cli_source)
+            for name in found.split(",")
+        })
+        self.assertTrue(names, "cli.py imports nothing lazily from the server")
+        probe = f"from nodus.services.server import {', '.join(names)}; print('ok')"
         result = subprocess.run(
             [sys.executable, "-c", f"import sys; sys.path.insert(0, {_SRC!r}); {probe}"],
             capture_output=True, text=True, timeout=120,

@@ -93,16 +93,6 @@
       "why": "dap/server.py:113 (17 stmts) vs runtime/debugger.py:225 (45 stmts). The debugger and its DAP adapter both decide what pausing means; the size gap suggests the adapter knows less.",
       "sites": 2
     },
-    "A:_json_get(host,port,path,token)": {
-      "verdict": "tracked",
-      "why": "cli/cli.py:546 vs services/server.py:1055. An HTTP client helper duplicated between the CLI and the server's own test/probe path.",
-      "sites": 2
-    },
-    "A:_json_post(host,port,path,payload,token)": {
-      "verdict": "tracked",
-      "why": "The sibling of _json_get, same two modules.",
-      "sites": 2
-    },
     "A:cleanup()": {
       "verdict": "intentional",
       "why": "runtime/sessions.py:75 and runtime/snapshots.py:91 -- unrelated resources with a conventional method name and no arguments. Same name, different subjects; nothing shared to keep in step.",
