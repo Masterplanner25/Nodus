@@ -1,6 +1,10 @@
 # `nodus-scheduler`
 
-**Status:** reference implementation (#88). Not published.
+**Status:** reference implementation, **deliberately not published** (#88, closed
+2026-09-05). It is a `.nd` module and there is no channel for one: no Nodus registry
+exists. It stays in `packages/nodus-scheduler/` as the worked example.
+**Last reviewed:** 2026-12-04, against nodus-lang 6.1.0; the public functions were
+re-run that day.
 **Tier:** 2 — infrastructure primitives.
 **Depends on:** `std:time`, `std:strings`, `std:math`. No Python.
 **Written in:** Nodus — see *Why this one is not Python* below.
@@ -163,22 +167,25 @@ schedules.
 
 ## Tests
 
-26 cases in `packages/nodus-scheduler/tests/scheduler_test.nd`, run by
+The cases in `packages/nodus-scheduler/tests/scheduler_test.nd`, run by
 `tests/test_nodus_scheduler_package.py` so CI covers them. Every expected instant
 is hand-computed and named in its case; the fixed origin is a Thursday, chosen so
 the weekday conversion is load-bearing in most of the suite.
 
 ---
 
-## Acceptance criteria before publishing
+## Acceptance criteria, if it is ever published
+
+#88 decided against publishing, so these are what reopening it would need. It says
+to reopen if a Nodus registry appears, or if someone wants to wrap the module in a
+Python package the way the earlier `nodus-memory` adapter was.
 
 1. A repo of its own, and a row in `docs/ecosystem/README.md` — a package with no
    row there is invisible to the ecosystem count *and* to the drift sweep.
-2. A decision on distribution. This is a `.nd` module, so PyPI is a poor fit and
-   the Nodus registry is the right channel. The question is open, and is why this
-   is a reference implementation rather than a release.
-3. Somewhere to record its runtime floor. It needs **nodus-lang >= 5.9.0** —
-   `on_timeout: "resume"` is 5.9.0, and recurrence additionally needs #733 —
+2. A distribution channel. This is a `.nd` module, so PyPI is a poor fit, and the
+   Nodus registry that would be the right channel was never defined.
+3. Somewhere to record its runtime floor. It needs **nodus-lang >= 5.10.0** —
+   `on_timeout: "resume"` (#176) and #733, which recurrence needs, both shipped in 5.10.0 —
    and **no mechanism currently tracks that for a `.nd` package**.
    `UNPUBLISHED_COMPANIONS` in `tools/check_downstream_constraints.py` is the
    obvious candidate and is the wrong one: it resolves *published PyPI* metadata,
