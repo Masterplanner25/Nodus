@@ -125,6 +125,18 @@ CLI helpers:
 
 Snapshots are stored under the configured snapshot directory (see `config.py`).
 
+The memory store, tools and agents have CLI clients too. Each talks to the
+server, so a value one command writes is there for the next:
+
+- `nodus memory-put <key> --json <value>`, `nodus memory-get <key>`,
+  `nodus memory-delete <key>`, `nodus memory-keys`
+- `nodus tool-call <tool> --json <payload>`, `nodus agent-call <agent> --json <payload>`
+
+All of these take `--host`, `--port` and `--auth-token` (or `NODUS_SERVER_TOKEN`).
+With no server listening they print `Error: cannot reach a Nodus server at ...` and
+exit 1. Until #1141 the memory, tool and agent commands acted on the CLI process's
+own store, which ended with the process.
+
 ## Worker Mode
 Workers can connect to a server and execute tasks that specify a `worker` capability:
 

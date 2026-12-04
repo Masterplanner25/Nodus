@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 from importlib import metadata
 import json
+import urllib.parse
 import os
 import warnings
 import sys
@@ -33,17 +34,12 @@ from nodus.tooling.project import (
 )
 from nodus.orchestration import task_graph as _task_graph
 from nodus.tooling.runner import (
-    agent_call_result,
     build_ast,
     check_source,
     debug_source,
     disassemble_source,
     format_disassembly_with_locs,
     format_disassembly_without_locs,
-    memory_delete_result,
-    memory_get_result,
-    memory_keys_result,
-    memory_put_result,
     plan_graph_code,
     plan_graph_static,
     plan_goal_code,
@@ -54,7 +50,6 @@ from nodus.tooling.runner import (
     run_goal_code,
     run_source,
     run_workflow_code,
-    tool_call_result,
     workflow_checkpoints,
 )
 # `nodus.services.server` is imported lazily, inside the four commands that
@@ -1682,67 +1677,159 @@ def _run_worker(host: str, port: int, *, poll_interval: float = 0.1, token: str 
         return 0
 
 
-def _tool_call(name: str, args_json: str) -> int:
+# #1141: these six commands are clients of a running `nodus serve`. They used to
+# act on this process's own memory store, tool and agent registry, which die with
+# the process: `memory-put k` then `memory-get k` printed `null`, and no CLI
+# process could ever have an agent registered. The server holds the store and the
+# registries for its lifetime, and already serves each operation.
+
+
+class _ServerUnreachable(Exception):
+    """A server-client command could not get an answer; the message says why."""
+
+
+def _server_call(method: str, path: str, server: tuple[str, int, str | None], payload=None) -> dict:
+    """One request to a running server, as its JSON answer.
+
+    Raises `_ServerUnreachable` with a one-line reason instead of a traceback
+    when there is no server, it refuses the token, or it answers with no JSON.
+    """
+    host, port, token = server
+    headers = {}
+    body = None
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(payload)
+    token = token or _server_auth_token_from_env()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     try:
-        args = _json_load(args_json)
-    except json.JSONDecodeError as _e:
-        _print_stderr(f"Invalid JSON payload: {_e}")
-        return 1
-    result = tool_call_result(name, args)
-    _json_print(result)
-    return 0 if result.get("ok", False) else 1
-
-
-def _agent_call(name: str, payload_json: str) -> int:
+        conn = http.client.HTTPConnection(host, port, timeout=30)
+        try:
+            conn.request(method, path, body=body, headers=headers)
+            resp = conn.getresponse()
+            data = resp.read().decode("utf-8")
+        finally:
+            conn.close()
+    except OSError as exc:
+        reason = exc.strerror or type(exc).__name__
+        raise _ServerUnreachable(
+            f"cannot reach a Nodus server at {host}:{port} ({reason}). "
+            "Start one with `nodus serve`, or pass --host/--port."
+        ) from None
+    if resp.status == 401:
+        raise _ServerUnreachable(
+            f"the server at {host}:{port} refused the request as unauthorized. "
+            "Pass --auth-token or set NODUS_SERVER_TOKEN."
+        )
     try:
-        payload = _json_load(payload_json)
-    except json.JSONDecodeError as _e:
-        _print_stderr(f"Invalid JSON payload: {_e}")
-        return 1
-    result = agent_call_result(name, payload)
-    _json_print(result)
-    return 0 if result.get("ok", False) else 1
+        return json.loads(data) if data else {}
+    except json.JSONDecodeError:
+        raise _ServerUnreachable(f"the server at {host}:{port} answered HTTP {resp.status} with no JSON body") from None
 
 
-def _memory_get(key: str) -> int:
-    result = memory_get_result(key)
-    if not result.get("ok", False):
-        _print_error(result)
-        return 1
-    _json_print(result.get("result"))
-    return 0
+def _server_command(method: str, path: str, server, payload=None, *, whole: bool = False) -> int:
+    """Run one server-client command: print the answer, exit by its `ok`.
 
-
-def _memory_put(key: str, value_json: str) -> int:
+    `whole` prints the full result record (tool-call, agent-call); otherwise
+    just its `result`, as the memory commands always have.
+    """
     try:
-        value = _json_load(value_json)
+        answer = _server_call(method, path, server, payload)
+    except _ServerUnreachable as exc:
+        _print_stderr(f"Error: {exc}")
+        return 1
+    if whole:
+        _json_print(answer)
+        return 0 if answer.get("ok", False) else 1
+    if not answer.get("ok", False):
+        _print_error(answer)
+        return 1
+    _json_print(answer.get("result"))
+    return 0
+
+
+def _json_arg(text: str, what: str):
+    """The `--json` argument as `(value, True)`, or `(None, False)` after
+    printing why it is not JSON."""
+    try:
+        return _json_load(text), True
     except json.JSONDecodeError as _e:
-        _print_stderr(f"Invalid JSON value: {_e}")
-        return 1
-    result = memory_put_result(key, value)
-    if not result.get("ok", False):
-        _print_error(result)
-        return 1
-    _json_print(result.get("result"))
-    return 0
+        _print_stderr(f"Invalid JSON {what}: {_e}")
+        return None, False
 
 
-def _memory_delete(key: str) -> int:
-    result = memory_delete_result(key)
-    if not result.get("ok", False):
-        _print_error(result)
-        return 1
-    _json_print(result.get("result"))
-    return 0
+_SERVER_CLIENT_COMMANDS = frozenset(
+    {"tool-call", "agent-call", "memory-get", "memory-put", "memory-delete", "memory-keys"}
+)
+
+#: (usage, needs a key or name, needs --json)
+_SERVER_CLIENT_USAGE = {
+    "tool-call": ("nodus tool-call <tool> --json <payload>", True, True),
+    "agent-call": ("nodus agent-call <agent> --json <payload>", True, True),
+    "memory-get": ("nodus memory-get <key>", True, False),
+    "memory-put": ("nodus memory-put <key> --json <value>", True, True),
+    "memory-delete": ("nodus memory-delete <key>", True, False),
+    "memory-keys": ("nodus memory-keys", False, False),
+}
 
 
-def _memory_keys() -> int:
-    result = memory_keys_result()
-    if not result.get("ok", False):
-        _print_error(result)
+def _run_server_client(command: str, cmd_args: list) -> int:
+    positional, flags = _parse_flags(cmd_args, *flags_for(command))
+    usage, needs_name, needs_json = _SERVER_CLIENT_USAGE[command]
+    if (needs_name and not positional) or (needs_json and "--json" not in flags):
+        _print_stderr(f"Usage: {usage} [--host HOST] [--port PORT] [--auth-token TOKEN]")
         return 1
-    _json_print(result.get("result"))
-    return 0
+    host, port = _resolve_server_host_port(flags)
+    if host is None or port is None:
+        return 1
+    server = (host, port, str(flags["--auth-token"]) if "--auth-token" in flags else None)
+    name = positional[0] if positional else ""
+    payload = str(flags.get("--json", ""))
+    if command == "tool-call":
+        return _tool_call(name, payload, server)
+    if command == "agent-call":
+        return _agent_call(name, payload, server)
+    if command == "memory-get":
+        return _memory_get(name, server)
+    if command == "memory-put":
+        return _memory_put(name, payload, server)
+    if command == "memory-delete":
+        return _memory_delete(name, server)
+    return _memory_keys(server)
+
+
+def _tool_call(name: str, args_json: str, server) -> int:
+    args, ok = _json_arg(args_json, "payload")
+    if not ok:
+        return 1
+    return _server_command("POST", "/tool/call", server, {"name": name, "args": args}, whole=True)
+
+
+def _agent_call(name: str, payload_json: str, server) -> int:
+    payload, ok = _json_arg(payload_json, "payload")
+    if not ok:
+        return 1
+    return _server_command("POST", "/agent/call", server, {"name": name, "payload": payload}, whole=True)
+
+
+def _memory_get(key: str, server) -> int:
+    return _server_command("GET", "/memory?key=" + urllib.parse.quote(key, safe=""), server)
+
+
+def _memory_put(key: str, value_json: str, server) -> int:
+    value, ok = _json_arg(value_json, "value")
+    if not ok:
+        return 1
+    return _server_command("POST", "/memory", server, {"key": key, "value": value})
+
+
+def _memory_delete(key: str, server) -> int:
+    return _server_command("DELETE", "/memory/" + urllib.parse.quote(key, safe=""), server)
+
+
+def _memory_keys(server) -> int:
+    return _server_command("GET", "/memory", server)
 
 
 def _format_file(path: str, *, check_only: bool = False, keep_trailing: bool = False) -> int:
@@ -2856,46 +2943,8 @@ def _dispatch(argv: list[str] | None = None) -> int:
             return 1
         return _run_resume_goal(positional[0], flags.get("--checkpoint"))
 
-    if command == "tool-call":
-        flags_with_values, flags_no_values = flags_for("tool-call")
-        positional, flags = _parse_flags(cmd_args, flags_with_values, flags_no_values)
-        if not positional or "--json" not in flags:
-            _print_stderr("Usage: nodus tool-call <tool> --json <payload>")
-            return 1
-        return _tool_call(positional[0], str(flags["--json"]))
-
-    if command == "agent-call":
-        flags_with_values, flags_no_values = flags_for("agent-call")
-        positional, flags = _parse_flags(cmd_args, flags_with_values, flags_no_values)
-        if not positional or "--json" not in flags:
-            _print_stderr("Usage: nodus agent-call <agent> --json <payload>")
-            return 1
-        return _agent_call(positional[0], str(flags["--json"]))
-
-    if command == "memory-get":
-        positional, _flags = _parse_flags(cmd_args, *flags_for("memory-get"))
-        if not positional:
-            _print_stderr("Usage: nodus memory-get <key>")
-            return 1
-        return _memory_get(positional[0])
-
-    if command == "memory-put":
-        flags_with_values, flags_no_values = flags_for("memory-put")
-        positional, flags = _parse_flags(cmd_args, flags_with_values, flags_no_values)
-        if not positional or "--json" not in flags:
-            _print_stderr("Usage: nodus memory-put <key> --json <value>")
-            return 1
-        return _memory_put(positional[0], str(flags["--json"]))
-
-    if command == "memory-delete":
-        positional, _flags = _parse_flags(cmd_args, *flags_for("memory-delete"))
-        if not positional:
-            _print_stderr("Usage: nodus memory-delete <key>")
-            return 1
-        return _memory_delete(positional[0])
-
-    if command == "memory-keys":
-        return _memory_keys()
+    if command in _SERVER_CLIENT_COMMANDS:
+        return _run_server_client(command, cmd_args)
 
     if command in {"package-init", "init"}:
         _positional, flags = _parse_flags(cmd_args, *flags_for("init"))

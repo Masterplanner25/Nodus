@@ -227,7 +227,7 @@ our source for want of it.
 | `nodus serve` | Experimental | See "Server mode" in §7. Changed in 5.10.0 (#754), 5.13.0 (#843) and 6.1.0 (#1070), each a "not additive" row |
 | `nodus worker`, `nodus snapshot`, `nodus snapshots`, `nodus restore` | Experimental | Clients of the server protocol, which is not frozen (§7). With no server running, `worker` and `snapshots` print a raw traceback (#1142) |
 | `nodus deps` | Internal | Prints the incremental-compilation dependency graph in `.nodus/deps.json`, which is itself Internal |
-| `nodus tool-call`, `nodus agent-call`, `nodus memory-get` / `memory-put` / `memory-delete` / `memory-keys` | Internal | Not usable from the command line: the memory store lives only inside the one process, so `memory-put` then `memory-get` returns `null`, and a CLI process cannot register an agent. `tool-call` reaches only the built-in tools. Whether to deprecate or repair them is #1141 |
+| `nodus tool-call`, `nodus agent-call`, `nodus memory-get` / `memory-put` / `memory-delete` / `memory-keys` | Experimental | Clients of a running `nodus serve` since #1141, like `nodus snapshot`, so they follow the server protocol's tier (§7). Before that they acted on the CLI process's own store, which ended with the process: `memory-put` then `memory-get` returned `null`, and `agent-call` could never reach an agent |
 | `nodus workflow` subcommands | Mostly Stable | The list is `nodus workflow --help` (run, list, resume, runs, inspect, cancel, replay, sweep, deliver, migrate-store, cleanup and more, as of 6.1.0) |
 | `nodus lsp` | Experimental | LSP server; hover, go-to-definition, completions |
 | `nodus dap` | Experimental | DAP debug server; breakpoints, stepping, variable inspection, evaluate |

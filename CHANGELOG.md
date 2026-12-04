@@ -34,6 +34,24 @@
 
 ### Fixes
 
+- **#1141: `nodus memory-*`, `tool-call` and `agent-call` talk to a running
+  server.** They acted on the CLI process's own memory store and registries,
+  which end with the process: `nodus memory-put k --json '"v"'` printed `"v"`
+  and the next `nodus memory-get k` printed `null`, and `agent-call` could never
+  succeed, since no CLI process can register an agent. The only test ran the
+  commands inside one process, where the store survives. They are now clients of
+  `nodus serve`, which holds the store and registries for its lifetime and
+  already serves each operation (`/memory`, `/memory/{key}`, `/tool/call`,
+  `/agent/call`), and take `--host`, `--port` and `--auth-token` like
+  `nodus snapshot`. With no server listening they print `Error: cannot reach a
+  Nodus server at HOST:PORT (...)` and exit 1, with no traceback. The stdlib
+  server's `DELETE /memory/{key}` now decodes the key, as the FastAPI route does,
+  so a key with a space can be deleted.
+
+  **Not additive.** The six commands need a running server. Without one they
+  exit 1 where they used to succeed against a store that was then discarded, so
+  nothing they did outlived the command. Start `nodus serve` and point them at it.
+
 - **#1116: `--help` lists every option a command accepts.** The parser reads
   its flags from the command table in `cli/commands.py`, while the help is
   written by hand beside it. Nothing checked that every accepted flag was in
@@ -426,8 +444,9 @@
   `state` options), 25 CLI commands and 13 `NodusRuntime` constructor parameters
   had no row. Each row now gives the release the surface was added in and what has
   changed since, so its tier can be checked against its history. The
-  `memory-*`, `agent-call` and `tool-call` commands are Internal: they do not work
-  from the command line (#1141). `tests/test_stability_index_complete.py` fails
+  `memory-*`, `agent-call` and `tool-call` commands were classified Internal
+  because they did not work from the command line; #1141 then made them server
+  clients, Experimental. `tests/test_stability_index_complete.py` fails
   when a visible command or a constructor parameter has no row.
 
 - **`nodus_gate --closed-issues --installed <python>` runs the regression tests

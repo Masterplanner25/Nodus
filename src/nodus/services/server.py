@@ -14,7 +14,7 @@ import sys
 import warnings
 import threading
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from nodus.support.version import VERSION
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -1517,7 +1517,9 @@ def start_http_server(service: RuntimeService, host: str, port: int) -> Threadin
                 _write_json(self, service.delete_snapshot(snapshot_id))
                 return
             if self.path.startswith("/memory/"):
-                key = self.path.split("/", 2)[2]
+                # Decoded, as FastAPI's `{key}` is: a key with a space arrives
+                # as `%20` (#1141's `nodus memory-delete` quotes it).
+                key = unquote(self.path.split("/", 2)[2])
                 _write_json(self, service.memory_delete(key))
                 return
             _write_json(self, {"error": "not found"}, status=404)

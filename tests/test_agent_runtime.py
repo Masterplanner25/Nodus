@@ -199,10 +199,12 @@ agent_call("missing", {
         self.assertTrue(payload["result"])
 
     def test_cli_wrappers(self):
+        # Clients of the server this class runs (#1141).
         buf = io.StringIO()
         with redirect_stdout(buf):
             exit_code = lang.main(
-                ["nodus", "tool-call", "nodus_check", "--json", "{\"code\":\"print(1)\",\"filename\":\"inline.nd\"}"]
+                ["nodus", "tool-call", "nodus_check", "--json", "{\"code\":\"print(1)\",\"filename\":\"inline.nd\"}",
+                 "--port", str(self.port)]
             )
         self.assertEqual(exit_code, 0)
         payload = json.loads(buf.getvalue().strip())
@@ -210,18 +212,18 @@ agent_call("missing", {
 
         buf = io.StringIO()
         with redirect_stdout(buf):
-            exit_code = lang.main(["nodus", "memory-put", "topic", "--json", "\"AI SEO\""])
+            exit_code = lang.main(["nodus", "memory-put", "topic", "--json", "\"AI SEO\"", "--port", str(self.port)])
         self.assertEqual(exit_code, 0)
 
         buf = io.StringIO()
         with redirect_stdout(buf):
-            exit_code = lang.main(["nodus", "memory-get", "topic"])
+            exit_code = lang.main(["nodus", "memory-get", "topic", "--port", str(self.port)])
         self.assertEqual(exit_code, 0)
         self.assertEqual(json.loads(buf.getvalue().strip()), "AI SEO")
 
         buf = io.StringIO()
         with redirect_stdout(buf):
-            exit_code = lang.main(["nodus", "memory-keys"])
+            exit_code = lang.main(["nodus", "memory-keys", "--port", str(self.port)])
         self.assertEqual(exit_code, 0)
         self.assertIn("topic", json.loads(buf.getvalue().strip()))
 
