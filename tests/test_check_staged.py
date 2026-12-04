@@ -216,7 +216,8 @@ class DefaultStoreTests(unittest.TestCase):
             runs.mkdir(parents=True)
             (runs / "g_1.json").write_text("{}", encoding="utf-8")
             report = _scan(CLEAN, project_root=root)
-        self.assertEqual([f.name for f in report.flips], [])
+        # A host-API flip (#1138) is listed for embedders, not scanned.
+        self.assertEqual([f.name for f in report.source_flips], [])
 
 
 class CliTests(unittest.TestCase):
@@ -246,17 +247,17 @@ class CliTests(unittest.TestCase):
         self._write("ok.nd", CLEAN)
         result = self._run("check", "ok.nd", "--staged")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("No behaviour changes are staged", result.stdout)
+        self.assertRegex(result.stdout, r"No behaviour changes are staged|nothing found in")
         self.assertNotIn("ready", result.stdout.lower())
 
     def test_findings_do_not_fail_the_command(self):
-        """It reports what is coming; it is not a gate. With every flip
-        landed, it reports nothing staged, even over a project plain
-        `nodus check` would warn about, and exits 0."""
+        """It reports what is coming; it is not a gate. The 6.0.0 flips have
+        landed, so a project plain `nodus check` would warn about has nothing
+        staged to report, and exits 0."""
         self._write("race.nd", RACE)
         result = self._run("check", "race.nd", "--staged")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("No behaviour changes are staged", result.stdout)
+        self.assertRegex(result.stdout, r"No behaviour changes are staged|nothing found in")
 
     def test_an_unknown_type_name_fails_staged_like_any_syntax_error(self):
         """#609 landed in 6.0.0: a syntax error, reported once, before any scan."""

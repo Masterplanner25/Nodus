@@ -2775,7 +2775,10 @@ def probe_clean_staged_report_is_honest():
             cwd=tmp, capture_output=True, text=True, env=env, timeout=120,
         )
     assert done.returncode == 0, done.stderr
-    assert "No behaviour changes are staged" in done.stdout, done.stdout
+    # With flips staged it reports what it checked; with none, that nothing is
+    # staged. Either way a clean project is never told it is "ready".
+    assert ("No behaviour changes are staged" in done.stdout
+            or "nothing found in" in done.stdout), done.stdout
     assert "ready" not in done.stdout.lower(), done.stdout
     return "says what it checked, never 'ready'"
 
@@ -4251,7 +4254,9 @@ def probe_seven_flips_registered():
     # `flips` to `landed` one PR at a time.
     # Once the cut has passed, the register's `target` moves on to the next major
     # and the cohort is the landed entries whose `landed_in` is 6.0.0.
-    flips = {**data["flips"], **{
+    # After it, `flips` holds the next major's (#1138), so it counts only before.
+    staged = data["flips"] if data.get("target") == "6.0.0" else {}
+    flips = {**staged, **{
         name: entry for name, entry in (data.get("landed") or {}).items()
         if entry.get("landed_in") == "6.0.0"
     }}
@@ -4321,7 +4326,8 @@ def probe_600_register_all_landed():
     expected = {"unknown-type-name", "record-equality", "concurrent-write",
                 "worker-dispatcher", "default-store-sqlite", "rebuild-effect",
                 "library-run-loop"}
-    assert data["flips"] == {}, f"still staged: {sorted(data['flips'])}"
+    # The cohort left `flips`; what is staged there now is for 7.0.0 (#1138).
+    assert not expected & set(data["flips"]), f"still staged: {sorted(data['flips'])}"
     assert set(landed) == expected, sorted(landed)
     assert all(entry.get("landed_in") == "6.0.0" for entry in landed.values()), landed
     return "0 staged, 7 landed in 6.0.0"
@@ -4495,7 +4501,7 @@ def probe_601_error_prefix():
     return "'Workflow error at ...'; kind still workflow_error; Type error unchanged"
 
 
-@probe("6.0.1: the staged-flip register targets 7.0.0, with nothing staged")
+@probe("6.0.1: the staged-flip register targets 7.0.0, with no 6.0.0 flip still staged")
 def probe_601_register_target():
     import json
 
@@ -4504,8 +4510,11 @@ def probe_601_register_target():
     data = json.loads((Path(nodus.__file__).parent / "support" / "staged_flips.json")
                       .read_text(encoding="utf-8"))
     assert data["target"] == "7.0.0", data["target"]
-    assert data["flips"] == {}, sorted(data["flips"])
-    return "target 7.0.0, 0 staged"
+    # Nothing landed at 6.0.0 is staged again. A flip registered for 7.0.0 since
+    # (#1138's re-dated removal) is the register doing its job.
+    leftovers = sorted(set(data["flips"]) & set(data.get("landed") or {}))
+    assert not leftovers, leftovers
+    return f"target 7.0.0, {len(data['flips'])} staged for it"
 
 
 @probe("README names the 6.0.1 surface")

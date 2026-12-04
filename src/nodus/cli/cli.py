@@ -656,19 +656,30 @@ def _report_staged(
         "compiled, so it cannot fail at the major)"
     )
     stdout_print("")
-    if not report.flips:
+    host_flips = [flip for flip in report.flips if flip.host_api]
+    if not report.source_flips:
+        for flip in host_flips:
+            stdout_print(f"  [host API]    {flip.name} (#{flip.issue})")
+            stdout_print(f"                {flip.host_api}")
+        if host_flips:
+            stdout_print("")
         # Every flip has landed and left the register's `flips` section. Say
         # that, rather than "nothing found in the 0 flip(s) checked", which
         # reads as a scan that ran and passed. Landed flips' scans run under
         # plain `nodus check`.
         stdout_print(
-            f"No behaviour changes are staged for {report.target}. Plain "
-            f"`nodus check` reports what the landed ones find."
+            f"No behaviour changes are staged for {report.target}"
+            + (" in .nd source; the host API change(s) above affect embedders" if host_flips else "")
+            + ". Plain `nodus check` reports what the landed ones find."
         )
         return 0
     total = 0
     for flip in report.flips:
         label = f"{flip.name} (#{flip.issue})"
+        if flip.host_api:
+            stdout_print(f"  [host API]    {label}")
+            stdout_print(f"                {flip.host_api}")
+            continue
         if flip.observed:
             label += "  [from a run]"
         if not flip.checked:
@@ -687,7 +698,7 @@ def _report_staged(
     if total:
         summary = f"{total} thing(s) to fix before {report.target}"
     else:
-        summary = f"nothing found in the {len(report.flips) - unchecked} flip(s) checked"
+        summary = f"nothing found in the {len(report.source_flips) - unchecked} flip(s) checked"
     if unchecked:
         summary += f"; {unchecked} could not be checked from source"
     stdout_print(summary)
