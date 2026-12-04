@@ -92,6 +92,21 @@ class InstalledLocation(unittest.TestCase):
         self.assertFalse(installed_location("ERROR: ModuleNotFoundError('nodus')"))
 
 
+class TestsFindThePackageByItsPath(unittest.TestCase):
+    def test_no_closed_issue_test_reads_nodus_dunder_file(self):
+        """A test that reads a source file finds the package as `nodus.__path__[0]`:
+        `src/nodus` in development, the installed directory in installed mode.
+        Not `nodus.__file__`: the repo-root `nodus.py` shim can occupy `nodus`,
+        and its `__file__` is the repo root, so `Path(nodus.__file__).parent`
+        named the wrong directory whenever a test put the root on `sys.path`
+        first -- which depends on test order (found under #1144)."""
+        offenders = [
+            path.name for path in sorted((REPO / "tests" / "closed_issues").glob("issue_*.py"))
+            if "nodus.__file__" in path.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(offenders, [])
+
+
 class ConftestRefusesASourceTree(unittest.TestCase):
     def test_installed_mode_stops_before_any_test_runs(self):
         """Run from the checkout, `nodus` resolves to the source tree, so the

@@ -139,7 +139,7 @@ class NothingPrintsAroundTheHelper(unittest.TestCase):
         for package in _PACKAGES:
             import nodus
 
-            pkg = Path(nodus.__file__).resolve().parent
+            pkg = Path(nodus.__path__[0]).resolve()
             files = sorted((pkg / package).rglob("*.py"))
             self.assertTrue(files, f"nothing to scan under {pkg / package}")
             for path in files:

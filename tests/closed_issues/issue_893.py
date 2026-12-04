@@ -22,7 +22,7 @@ import nodus
 # closes: #893
 
 _REPO_ROOT = Path(__file__).parents[2]
-_SRC = Path(nodus.__file__).resolve().parent  # src/ in development, the wheel in installed mode
+_SRC = Path(nodus.__path__[0]).resolve()  # src/ in development, the wheel in installed mode
 
 
 def _bare_tomllib_importers() -> list[str]:

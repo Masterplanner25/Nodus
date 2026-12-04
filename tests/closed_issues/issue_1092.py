@@ -23,7 +23,7 @@ from nodus import NodusRuntime  # noqa: E402
 
 import nodus  # noqa: E402
 
-_PKG = Path(nodus.__file__).resolve().parent  # the package under test: src/ in development, the wheel in installed mode
+_PKG = Path(nodus.__path__[0]).resolve()  # the package under test: src/ in development, the wheel in installed mode
 
 #: CPython's wording for math-module failures.
 CPYTHON_WORDING = ("math range error", "math domain error", "float division by zero")

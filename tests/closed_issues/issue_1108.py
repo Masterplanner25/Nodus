@@ -23,7 +23,7 @@ from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 
 import nodus  # noqa: E402
 
-_PKG = os.path.dirname(os.path.abspath(nodus.__file__))  # the package under test: src/ in development, the wheel in installed mode
+_PKG = os.path.abspath(nodus.__path__[0])  # the package under test: src/ in development, the wheel in installed mode
 
 _TOOLS_ND = os.path.join(_PKG, "stdlib", "tools.nd")
 

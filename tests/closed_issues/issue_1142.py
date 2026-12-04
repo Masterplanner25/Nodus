@@ -95,7 +95,7 @@ class OneDoorToTheServer(unittest.TestCase):
         """A source assertion: a command that opens its own connection would
         bring the traceback back, and a no-server test only covers the commands
         it names."""
-        source = (Path(nodus.__file__).resolve().parent / "cli" / "cli.py").read_text(encoding="utf-8")
+        source = (Path(nodus.__path__[0]).resolve() / "cli" / "cli.py").read_text(encoding="utf-8")
         self.assertEqual(source.count("HTTPConnection("), 1)
         helper = source.split("def _server_call(", 1)[1].split("\ndef ", 1)[0]
         self.assertIn("HTTPConnection(", helper)
