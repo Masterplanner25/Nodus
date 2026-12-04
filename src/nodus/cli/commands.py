@@ -442,7 +442,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "snapshot": _c(
         "snapshot",
-        "snapshot",
+        "snapshot <session>",
         "Save a running session snapshot",
         max_args=1,
         group="Server",
@@ -457,7 +457,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "restore": _c(
         "restore",
-        "restore",
+        "restore <snapshot>",
         "Restore a session from a snapshot",
         max_args=1,
         group="Server",
@@ -503,7 +503,7 @@ COMMANDS: dict[str, Command] = {
     # was there for the next one.
     "tool-call": _c(
         "tool-call",
-        "tool-call",
+        "tool-call <tool> --json <payload>",
         "Invoke a tool registered on a running server",
         max_args=1,
         group="Runtime API",
@@ -511,7 +511,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "agent-call": _c(
         "agent-call",
-        "agent-call",
+        "agent-call <agent> --json <payload>",
         "Invoke an agent registered on a running server",
         max_args=1,
         group="Runtime API",
@@ -519,7 +519,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "memory-get": _c(
         "memory-get",
-        "memory-get",
+        "memory-get <key>",
         "Read a value from a running server's memory store",
         max_args=1,
         group="Runtime API",
@@ -527,7 +527,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "memory-put": _c(
         "memory-put",
-        "memory-put",
+        "memory-put <key> --json <value>",
         "Write a value to a running server's memory store",
         max_args=1,
         group="Runtime API",
@@ -535,7 +535,7 @@ COMMANDS: dict[str, Command] = {
     ),
     "memory-delete": _c(
         "memory-delete",
-        "memory-delete",
+        "memory-delete <key>",
         "Delete a value from a running server's memory store",
         max_args=1,
         group="Runtime API",
@@ -1252,14 +1252,13 @@ def render_help() -> str:
     lines = ["Usage: nodus <command> [options] [file]", ""]
     for group in GROUP_ORDER:
         lines.append(f"{group}:")
-        for entry in COMMANDS.values():
-            if entry.hidden or entry.group != group:
-                continue
-            # `ljust` alone would butt the summary against a signature that is
-            # already at the column width, so pad to the column *or* two
-            # spaces, whichever is wider.
-            pad = " " * max(2, _SIGNATURE_WIDTH - len(entry.signature))
-            lines.append(f"  {entry.signature}{pad}{entry.summary}")
+        entries = [e for e in COMMANDS.values() if not e.hidden and e.group == group]
+        # The column fits the group's longest signature (#1144: signatures that
+        # name their required `--json` are wider than the default), so a group
+        # stays aligned; two spaces always separate signature and summary.
+        width = max([_SIGNATURE_WIDTH - 2] + [len(e.signature) for e in entries]) + 2
+        for entry in entries:
+            lines.append(f"  {entry.signature.ljust(width)}{entry.summary}")
         lines.append("")
     lines.extend(
         [

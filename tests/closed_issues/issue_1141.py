@@ -117,7 +117,7 @@ class NoCommandActsOnItsOwnProcess(unittest.TestCase):
     def test_the_cli_does_not_call_the_in_process_operations(self):
         """A source assertion: behaviour alone passes whenever a test happens to
         run the commands in one process, which is how the old test passed."""
-        source = (Path(nodus.__file__).resolve().parent / "cli" / "cli.py").read_text(encoding="utf-8")
+        source = (Path(nodus.__path__[0]).resolve() / "cli" / "cli.py").read_text(encoding="utf-8")
         for name in ("tool_call_result", "agent_call_result", "memory_get_result",
                      "memory_put_result", "memory_delete_result", "memory_keys_result"):
             self.assertFalse(name in source, f"cli.py still uses {name}")

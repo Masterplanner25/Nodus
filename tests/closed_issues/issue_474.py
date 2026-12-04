@@ -44,7 +44,7 @@ def _site(site: str) -> Path:
     if site.startswith("src/nodus/"):
         import nodus
 
-        return Path(nodus.__file__).resolve().parent / site[len("src/nodus/"):]
+        return Path(nodus.__path__[0]).resolve() / site[len("src/nodus/"):]
     return _REPO_ROOT / site
 
 

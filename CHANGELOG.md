@@ -34,6 +34,23 @@
 
 ### Fixes
 
+- **#1144: a command's usage line names its arguments.** `nodus memory-get
+  --help` printed `Usage: nodus memory-get`, with no `<key>`, and so did
+  `memory-put`, `memory-delete`, `tool-call`, `agent-call`, `snapshot` and
+  `restore`. The usage line is the command table's `signature`, and theirs named
+  only the command, while the parser knew they took an argument and `cli.py`
+  printed the full form when it was missing. They now read, for example,
+  `memory-put <key> --json <value>` and `snapshot <session>`. `nodus --help`
+  widens each group's column to its longest signature, which also realigns the
+  Execution, Project and Tooling groups, already ragged where a signature was
+  wider than the fixed 18 columns. `tests/closed_issues/issue_1144.py` fails for
+  any command that takes an argument and does not show one.
+
+  Found alongside: tests that read a source file through `nodus.__file__` named
+  the repo root whenever the repo-root `nodus.py` shim held `nodus`, which
+  depends on test order. They use `nodus.__path__[0]` now, and a test refuses
+  `nodus.__file__` in a closed-issue test.
+
 - **#1143: `nodus --help`, `LANGUAGE_SPEC.md` and `EMBEDDING.md` point at the
   stability index instead of restating it.** Each kept its own copy of the
   tiers, and each had drifted. The `--help` footer called orchestration

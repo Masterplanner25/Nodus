@@ -33,7 +33,7 @@ from nodus.tooling.runner import check_source  # noqa: E402
 
 import nodus  # noqa: E402
 
-_PKG = Path(nodus.__file__).resolve().parent  # the package under test: src/ in development, the wheel in installed mode
+_PKG = Path(nodus.__path__[0]).resolve()  # the package under test: src/ in development, the wheel in installed mode
 
 _TYPO = 'fn b(name: strng) -> string { return name }\nfn main() { print(b("x")) }\n'
 
