@@ -137,6 +137,11 @@ With no server listening they print `Error: cannot reach a Nodus server at ...` 
 exit 1. Until #1141 the memory, tool and agent commands acted on the CLI process's
 own store, which ended with the process.
 
+`nodus snapshot`, `snapshots`, `restore` and `nodus worker` report a missing server
+the same way, and a worker whose server goes away mid-run exits 1 with that message;
+before #1142 each printed a raw `ConnectionRefusedError` traceback. The worker flushes
+its `worker_id=...` line, so a supervisor reading its output sees the id at once.
+
 ## Worker Mode
 Workers can connect to a server and execute tasks that specify a `worker` capability:
 

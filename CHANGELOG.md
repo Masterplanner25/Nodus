@@ -34,6 +34,19 @@
 
 ### Fixes
 
+- **#1142: `nodus worker`, `snapshot`, `snapshots` and `restore` report a missing
+  server in one line.** With no `nodus serve` listening they printed a raw
+  `ConnectionRefusedError` traceback. Each made its own HTTP requests; they now go
+  through the helper #1141 added for the memory, tool and agent commands, so all
+  ten server clients print `Error: cannot reach a Nodus server at HOST:PORT (...)`
+  and exit 1, and a worker whose server goes away mid-run does the same. The old
+  `_json_post`/`_json_get` pair is gone, which also retires two tracked entries
+  in `tools/shape_manifest.json` (an HTTP helper duplicated between the CLI and
+  the server), and a test checks that `cli.py` opens a connection in one place
+  only. The worker also flushes its `worker_id=...` line:
+  piped to a supervisor or a log collector it sat in the output buffer, so the id
+  never appeared.
+
 - **#1141: `nodus memory-*`, `tool-call` and `agent-call` talk to a running
   server.** They acted on the CLI process's own memory store and registries,
   which end with the process: `nodus memory-put k --json '"v"'` printed `"v"`

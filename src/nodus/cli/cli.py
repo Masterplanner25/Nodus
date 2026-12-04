@@ -52,9 +52,10 @@ from nodus.tooling.runner import (
     run_workflow_code,
     workflow_checkpoints,
 )
-# `nodus.services.server` is imported lazily, inside the four commands that
-# need it (#173). It pulls in FastAPI, uvicorn and pydantic, and importing it
-# here made every `nodus run`, `nodus fmt` and `nodus check` pay for a server
+# `nodus.services.server` is imported lazily, inside `nodus serve`, the one
+# command that needs it (#173); the server's clients speak HTTP through
+# `_server_call` and import nothing from it (#1142). It pulls in FastAPI,
+# uvicorn and pydantic, and importing it here made every `nodus run`, `nodus fmt` and `nodus check` pay for a server
 # nobody asked for -- measured at roughly 1.1 s of the CLI's ~2.1 s startup on
 # the developer box, and `nodus --version` alone cost 1.6 s.
 #
@@ -833,33 +834,6 @@ def _resolve_installed_version() -> str:
         return "dev"
 
 
-def _json_post(host: str, port: int, path: str, payload: dict, *, token: str | None = None):
-    conn = http.client.HTTPConnection(host, port, timeout=5)
-    body = json.dumps(payload)
-    headers = {"Content-Type": "application/json"}
-    token = token or _server_auth_token_from_env()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    conn.request("POST", path, body=body, headers=headers)
-    resp = conn.getresponse()
-    data = resp.read().decode("utf-8")
-    conn.close()
-    return json.loads(data) if data else {}
-
-
-def _json_get(host: str, port: int, path: str, *, token: str | None = None):
-    conn = http.client.HTTPConnection(host, port, timeout=5)
-    headers = {}
-    token = token or _server_auth_token_from_env()
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    conn.request("GET", path, headers=headers)
-    resp = conn.getresponse()
-    data = resp.read().decode("utf-8")
-    conn.close()
-    return json.loads(data) if data else {}
-
-
 def _resolve_server_host_port(flags: dict) -> tuple[str, int] | tuple[None, None]:
     host = flags.get("--host") or SERVER_HOST
     port = flags.get("--port") or SERVER_PORT
@@ -1631,48 +1605,60 @@ def _run_server(
     return 0
 
 
+def _run_snapshot_client(method: str, path: str, server, payload=None) -> int:
+    """`snapshot`, `snapshots`, `restore`: print the server's answer, exit 1 on
+    an `error` in it, or on no answer at all (#1142)."""
+    try:
+        answer = _server_call(method, path, server, payload)
+    except _ServerUnreachable as exc:
+        _print_stderr(f"Error: {exc}")
+        return 1
+    _json_print(answer)
+    return 0 if "error" not in answer else 1
+
+
 def _run_snapshot(session_id: str, *, host: str, port: int, token: str | None = None) -> int:
-    from nodus.services.server import snapshot_session  # lazy: see the note at the top
-    payload = snapshot_session(host, port, session_id, token=token)
-    _json_print(payload)
-    return 0 if "error" not in payload else 1
+    return _run_snapshot_client("POST", "/snapshot", (host, port, token), {"session": session_id})
 
 
 def _run_snapshots(*, host: str, port: int, token: str | None = None) -> int:
-    from nodus.services.server import list_snapshots  # lazy: see the note at the top
-    payload = list_snapshots(host, port, token=token)
-    _json_print(payload)
-    return 0 if "error" not in payload else 1
+    return _run_snapshot_client("GET", "/snapshots", (host, port, token))
 
 
 def _run_restore(snapshot_id: str, *, host: str, port: int, token: str | None = None) -> int:
-    from nodus.services.server import restore_snapshot  # lazy: see the note at the top
-    payload = restore_snapshot(host, port, snapshot_id, token=token)
-    _json_print(payload)
-    return 0 if "error" not in payload else 1
+    return _run_snapshot_client("POST", "/restore", (host, port, token), {"snapshot": snapshot_id})
 
 
 def _run_worker(host: str, port: int, *, poll_interval: float = 0.1, token: str | None = None) -> int:
-    register = _json_post(host, port, "/worker/register", {"capabilities": []}, token=token)
-    worker_id = register.get("worker_id")
-    if not worker_id:
-        _print_stderr("Failed to register worker.")
-        return 1
-    stdout_print(f"worker_id={worker_id}")
+    server = (host, port, token)
     try:
+        register = _server_call("POST", "/worker/register", server, {"capabilities": []})
+        worker_id = register.get("worker_id")
+        if not worker_id:
+            _print_stderr("Failed to register worker.")
+            return 1
+        stdout_print(f"worker_id={worker_id}")
+        # A worker runs until stopped, so a block-buffered pipe (a supervisor,
+        # a log collector) would not see its id until the buffer filled.
+        if sys.stdout is not None:
+            sys.stdout.flush()
         while True:
-            job = _json_post(host, port, "/worker/poll", {"worker_id": worker_id}, token=token)
+            job = _server_call("POST", "/worker/poll", server, {"worker_id": worker_id})
             job_id = job.get("job_id")
             if job_id:
-                _json_post(
-                    host,
-                    port,
+                _server_call(
+                    "POST",
                     "/worker/result",
+                    server,
                     {"worker_id": worker_id, "job_id": job_id, "status": "execute"},
-                    token=token,
                 )
                 continue
             time.sleep(poll_interval)
+    except _ServerUnreachable as exc:
+        # #1142: no server at the start, or the server going away mid-poll,
+        # printed a raw ConnectionRefusedError traceback.
+        _print_stderr(f"Error: {exc}")
+        return 1
     except KeyboardInterrupt:
         return 0
 
