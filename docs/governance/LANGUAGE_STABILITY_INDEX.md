@@ -8,11 +8,12 @@ with `src/nodus/cli/stability.py`.
 **Maintainer:** Shawn Knight (Masterplanner25)
 
 This is the surface-by-surface stability index for Nodus. It is meant to classify
-every public surface; as of 6.1.0 some have no row yet — among them `extern`
-declarations, several CLI commands (`nodus serve`, `worker`, `doctor`, `add`,
-`stability`, …) and several `NodusRuntime` constructor parameters. A surface with
-no row has no tier. Classifications apply to the current release only; changes
-between releases are recorded in CHANGELOG.md and the relevant eval reports.
+every public surface. A surface with no row has no tier. Until 2026-12-03, 46 had
+none, among them `extern`, the workflow step forms added in 5.x, 25 CLI commands and
+13 `NodusRuntime` constructor parameters; each now has a row, with the release it
+was added in and what has changed since, so a tier can be checked against its
+history. Classifications apply to the current release only; changes between releases
+are recorded in CHANGELOG.md and the relevant eval reports.
 
 ---
 
@@ -52,7 +53,12 @@ between releases are recorded in CHANGELOG.md and the relevant eval reports.
 | Import syntax `import "path" as name` | Stable | |
 | Export syntax | Mostly Stable | Visibility rules may be refined |
 | String interpolation `"\(expr)"` | Stable | Implemented in v4.0; syntax frozen |
-| `workflow`, `goal`, `step` | Mostly Stable | Graduated v4.0.5; WorkflowFrameworkRunner path unified; checkpoint API documented |
+| `workflow`, `goal`, `step` | Mostly Stable | Graduated v4.0.5; WorkflowFrameworkRunner path unified; checkpoint API documented. Covers `after`, `checkpoint`, bare `state` cells and the step options `with { on, allow_failure, returns, retry }`. Two changes since graduation could break a working program: `state` cells own their values from 5.13.0 (#822), and from 6.0.0 two unordered steps losing an update to an undeclared cell fail the run (#547, a staged flip) |
+| `step … each item in producer` (fan-out) | Mostly Stable | Added 5.6.0 (#480). Shape unchanged since; `nodus fmt` dropped it in 5.6.0 and keeps it from 5.7.0 (#656), pinned by the formatter round-trip test. Guide: `workflows-and-tasks.md` §3.4 |
+| `step … when <expr>` (guard) | Mostly Stable | Added 5.1.0. Shown as a conditional edge in plans from 5.3.0 (#471/#537); last semantic change 5.11.0, where a `when`-guarded writer to a barrier cell is refused. Guide §5.3 |
+| `step x compensates y` | Experimental | Added 5.7.0 (#577). The newest step form, with the fewest tests; `plan_workflow` does not show compensation handlers (guide finding F48), and its terminal-run semantics are still young |
+| `state` options `with { merge: …, durable: … }` | Mostly Stable | `merge` added 5.1.0, fold merges 5.2.0 (#485); the vocabulary is unchanged since. 5.10.0 refused a partial read (#722); 6.0.0's #547 is the staged flip noted on the workflow row |
+| `extern` declarations | Experimental | Added 5.7.0 (#489); a contextual word, usable as an identifier. 5.7.1 fixed `nodus check` rejecting correct programs (#662). Its signatures use the type annotations, which are Experimental, and the guide mentions it only in passing |
 | `goal … over …` (stopping condition) | Experimental | New in 5.0.0 (#409 Part A) and **additive** — the `goal g { step … }` form above is unchanged. `until` accepts `reached("literal")` composed with `&&`/`\|\|`/`!`; `budget` is mandatory. Not yet frozen: state-at-checkpoint predicates, ordered history (*reached A then B*), a cost bound, and pursuing a workflow declared in another module are all unimplemented and would extend the surface. |
 | `action` expressions in steps | Experimental | Step modifier; API not yet frozen |
 | `yield expr` | Stable | Promoted v4.0.5; `YIELD` opcode stable since v1.0; no further changes planned |
@@ -124,6 +130,18 @@ between releases are recorded in CHANGELOG.md and the relevant eval reports.
 | Event subscription API | Experimental | Not yet implemented as of 6.1.0. The `event_sinks` constructor parameter (v4.0.1) attaches sinks to the event bus; there is no subscribe/unsubscribe API |
 | Module loading hooks | Experimental | Not yet implemented as of 6.1.0 |
 | `host_globals` parameter | Mostly Stable | |
+| `extensions` parameter | Mostly Stable | Added 5.10.0 (#167). An unknown name is refused at construction; the set of known names may grow |
+| `memory_store` parameter | Mostly Stable | Per-runtime since 5.0.3 (#185), unchanged since 5.0.4. The `MemoryStore` interface it accepts has no row of its own |
+| `agent_registry` parameter | Mostly Stable | Added 5.0.3; documented in two guide pages, unchanged since 5.15.0 |
+| `share_process_state` parameter | Mostly Stable | Added 5.0.3: an escape hatch back to the pre-5.0.3 process-wide state. Unchanged since; one test (`test_multitenant_isolation.py`). A candidate for deprecation rather than promotion |
+| `workflow_runner` parameter | Mostly Stable | Added 5.0.3; fixes to the default runner in 5.5.0 and 5.7.0. The runner sits beside the Experimental persistence format, which this row does not promote |
+| `worker_dispatcher` parameter | Experimental | Added 5.3.0 (#492). 6.0.0 made a `worker:` declaration with no dispatcher fail the run (#798), and the dispatcher protocol is documented by one table row |
+| `capability_policy` parameter | Experimental | Added 5.0.0 (#405). Follows the policy types in §3.1, which are Experimental |
+| `approval_channel` parameter | Experimental | Added 5.0.0. Gives the policy's `ask` someone to ask; the `ApprovalChannel` type has no row of its own |
+| `allowed_commands`, `allowed_hosts` parameters | Mostly Stable | Added 4.0.1 (PR #198), enforcement fixed in 4.0.2 (#209), unchanged since; `nodus serve` gained the matching flags in 5.10.0. Security allowlists, tested in `test_sandbox_allowlists.py`; a candidate for Stable |
+| `max_memory_mb` parameter | Mostly Stable | Added 5.10.0 (#160). 5.18.0 checks the ceiling before reporting success (#999, a "not additive" row); refused where memory cannot be measured |
+| `coroutine_timeout_ms` parameter | Mostly Stable | Added 4.0.1 (PR #200), unchanged since |
+| `persist_workflow_source` parameter | Mostly Stable | Added 5.4.0; documented in two guide pages, tested in `test_source_persistence_policy.py` |
 | `initial_globals` parameter | Mostly Stable | |
 | `nodus.tooling.loader.run_source()` | Internal | Low-level; no sandbox controls; prefer `NodusRuntime` |
 
@@ -194,6 +212,22 @@ our source for want of it.
 | `nodus install` | Mostly Stable | Package manager; registry auth added in v0.9 |
 | `nodus publish` | Mostly Stable | |
 | `nodus login` / `nodus logout` | Mostly Stable | |
+| `nodus add` / `nodus remove` | Mostly Stable | Added 0.4.0. 5.3.0 fixed the manifest rewrite; [Unreleased] honours the version constraint (#1064) and refuses extra arguments (#1077). Documented in `PACKAGE_MANAGER.md` |
+| `nodus update` | Mostly Stable | Added 0.4.0, unchanged since |
+| `nodus cache clear` | Mostly Stable | The supported way to clear the Internal `.nodus/cache/`; unchanged, documented in `--help` only |
+| `nodus completion <shell>` | Mostly Stable | Added 5.2.0. Scripts are generated from the command table; the script text itself is not a format promise |
+| `nodus docs [--json]` | Mostly Stable | Added 5.5.0 (#605). The command and its `--json` keys are steady; the URLs change with each version by design |
+| `nodus doctor [--json]` | Mostly Stable | Added 5.2.0, unchanged since. The exit code and the `{ok, checks}` shape are the contract; the list of checks may grow |
+| `nodus status` | Mostly Stable | Added 2.0.0, unchanged in substance |
+| `nodus stability` | Mostly Stable | The command; its text is a summary of this index (#1098) and changes with it |
+| `nodus goal-run <file>` | Mostly Stable | The goal counterpart of `nodus workflow run`. 5.14.0 added `--time-limit` and stopped running the flow twice (#858); [Unreleased] exits by the runner's answer (#1110) |
+| `nodus graph [run\|show]` | Mostly Stable | Shape settled since 5.4.0, where it stopped executing the file (#400). The plan and diagram text is not a format promise. Documented in `runtime/TASK_GRAPHS.md` |
+| `nodus debug <file>` | Experimental | Interactive debugger, like `nodus dap`. [Unreleased] exits 1 when a spawned coroutine fails (#1117). Documented in `tooling/DEBUGGER.md` |
+| `nodus profile <file>` | Experimental | Still changing: 5.20.0 stopped compiling while profiling, and [Unreleased] reshaped `--json` and added imported modules (#1084). The human-readable report is not a format promise |
+| `nodus serve` | Experimental | See "Server mode" in §7. Changed in 5.10.0 (#754), 5.13.0 (#843) and 6.1.0 (#1070), each a "not additive" row |
+| `nodus worker`, `nodus snapshot`, `nodus snapshots`, `nodus restore` | Experimental | Clients of the server protocol, which is not frozen (§7). With no server running, `worker` and `snapshots` print a raw traceback (#1142) |
+| `nodus deps` | Internal | Prints the incremental-compilation dependency graph in `.nodus/deps.json`, which is itself Internal |
+| `nodus tool-call`, `nodus agent-call`, `nodus memory-get` / `memory-put` / `memory-delete` / `memory-keys` | Internal | Not usable from the command line: the memory store lives only inside the one process, so `memory-put` then `memory-get` returns `null`, and a CLI process cannot register an agent. `tool-call` reaches only the built-in tools. Whether to deprecate or repair them is #1141 |
 | `nodus workflow` subcommands | Mostly Stable | The list is `nodus workflow --help` (run, list, resume, runs, inspect, cancel, replay, sweep, deliver, migrate-store, cleanup and more, as of 6.1.0) |
 | `nodus lsp` | Experimental | LSP server; hover, go-to-definition, completions |
 | `nodus dap` | Experimental | DAP debug server; breakpoints, stepping, variable inspection, evaluate |
