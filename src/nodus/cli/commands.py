@@ -1267,10 +1267,12 @@ def render_help() -> str:
             "  --version         Print the Nodus version and exit",
             "  --help            Show this help message",
             "",
-            "Stability tiers: Stable | Mostly Stable | Experimental",
-            "  Orchestration (workflow, goal, coroutine, channel) -- Experimental",
-            "  Core language, embedding API, stdlib I/O             -- Stable",
-            "  Run 'nodus stability' for the full surface index.",
+            # #1143: two summary lines used to stand here, a copy of the index
+            # that had drifted (orchestration has been Mostly Stable since
+            # 4.0.5). `nodus stability` is held to the index by a test, so
+            # point at it rather than restate it.
+            "Stability tiers: Stable | Mostly Stable | Experimental | Internal",
+            "  Run 'nodus stability' for which surface is which.",
             "",
             "Use 'nodus <command> --help' for options and examples.",
         ]
