@@ -249,6 +249,15 @@ COMMANDS: dict[str, Command] = {
         group="Project",
         with_values=_PROJECT_OR_PATH,
     ),
+    # #1145: hidden as a "legacy" command, but the only one that lists packages
+    # (`deps` prints the module graph).
+    "package-list": _c(
+        "package-list",
+        "package-list",
+        "List the project's dependencies and where each resolves",
+        group="Project",
+        with_values=_PROJECT_OR_PATH,
+    ),
     "cache": _c(
         "cache",
         "cache clear",
@@ -300,12 +309,15 @@ COMMANDS: dict[str, Command] = {
     "workflow": _c(
         "workflow",
         "workflow <cmd>",
-        "Manage workflows (run, list, resume, cleanup)",
+        "Manage workflows (run, plan, list, resume, cleanup)",
         max_args=None,
         subcommand_args={
             "run": 1,
             "list": 0,
             "resume": 1,
+            # #1145: had only the hidden `workflow-plan` / `workflow-checkpoints`.
+            "plan": 1,
+            "checkpoints": 1,
             "dead-letters": 0,
             "runs": 0,
             "inspect": 1,
@@ -323,6 +335,8 @@ COMMANDS: dict[str, Command] = {
             "run": (frozenset({"--workflow", "--project-root", "--time-limit"}), frozenset()),
             "list": (_STORE, frozenset()),
             "resume": (_STORE | frozenset({"--checkpoint"}), frozenset()),
+            "plan": (frozenset({"--workflow", "--project-root"}), frozenset()),
+            "checkpoints": (frozenset(), frozenset()),
             "dead-letters": (_STORE, frozenset()),
             "runs": (
                 _STORE
@@ -386,6 +400,24 @@ COMMANDS: dict[str, Command] = {
         max_args=1,
         group="Orchestration",
         with_values=frozenset({"--goal", "--project-root", "--time-limit"}),
+    ),
+    # #1145: hidden until 6.1.0 although nothing else plans or resumes a goal,
+    # and the guide told users to run them.
+    "goal-plan": _c(
+        "goal-plan",
+        "goal-plan <file>",
+        "Plan a goal without running it",
+        max_args=1,
+        group="Orchestration",
+        with_values=frozenset({"--goal", "--project-root"}),
+    ),
+    "goal-resume": _c(
+        "goal-resume",
+        "goal-resume <graph_id>",
+        "Resume a goal run",
+        max_args=1,
+        group="Orchestration",
+        with_values=frozenset({"--checkpoint"}),
     ),
     "graph": _c(
         "graph",
@@ -490,6 +522,13 @@ COMMANDS: dict[str, Command] = {
         group="Tooling",
         no_values=frozenset({"--json"}),
     ),
+    # #1145: hidden, though llms.txt points users at it to check an install.
+    "test-examples": _c(
+        "test-examples",
+        "test-examples",
+        "Run the example scripts bundled with the package",
+        group="Tooling",
+    ),
     "completion": _c(
         "completion",
         "completion <shell>",
@@ -581,12 +620,7 @@ COMMANDS: dict[str, Command] = {
         group="Stability",
     ),
     # -- Hidden: legacy long-form aliases ---------------------------------
-    "test-examples": _c(
-        "test-examples",
-        "test-examples",
-        "Run the bundled example scripts",
-        hidden=True,
-    ),
+    # Each one here has a visible form that does the same thing (#1145).
     "workflow-run": _c(
         "workflow-run",
         "workflow-run <file>",
@@ -598,7 +632,7 @@ COMMANDS: dict[str, Command] = {
     "workflow-plan": _c(
         "workflow-plan",
         "workflow-plan <file>",
-        "Plan a workflow without running it",
+        "Plan a workflow (legacy form of 'workflow plan')",
         max_args=1,
         hidden=True,
         with_values=frozenset({"--workflow", "--project-root"}),
@@ -614,25 +648,9 @@ COMMANDS: dict[str, Command] = {
     "workflow-checkpoints": _c(
         "workflow-checkpoints",
         "workflow-checkpoints <graph_id>",
-        "List checkpoints recorded for a workflow run",
+        "List a workflow run's checkpoints (legacy form of 'workflow checkpoints')",
         max_args=1,
         hidden=True,
-    ),
-    "goal-plan": _c(
-        "goal-plan",
-        "goal-plan <file>",
-        "Plan a goal without running it",
-        max_args=1,
-        hidden=True,
-        with_values=frozenset({"--goal", "--project-root"}),
-    ),
-    "goal-resume": _c(
-        "goal-resume",
-        "goal-resume <graph_id>",
-        "Resume a goal run",
-        max_args=1,
-        hidden=True,
-        with_values=frozenset({"--checkpoint"}),
     ),
     "package-init": _c(
         "package-init",
@@ -652,13 +670,6 @@ COMMANDS: dict[str, Command] = {
         "package-update",
         "package-update",
         "Update dependencies (legacy form of 'update')",
-        hidden=True,
-        with_values=_PROJECT_OR_PATH,
-    ),
-    "package-list": _c(
-        "package-list",
-        "package-list",
-        "List installed packages",
         hidden=True,
         with_values=_PROJECT_OR_PATH,
     ),
@@ -1120,6 +1131,10 @@ _DETAILED_HELP: dict[str, str] = {
         "             List saved workflow graph snapshots.",
         "  resume <graph_id> [--checkpoint LABEL] [--project-root PATH]",
         "             Resume a previously saved workflow.",
+        "  plan <file> [--workflow NAME] [--project-root PATH]",
+        "             Print the workflow's execution plan without running it.",
+        "  checkpoints <graph_id>",
+        "             List the checkpoints recorded for a workflow run.",
         "  dead-letters [--project-root PATH]",
         "             List dead-lettered workflow runs.",
         "  runs [--status STATUS] [--workflow NAME] [--execution-kind KIND]",

@@ -1605,6 +1605,28 @@ def _run_server(
     return 0
 
 
+def _workflow_plan_cli(args: list, flags: tuple, usage: str) -> int:
+    """`nodus workflow plan` and its legacy spelling `workflow-plan` (#1145)."""
+    positional, parsed = _parse_flags(args, *flags)
+    if not positional:
+        _print_stderr(f"Usage: {usage} <script.nd> [--workflow <name>] [--project-root <path>]")
+        return 1
+    project_root, err = _resolve_project_root(parsed.get("--project-root"))
+    if err:
+        _print_stderr(err)
+        return 1
+    return _plan_workflow(positional[0], workflow_name=parsed.get("--workflow"), project_root=project_root)
+
+
+def _workflow_checkpoints_cli(args: list, flags: tuple, usage: str) -> int:
+    """`nodus workflow checkpoints` and its legacy spelling (#1145)."""
+    positional, _parsed = _parse_flags(args, *flags)
+    if not positional:
+        _print_stderr(f"Usage: {usage} <graph_id>")
+        return 1
+    return _run_workflow_checkpoints(positional[0])
+
+
 def _run_snapshot_client(method: str, path: str, server, payload=None) -> int:
     """`snapshot`, `snapshots`, `restore`: print the server's answer, exit 1 on
     an `error` in it, or on no answer at all (#1142)."""
@@ -2598,6 +2620,12 @@ def _dispatch(argv: list[str] | None = None) -> int:
             if time_limit is _BAD_FLAG:
                 return 1
             return _run_workflow(script, workflow_name=flags.get("--workflow"), project_root=project_root, time_limit_ms=time_limit)
+        # #1145: `plan` and `checkpoints` existed only as the hidden
+        # `workflow-plan` / `workflow-checkpoints`; both spellings run this code.
+        if subcommand == "plan":
+            return _workflow_plan_cli(sub_args, flags_for("workflow", "plan"), "nodus workflow plan")
+        if subcommand == "checkpoints":
+            return _workflow_checkpoints_cli(sub_args, flags_for("workflow", "checkpoints"), "nodus workflow checkpoints")
         if subcommand == "list":
             positional, flags = _parse_flags(sub_args, *flags_for("workflow", "list"))
             project_root, err = _resolve_project_root(flags.get("--project-root") or flags.get("--path"))
@@ -2865,17 +2893,7 @@ def _dispatch(argv: list[str] | None = None) -> int:
         )
 
     if command == "workflow-plan":
-        flags_with_values, flags_no_values = flags_for("workflow-plan")
-        positional, flags = _parse_flags(cmd_args, flags_with_values, flags_no_values)
-        if not positional:
-            _print_stderr("Usage: nodus workflow-plan <script.nd> [--workflow <name>]")
-            return 1
-        script = positional[0]
-        project_root, err = _resolve_project_root(flags.get("--project-root"))
-        if err:
-            _print_stderr(err)
-            return 1
-        return _plan_workflow(script, workflow_name=flags.get("--workflow"), project_root=project_root)
+        return _workflow_plan_cli(cmd_args, flags_for("workflow-plan"), "nodus workflow-plan")
 
     if command == "workflow-resume":
         flags_with_values, flags_no_values = flags_for("workflow-resume")
@@ -2886,11 +2904,7 @@ def _dispatch(argv: list[str] | None = None) -> int:
         return _run_resume_workflow(positional[0], flags.get("--checkpoint"))
 
     if command == "workflow-checkpoints":
-        positional, _flags = _parse_flags(cmd_args, *flags_for("workflow-checkpoints"))
-        if not positional:
-            _print_stderr("Usage: nodus workflow-checkpoints <graph_id>")
-            return 1
-        return _run_workflow_checkpoints(positional[0])
+        return _workflow_checkpoints_cli(cmd_args, flags_for("workflow-checkpoints"), "nodus workflow-checkpoints")
 
     if command == "goal-run":
         flags_with_values, flags_no_values = flags_for("goal-run")

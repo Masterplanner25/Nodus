@@ -34,6 +34,18 @@
 
 ### Fixes
 
+- **#1145: every hidden command is an alias of a visible one.** The hidden
+  commands were described as legacy aliases, and four were aliases of nothing:
+  `workflow-plan`, `workflow-checkpoints`, `goal-plan` and `goal-resume` had no
+  visible form, and the workflows guide told users to run them. `package-list`
+  and `test-examples` were hidden too, though no other command lists packages
+  and `llms.txt` points users at `test-examples` to check an install. Now
+  `nodus workflow plan <file>` and `nodus workflow checkpoints <graph_id>` exist,
+  running the same code as their hyphenated forms, which stay as hidden aliases;
+  and `goal-plan`, `goal-resume`, `package-list` and `test-examples` appear in
+  `nodus --help`, each with a stability row. `tests/closed_issues/issue_1145.py`
+  fails for a hidden command that does not name an existing visible form.
+
 - **#1144: a command's usage line names its arguments.** `nodus memory-get
   --help` printed `Usage: nodus memory-get`, with no `<key>`, and so did
   `memory-put`, `memory-delete`, `tool-call`, `agent-call`, `snapshot` and

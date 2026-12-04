@@ -1071,7 +1071,7 @@ Workers are considered dead if they stop heartbeating for longer than the heartb
   - `POST /restore` -> `{ "session": "id" }`
   - `GET /snapshots` list stored snapshots
   - `DELETE /snapshot/<id>` delete a snapshot
-- Workflow CLI: `nodus workflow-run script.nd`, `nodus workflow-plan script.nd`, `nodus workflow-resume <graph_id> [--checkpoint <label>]`, `nodus workflow-checkpoints <graph_id>`
+- Workflow CLI: `nodus workflow run script.nd`, `nodus workflow plan script.nd`, `nodus workflow resume <graph_id> [--checkpoint <label>]`, `nodus workflow checkpoints <graph_id>` (the hyphenated forms `workflow-run`, `workflow-plan`, `workflow-resume`, `workflow-checkpoints` are hidden aliases)
 - Goal CLI: `nodus goal-run script.nd [--goal <name>]`, `nodus goal-plan script.nd [--goal <name>]`, `nodus goal-resume <graph_id> [--checkpoint <label>]`
 - Agent/tool/memory CLI, clients of a running `nodus serve` (`--host`, `--port`,
   `--auth-token`, as for `nodus snapshot`; #1141). Each acts on the server's store
