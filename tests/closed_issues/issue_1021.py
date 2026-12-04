@@ -34,6 +34,10 @@ sys.path.insert(0, "C:/dev/Coding Language/src")
 
 from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 
+import nodus  # noqa: E402
+
+_PKG = os.path.dirname(os.path.abspath(nodus.__file__))  # the package under test: src/ in development, the wheel in installed mode
+
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 _LIB = (
@@ -221,7 +225,7 @@ class StdAsyncKeepsItsContract(unittest.TestCase):
             self.assertNotIn(_REFUSED, proc.stderr)
 
     def test_std_async_does_not_call_run_loop(self):
-        path = os.path.join(_REPO, "src", "nodus", "stdlib", "async.nd")
+        path = os.path.join(_PKG, "stdlib", "async.nd")
         with open(path, encoding="utf-8") as f:
             code = [line.split("//", 1)[0] for line in f]
         self.assertFalse([line for line in code if "run_loop(" in line])

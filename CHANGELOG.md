@@ -420,6 +420,27 @@
 
 ### Tooling
 
+- **`nodus_gate --closed-issues --installed <python>` runs the regression tests
+  against an installed wheel.** Gate 4 asked for this, and the way it was done
+  tested the source tree whatever was installed: the gate put `src/` on
+  `PYTHONPATH`, `tests/conftest.py` and most test files insert it (49 by this
+  machine's absolute path), and from the repo `import nodus` resolves to the
+  `nodus.py` shim. `.venv-validation` had no pytest either, so the step as
+  written had never run. Installed mode copies the tracked tree with `src/` made
+  of the installed packages and no shim, so a source assertion reads what
+  shipped, and sets `NODUS_TEST_INSTALLED`, which makes `tests/conftest.py`
+  import the packages before any test can insert a path and exit 2 if one is not
+  installed. Checked by falsification: against the 6.1.0 wheel it fails the 26
+  `[Unreleased]` tests whose fixes 6.1.0 lacks; against a wheel built from HEAD,
+  all 28 pass. `RELEASE_GATES.md` Gate 4, `PLAYBOOK_PATCH_MINOR.md` Stage 3b and
+  the release sequence now use it.
+
+  Tests that passed vacuously or read `src/` by path in that setting were fixed:
+  `issue_77` asserted only that an error was absent, so it passed when nothing
+  ran; `issue_77`, `issue_975`, `issue_1115` and `test_serve_execution_budget`
+  ran the `nodus.py` shim and now run `python -m nodus`; eleven closed-issue
+  tests read files from the imported package rather than `src/`.
+
 - **`docs/guide/` checked against 6.1.0 by running its claims.** Every example
   and printed output in the 17 guides was re-run, and the prose checked against
   the code. `ai-primitives.md` was the worst: most of its examples failed. It

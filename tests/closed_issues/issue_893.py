@@ -17,10 +17,12 @@ from pathlib import Path
 
 import pytest
 
+import nodus
+
 # closes: #893
 
 _REPO_ROOT = Path(__file__).parents[2]
-_SRC = _REPO_ROOT / "src" / "nodus"
+_SRC = Path(nodus.__file__).resolve().parent  # src/ in development, the wheel in installed mode
 
 
 def _bare_tomllib_importers() -> list[str]:

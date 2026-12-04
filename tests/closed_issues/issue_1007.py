@@ -22,6 +22,10 @@ from nodus.compiler.compiler import Compiler  # noqa: E402
 from nodus.compiler.optimizer import optimize_bytecode  # noqa: E402
 from nodus.frontend.lexer import tokenize  # noqa: E402
 from nodus.frontend.parser import Parser  # noqa: E402
+
+import nodus  # noqa: E402
+
+_PKG = os.path.dirname(os.path.abspath(nodus.__file__))  # the package under test: src/ in development, the wheel in installed mode
 from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 from nodus.runtime.module_loader import collect_module_info  # noqa: E402
 from nodus.vm import pycompile  # noqa: E402
@@ -104,7 +108,7 @@ class NoVerdictDependsOnTheOptimizer(unittest.TestCase):
     this gap again; it shows here as a function eligible one way only."""
 
     def test_the_stdlib_selfhost_and_eval_programs(self):
-        paths = sorted(glob.glob(os.path.join(_REPO, "src", "nodus", "stdlib", "*.nd"))
+        paths = sorted(glob.glob(os.path.join(_PKG, "stdlib", "*.nd"))
                        + glob.glob(os.path.join(_REPO, "examples", "selfhost", "*.nd"))
                        + glob.glob(os.path.join(_REPO, "tests", "eval", "*.nd")))
         checked = 0

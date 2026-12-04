@@ -38,10 +38,20 @@ _SITES = [
 _SUPERSEDED = ("hosting agentic systems", "building agentic systems")
 
 
+def _site(site: str) -> Path:
+    """A site's file. The packaged copy is read from the package under test, so
+    an installed run checks the copy the wheel actually ships."""
+    if site.startswith("src/nodus/"):
+        import nodus
+
+        return Path(nodus.__file__).resolve().parent / site[len("src/nodus/"):]
+    return _REPO_ROOT / site
+
+
 def test_every_site_states_the_decided_clause():
     missing = [
         site for site in _SITES
-        if _CLAUSE not in (_REPO_ROOT / site).read_text(encoding="utf-8")
+        if _CLAUSE not in _site(site).read_text(encoding="utf-8")
     ]
     assert not missing, (
         f"the positioning clause {_CLAUSE!r} is absent from: {missing}. "
@@ -53,7 +63,7 @@ def test_every_site_states_the_decided_clause():
 def test_no_site_still_carries_a_superseded_clause():
     stale = []
     for site in _SITES:
-        text = (_REPO_ROOT / site).read_text(encoding="utf-8")
+        text = _site(site).read_text(encoding="utf-8")
         for phrase in _SUPERSEDED:
             if phrase in text:
                 stale.append(f"{site} -> {phrase!r}")
@@ -86,7 +96,7 @@ def _count_sites() -> list[Path]:
     A named list is what let `docs/guide/ecosystem.md` say 32 while this test
     passed, and two more files kept saying it after that was corrected.
     """
-    named = [_REPO_ROOT / site for site in _SITES + ["CLAUDE.md"]]
+    named = [_site(site) for site in _SITES + ["CLAUDE.md"]]
     docs = [
         path for path in sorted((_REPO_ROOT / "docs").rglob("*.md"))
         if path.name not in _COUNT_RECORD_FILES

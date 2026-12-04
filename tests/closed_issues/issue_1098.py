@@ -24,6 +24,10 @@ sys.path.insert(0, str(_REPO / "src"))  # noqa: E402
 from nodus.cli.cli import main as cli_main  # noqa: E402
 from nodus.cli.stability import INDEX_PATH, SUMMARY, TIERS, render  # noqa: E402
 
+import nodus  # noqa: E402
+
+_PKG = Path(nodus.__file__).resolve().parent  # the package under test: src/ in development, the wheel in installed mode
+
 _ROW = re.compile(r"^\|\s*(?P<surface>.+?)\s*\|\s*(?P<tier>[^|]+?)\s*\|")
 
 
@@ -70,7 +74,7 @@ class SummaryAgreesWithIndex(unittest.TestCase):
         """A module added to `stdlib/` must get a tier: `std:loop` had none for
         nine releases."""
         modules = sorted(
-            p.stem for p in (_REPO / "src" / "nodus" / "stdlib").glob("*.nd")
+            p.stem for p in (_PKG / "stdlib").glob("*.nd")
         )
         index_text = (_REPO / INDEX_PATH).read_text(encoding="utf-8")
         printed = render()
@@ -112,7 +116,7 @@ class OutputSaysWhatIsTrue(unittest.TestCase):
 
     def test_the_old_prose_is_gone_from_cli_py(self):
         """The source half: the hardcoded block must not come back beside the data."""
-        source = (_REPO / "src" / "nodus" / "cli" / "cli.py").read_text(encoding="utf-8")
+        source = (_PKG / "cli" / "cli.py").read_text(encoding="utf-8")
         self.assertNotIn("NOT YET IMPLEMENTED", source)
         self.assertNotIn("[Phase B]", source)
 

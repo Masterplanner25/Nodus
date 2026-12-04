@@ -24,7 +24,7 @@ import unittest
 from pathlib import Path
 
 _ROOT = Path(__file__).parents[2]
-_PACKAGES = ("src/nodus/cli", "src/nodus/tooling", "src/nodus/testing")
+_PACKAGES = ("cli", "tooling", "testing")  # under the imported `nodus` package
 
 _PROGRAM = '// arrow → here\nfn f() {\n    return "→"\n}\nprint(f())\n'
 
@@ -35,7 +35,7 @@ def _run(*args, cwd):
     env["PYTHONIOENCODING"] = "cp1252"
     env.pop("PYTHONUTF8", None)
     return subprocess.run(
-        [sys.executable, str(_ROOT / "nodus.py"), *args],
+        [sys.executable, "-m", "nodus", *args],
         cwd=cwd, env=env, capture_output=True, timeout=120,
     )
 
@@ -129,7 +129,7 @@ def _stdout_writes(path: Path):
 # `nodus completion` writes its scripts as bytes, so a text-mode stdout cannot
 # turn "\n" into "\r\n". This is its fallback for a stdout with no byte layer,
 # and the scripts are ASCII.
-_ALLOWED = {("src/nodus/cli/cli.py", "sys.stdout.write()"): 1}
+_ALLOWED = {("nodus/cli/cli.py", "sys.stdout.write()"): 1}
 
 
 class NothingPrintsAroundTheHelper(unittest.TestCase):
@@ -137,8 +137,13 @@ class NothingPrintsAroundTheHelper(unittest.TestCase):
         counts = {}
         offenders = []
         for package in _PACKAGES:
-            for path in sorted((_ROOT / package).rglob("*.py")):
-                rel = path.relative_to(_ROOT).as_posix()
+            import nodus
+
+            pkg = Path(nodus.__file__).resolve().parent
+            files = sorted((pkg / package).rglob("*.py"))
+            self.assertTrue(files, f"nothing to scan under {pkg / package}")
+            for path in files:
+                rel = path.relative_to(pkg.parent).as_posix()
                 for lineno, kind in _stdout_writes(path):
                     key = (rel, kind)
                     counts[key] = counts.get(key, 0) + 1

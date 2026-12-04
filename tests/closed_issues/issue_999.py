@@ -131,18 +131,24 @@ class OnePlaceChecksOnTheWayOut(unittest.TestCase):
         self.assertIn("self._check_memory_limit()", body)
 
     def test_nothing_else_enters_the_loop_directly(self):
-        src_root = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-            os.path.abspath(__file__)))), "src")
+        import importlib
+
         callers = []
-        for directory, _, files in os.walk(src_root):
-            for name in files:
-                if name.endswith(".py"):
-                    path = os.path.join(directory, name)
-                    with open(path, encoding="utf-8-sig") as handle:
-                        text = handle.read()
-                    count = text.count("_execute_loop()")
-                    if count:
-                        callers.append((os.path.relpath(path, src_root), count))
+        scanned = 0
+        for package in ("nodus", "nodus_lang_workflow", "nodus_lang_schema"):
+            package_dir = os.path.dirname(os.path.abspath(importlib.import_module(package).__file__))
+            parent = os.path.dirname(package_dir)
+            for directory, _, files in os.walk(package_dir):
+                for name in files:
+                    if name.endswith(".py"):
+                        path = os.path.join(directory, name)
+                        scanned += 1
+                        with open(path, encoding="utf-8-sig") as handle:
+                            text = handle.read()
+                        count = text.count("_execute_loop()")
+                        if count:
+                            callers.append((os.path.relpath(path, parent), count))
+        self.assertGreater(scanned, 100, "scanned nothing: the packages were not found")
         self.assertEqual(callers, [(os.path.join("nodus", "vm", "vm.py"), 1)])
 
     def test_both_loops_word_a_python_error_the_same_way(self):

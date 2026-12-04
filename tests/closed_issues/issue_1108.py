@@ -21,7 +21,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 
-_TOOLS_ND = os.path.join(os.path.dirname(__file__), "..", "..", "src", "nodus", "stdlib", "tools.nd")
+import nodus  # noqa: E402
+
+_PKG = os.path.dirname(os.path.abspath(nodus.__file__))  # the package under test: src/ in development, the wheel in installed mode
+
+_TOOLS_ND = os.path.join(_PKG, "stdlib", "tools.nd")
 
 PROGRAM = """
 import "std:tool" as tool

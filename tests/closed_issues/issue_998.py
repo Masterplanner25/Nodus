@@ -19,8 +19,11 @@ sys.path.insert(0, "C:/dev/Coding Language/src")
 
 from nodus.runtime.embedding import NodusRuntime  # noqa: E402
 
-_STRINGS_ND = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__)))), "src", "nodus", "stdlib", "strings.nd")
+import nodus  # noqa: E402
+
+_PKG = os.path.dirname(os.path.abspath(nodus.__file__))  # the package under test: src/ in development, the wheel in installed mode
+
+_STRINGS_ND = os.path.join(_PKG, "stdlib", "strings.nd")
 
 
 def _run(source, **limits):

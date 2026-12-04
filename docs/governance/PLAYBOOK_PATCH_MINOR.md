@@ -228,9 +228,13 @@ trying to find failures. The goal is to find every fixable bug before users enco
      "C:/dev/Coding Language/.venv/Scripts/python.exe" `
      -m tools.nodus_gate.cli --closed-issues --section "X.Y.Z"
 
-   # Step 3b — wheel smoke-test: rerun any closed-issue tests against installed wheel
-   # (no PYTHONPATH prefix — uses the .venv-validation install, not dev source)
-   .venv-validation/Scripts/python -m pytest tests/test_relevant.py::test_name -v
+   # Step 3b — the same tests against the installed wheel: installed mode runs them
+   # under .venv-validation's interpreter from a copy of the tree whose src/ is the
+   # installed packages, and refuses if nodus resolves to a source tree.
+   PYTHONPATH="C:/dev/Coding Language/src;C:/dev/Coding Language" `
+     "C:/dev/Coding Language/.venv/Scripts/python.exe" `
+     -m tools.nodus_gate.cli --closed-issues --section "X.Y.Z" `
+     --installed "C:/dev/Coding Language/.venv-validation/Scripts/python.exe"
    ```
 
    **How the tool locates regression tests:** it reads the CHANGELOG section named
@@ -242,14 +246,13 @@ trying to find failures. The goal is to find every fixable bug before users enco
    Add a `# closes: #N` comment before the relevant test function when you add a
    regression test for a new fix — this is how the tool finds it.
 
-   A passing gate means tests found. Step 3b was meant to confirm the fix is in the
-   wheel, not just in dev source (that gap caused BUG-E12 / issue #75 to ship broken
-   in v3.0.1). **As written it cannot** (checked 2026-12-03): `tests/conftest.py`
-   puts `src/` first on `sys.path`, so a repo test imports the source tree whichever
-   interpreter runs it. What exercises the wheel is the release-claims probes
-   (`tests/eval/release_claims_probe.py`, run from outside the repo with
-   `--require-installed`; `RELEASE_GATES.md` Gate 10 step 3). A fix that must be
-   proven present in the wheel needs a probe there.
+   A passing step 3a means the tests pass against dev source. Step 3b confirms the
+   fixes are in the wheel (that gap caused BUG-E12 / issue #75 to ship broken in
+   v3.0.1). Until 2026-12-03 it read `.venv-validation/Scripts/python -m pytest ...`,
+   which could not do that: `tests/conftest.py` and most test files put `src/` on
+   `sys.path`, and from the repo `import nodus` resolves to the `nodus.py` shim, so it
+   tested the source tree (and `.venv-validation` had no pytest). See
+   `RELEASE_GATES.md` Gate 4 for what installed mode does instead.
    If step 3b fails, the CHANGELOG entry is wrong: hold the release, identify the root
    cause (stale build, pre-commit state, unreachable code path), rebuild, and repeat.
 

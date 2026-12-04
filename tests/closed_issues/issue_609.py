@@ -31,6 +31,10 @@ from nodus.runtime.diagnostics import ERROR_SEVERITY, LangSyntaxError  # noqa: E
 from nodus.tooling.diagnostics import WorkspaceDiagnosticEngine  # noqa: E402
 from nodus.tooling.runner import check_source  # noqa: E402
 
+import nodus  # noqa: E402
+
+_PKG = Path(nodus.__file__).resolve().parent  # the package under test: src/ in development, the wheel in installed mode
+
 _TYPO = 'fn b(name: strng) -> string { return name }\nfn main() { print(b("x")) }\n'
 
 
@@ -111,7 +115,7 @@ def test_the_parser_drives_off_the_one_vocabulary():
     type names beside `TYPE_NAMES`; that is exactly how two enumerations of one
     vocabulary drift apart. `is_known_type_name` is the single entry point.
     """
-    source = (_REPO_ROOT / "src" / "nodus" / "frontend" / "parser.py").read_text(encoding="utf-8")
+    source = (_PKG / "frontend" / "parser.py").read_text(encoding="utf-8")
     assert "is_known_type_name(" in source, (
         "parse_type_name must consult type_system.is_known_type_name rather than "
         "test membership against a list of its own"

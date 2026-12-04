@@ -238,18 +238,32 @@ the **installed wheel**, not just the dev source.
 
 **Procedure:**
 1. Build the wheel: `python -m build`
-2. Install in a clean virtualenv: `pip install dist/nodus_lang-X.Y.Z-py3-none-any.whl`
-3. Run the closed-issue regression tests against the installed wheel
+2. Install it into `.venv-validation` (upgraded in place; it needs `pytest`):
+   `.venv-validation/Scripts/python.exe -m pip install --force-reinstall --no-deps dist/nodus_lang-X.Y.Z-py3-none-any.whl`
+3. Run the closed-issue regression tests against the installed wheel, with the
+   gate's installed mode:
 
-> **Step 3 cannot be done by running this repo's tests from the wheel's venv**
-> (checked 2026-12-03). `tests/conftest.py` inserts `src/` at the front of `sys.path`,
-> and `--closed-issues` runs each test with `src/` on `PYTHONPATH`
-> (`tools/nodus_gate/closed_issues_phase.py`, `use_dev_source=True`, which no caller
-> overrides), so those tests import the source tree whatever is installed. What does
-> exercise the artifact is Gate 10b's probes, run from outside the repo with
-> `--require-installed`, and CI's installed-wheel smoke test
-> (`tests.test_distribution_smoke`). A fix whose regression test matters against the
-> wheel needs a probe in `tests/eval/release_claims_probe.py`.
+   ```powershell
+   PYTHONPATH="C:/dev/Coding Language/src;C:/dev/Coding Language" `
+     "C:/dev/Coding Language/.venv/Scripts/python.exe" -m tools.nodus_gate.cli `
+     --closed-issues --section "X.Y.Z" `
+     --installed "C:/dev/Coding Language/.venv-validation/Scripts/python.exe"
+   ```
+
+   It prints where each package was imported from, and refuses to run if any of
+   them resolves to a source tree rather than an installed location.
+
+> **Running the repo's tests with the wheel's interpreter does not do this.** Until
+> 2026-12-03 that was the instruction, and it tested the source tree whatever was
+> installed: the gate put `src/` on `PYTHONPATH`, `tests/conftest.py` inserts it, most
+> test files insert it again (some by this machine's absolute path), and the repo-root
+> `nodus.py` shim makes `import nodus` resolve to the checkout from the repo. `.venv-validation`
+> had no pytest, so the step had not been run as written in any case. Installed mode
+> runs from a copy of the tracked tree whose `src/` is the installed packages, without
+> the shim, and `tests/conftest.py` imports the packages before any test can insert a
+> path (`NODUS_TEST_INSTALLED`). Checked by falsification: against the 6.1.0 wheel it
+> fails the 26 `[Unreleased]` tests whose fixes 6.1.0 lacks, all of which pass against
+> `src/`. A test that runs the `nodus.py` shim fails in this mode; use `python -m nodus`.
 
 **Why this gate exists:** v3.0.1 shipped without a fix that was present in source but
 not in the wheel (missing push before PyPI upload). This gate catches that class of error.
