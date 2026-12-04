@@ -41,9 +41,10 @@ was only *lucky*, which is the same mistake as the check removed in #480.
 
 import sys
 import threading
-import time
 
 from pathlib import Path
+
+import pytest
 
 # closes: #632
 
@@ -51,6 +52,18 @@ _REPO_ROOT = Path(__file__).parents[2]
 sys.path.insert(0, str(_REPO_ROOT / "src"))  # noqa: E402
 
 from nodus.services.server import RuntimeService  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _own_store(tmp_path, monkeypatch):
+    """Each test sweeps an empty store of its own, not the repo root's (#1073).
+
+    The workflow store is CWD-relative. From the repo root these tests swept
+    `.nodus/workflow_framework.sqlite3`, which local runs fill, so how long a
+    real sweep took depended on the checkout, and the overrun test's verdict
+    with it.
+    """
+    monkeypatch.chdir(tmp_path)
 
 
 def _sweeper(service) -> threading.Thread | None:
@@ -113,15 +126,21 @@ def test_close_does_not_raise_when_the_sweeper_overruns():
     import warnings
 
     service = RuntimeService(worker_sweep_interval_ms=10)
+    entered = threading.Event()
     release = threading.Event()
     original = service._run_workflow_sweep_once
 
     def stuck_sweep():
+        entered.set()
         release.wait(timeout=30.0)
         return original()
 
     service._run_workflow_sweep_once = stuck_sweep
-    time.sleep(0.05)
+    # Wait for the stuck sweep itself, not a fixed time (#1073). After a
+    # 50 ms sleep the sweeper could still be in its first, real sweep: one
+    # that finished inside the join gave no warning, and one that overran it
+    # gave the warning without ever reaching the stuck sweep.
+    assert entered.wait(timeout=5.0), "the sweeper never reached the stuck sweep"
 
     import nodus.services.server as server_module
 
