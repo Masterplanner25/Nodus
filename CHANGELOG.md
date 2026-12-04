@@ -420,6 +420,16 @@
 
 ### Tooling
 
+- **The stability index gives a tier to 46 surfaces that had none.**
+  `LANGUAGE_STABILITY_INDEX.md` is meant to classify every public surface, and
+  `extern`, the workflow step forms added in 5.x (`each`, `when`, `compensates`,
+  `state` options), 25 CLI commands and 13 `NodusRuntime` constructor parameters
+  had no row. Each row now gives the release the surface was added in and what has
+  changed since, so its tier can be checked against its history. The
+  `memory-*`, `agent-call` and `tool-call` commands are Internal: they do not work
+  from the command line (#1141). `tests/test_stability_index_complete.py` fails
+  when a visible command or a constructor parameter has no row.
+
 - **`nodus_gate --closed-issues --installed <python>` runs the regression tests
   against an installed wheel.** Gate 4 asked for this, and the way it was done
   tested the source tree whatever was installed: the gate put `src/` on
