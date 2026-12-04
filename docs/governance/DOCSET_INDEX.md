@@ -254,8 +254,8 @@ and the governing docs above.
 6.0.0 — the staged-flip reasoning and decisions D1–D5 — and 6.0.0 shipped on
 2026-11-28 with the seven flips and the D2/D3 removals (`CHANGELOG.md`, `[6.0.0]`).
 Read it as the reasoning behind that release, not as a plan. The register,
-`nodus/support/staged_flips.json`, now targets 7.0.0 and holds no pending flips; it is
-checked by `nodus_gate --flips`, and the gate is the authority. There is no 7.0 plan
+`nodus/support/staged_flips.json`, now targets 7.0.0; it is checked by
+`nodus_gate --flips`, and `nodus check --staged` lists what it holds. There is no 7.0 plan
 document as of 6.1.0.
 
 This section said *"there is no active plan document"* until 2026-09-08, which was true

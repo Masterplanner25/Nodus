@@ -16,6 +16,22 @@
   fails with `Invalid import: path ... escapes the project root.` Move the
   module inside the project, or install it as a package.
 
+### Changed
+
+- **`nodus.tooling.loader.run_source()` is now due for removal in 7.0.0, not
+  v4.0.** Its `DeprecationWarning` had promised removal in v4.0 since 3.0.1,
+  and the function survived three majors. The removal is re-dated rather than
+  done in a minor, and registered in `staged_flips.json` as
+  `loader-run-source` (tracked in #1138), so `nodus_gate --flips` holds the
+  promise. It still works and still warns; use `NodusRuntime(...).run_source(...)`.
+
+  `nodus check --staged` lists it under a new `[host API]` label: a change to
+  the Python API that `.nd` source cannot reach and a run report cannot
+  observe. It is not counted as "could not be checked", and does not prompt for
+  `NODUS_STAGED_FLIP_REPORT`. A clean project now reads "No behaviour changes
+  are staged for 7.0.0 in .nd source; the host API change(s) above affect
+  embedders." A register entry declares this with a `host_api` field.
+
 ### Fixes
 
 - **#1116: `--help` lists every option a command accepts.** The parser reads

@@ -86,5 +86,15 @@
       "sites": 4
     }
   },
-  "flips": {}
+  "flips": {
+    "loader-run-source": {
+      "issue": 1138,
+      "summary": "`nodus.tooling.loader.run_source()` is removed; use `NodusRuntime(...).run_source(...)`",
+      "warns_since": "3.0.1",
+      "signal": "a plain DeprecationWarning on every call. It is a Python API, so a CLI warning does not apply and `nodus check --staged` cannot see it in .nd source",
+      "why": "A surface going away rather than behaviour changing, so it is not a StagedFlipWarning (support/staging.py). It is registered because its warning names the next major, which is a promise. The warning promised removal in v4.0 from 3.0.1 and was missed at three majors; re-dated to 7.0.0 on 2026-12-03 rather than removed in a minor.",
+      "host_api": "a Python API: embedders calling nodus.tooling.loader.run_source() switch to NodusRuntime(...).run_source(...); .nd source cannot call it",
+      "sites": 1
+    }
+  }
 }

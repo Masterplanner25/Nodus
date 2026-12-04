@@ -30,8 +30,8 @@ until 2026-12-03, twenty-odd releases later. **Milestones are not used** (decide
 2026-08-26, all closed): release scope is `CHANGELOG.md`'s `[Unreleased]` section. The
 5.x line ran from 5.0.0 (2026-08-17) to 5.21.0; 6.0.0 (2026-11-28) was a flip-only major
 (seven staged flips and the D2/D3 removals, reasoning in `V6_0_PLAN.md`). The staged-flip
-register, `src/nodus/support/staged_flips.json`, targets 7.0.0 and holds no pending flips
-as of 6.1.0.
+register, `src/nodus/support/staged_flips.json`, targets 7.0.0; `nodus check --staged`
+lists what it holds.
 
 Language now includes: coroutines (durable coroutines since 5.16.0, Experimental), channels,
 goals/workflows/steps, AI-native stdlib (std:identity, std:effects, std:memory, std:sys,
