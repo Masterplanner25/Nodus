@@ -524,13 +524,15 @@ Hosts may also intercept runtime errors to:
 
 Key modules: `errors.py`, `diagnostics.py`
 
-## 10. Embedding API Stability (v1.0)
+## 10. Embedding API Stability
 
-The `NodusRuntime` embedding API is **stable as of v1.0** (2026-03-15).
+The tier of each part of the embedding API is in
+[`LANGUAGE_STABILITY_INDEX.md` §3](../governance/LANGUAGE_STABILITY_INDEX.md), one
+row per method and constructor parameter, and not every one is Stable. This section
+used to call every constructor parameter stable, which the index had stopped
+saying; it points there now rather than keeping a second copy (#1143).
 
-- `NodusRuntime` constructor parameters are stable.
-- `run_source()`, `run_file()`, `register_function()`, and `reset()` are stable.
-- `from nodus import NodusRuntime` is the canonical import path.
+`from nodus import NodusRuntime` is the canonical import path.
 
 Areas of future work include:
 

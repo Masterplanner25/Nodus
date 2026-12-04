@@ -39,7 +39,7 @@ wires tool calls, and expresses business logic as workflow steps with checkpoint
 ---
 
 ## Values
-Stability: Stable (v3.0).
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "Literals", "Integer suffix", "List literals", "Map literals", "Record literals".
 - number (float; scientific notation `1e3`, `2.5e-4`, `1E10` supported; `type()` returns `"float"`)
 - int (integer literal suffix `i`: `42i`, `0i`, `-1i`; `type()` returns `"int"`; large integers stay exact)
 - bool (`true`, `false`)
@@ -72,7 +72,7 @@ unique field. Lists and maps compare by contents as before.
 - **map** — bracket access: `m["key"]`, `m["key"] = value`. `has_key(m, "key")`, `keys(m)`, `values(m)` available. Returned by `json.parse` and certain stdlib calls.
 
 ## Variables and Assignment
-Stability: Stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "Core declarations", "Compound assignment".
 - Declare: `let x = expr`
 - Optional annotation: `let x: int = expr`
 - Destructuring list: `let [a, b] = expr`
@@ -107,7 +107,7 @@ Scope (#957):
   `Undefined function`. For mutual recursion, use top-level `fn` declarations.
 
 ## Operators
-Stability: Stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "Arithmetic operators", "Comparison operators", "Logical operators", "String interpolation".
 - Arithmetic: `+ - * / %` (`%` is modulo; works for integer and float values)
 - Comparison: `== != < > <= >=`
 - Logical: `&& || !`
@@ -115,7 +115,7 @@ Stability: Stable.
 - Truthiness: `nil` is falsey; booleans use natural value; others use Python-like truthiness.
 
 ## Control Flow
-Stability: Mostly stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "Control flow", "`for name in iterable`", "`break` / `continue`", "`match` expression".
 - `if (...) { ... } else { ... }`
 - `while (...) { ... }`
 - `for (init; cond; inc) { ... }` lowered to while behavior.
@@ -151,7 +151,7 @@ Value-matching only — no destructuring/binding patterns or exhaustiveness
 checking yet.
 
 ## Functions
-Stability: Stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "Core declarations", "`return`".
 - Define: `fn name(args...) { ... }`
 - Typed define: `fn add(a: int, b: int) -> int { ... }`
 - Anonymous: `fn(args...) { ... }` (returns a function value)
@@ -176,7 +176,7 @@ registers no host functions, calling one is a name error that says it was
 declared `extern`.
 
 ## Coroutines
-Stability: Experimental.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "`spawn`, `coroutine`, `channel`", "`yield expr`", "`durable_spawn(key, fn, args)`".
 - Create: `let c = coroutine(fn_name)`
 - Resume: `resume(c)`
 - Status: `coroutine_status(c)` returns `created`, `running`, `suspended`, or `finished`
@@ -237,14 +237,14 @@ See `docs/runtime/FAILURE_AND_DEGRADATION_MODEL.md §9` for the full model.
 `wait` and `cancel`; scope-bound tasks are not tracked by any open issue.
 
 ## Channels
-Stability: Experimental.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), row "`spawn`, `coroutine`, `channel`".
 - Create: `let ch = channel()`
 - Send: `send(ch, value)` enqueues a value or wakes a waiting receiver.
 - Receive: `recv(ch)` returns the next value, or blocks if none are available.
 - Close: `close(ch)` stops future sends. `recv(ch)` on a closed empty channel returns `nil`. Any coroutines blocked in `recv(ch)` at the time of the close are woken and receive `nil`; only coroutines in `suspended` state are eligible to be woken.
 
 ## Static Types
-Stability: Experimental (annotations not enforced at runtime; `nodus check` reports mismatches).
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "Optional type annotations", "`extern` declarations". Annotations are not enforced at runtime; `nodus check` reports mismatches.
 
 Type annotations are optional. They do not change runtime behavior — this is
 intentional. Nodus is dynamically typed at runtime: `nodus run` executes a
@@ -281,7 +281,7 @@ Programs without annotations are fully valid and run identically to annotated
 programs.
 
 ## Iteration Protocol
-Stability: Mostly stable (protocol details may evolve).
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), row "`for name in iterable`".
 - `for name in iterable { ... }` uses a simple protocol:
   - Lists are iterable by default.
   - Records can implement `__iter__(self)` and `__next__(self)`.
@@ -289,7 +289,7 @@ Stability: Mostly stable (protocol details may evolve).
   - `__next__` returns the next value or `nil` to signal completion.
 
 ## Imports
-Stability: Syntax stable; runtime module semantics mostly stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), row "Import syntax".
 - `import "path/file.nd"`
 - `import { name, add } from "path/file.nd"`
 - `import "path/file.nd" as mod`
@@ -323,7 +323,7 @@ Import resolution:
 - `nodus run --trace-imports` prints one `[import] Resolved "path" -> /abs/path` line to stderr per resolved import, and `[import] Cache hit ...` for a module already loaded. Failed imports print `[import] Failed "path" — <reason>` before the error.
 
 ## Projects And Packages
-Stability: Experimental (may change). Dependencies install from git or a local
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "`nodus install`", "`nodus publish`", "`nodus login` / `nodus logout`", "`nodus add` / `nodus remove`". Dependencies install from git or a local
 path; `nodus publish` / `login` and `NODUS_REGISTRY_URL` talk to a registry.
 - Manifest file: `nodus.toml`
 - Lock file: `nodus.lock`
@@ -371,7 +371,7 @@ that could take the name would defeat the same guarantee.
 - Re-exports do not grant access to private names.
 
 ## Exports
-Stability: Syntax stable; visibility semantics mostly stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), row "Export syntax".
 - `export let name = expr`
 - `export fn add(a, b) { ... }`
 - `export { name, add }`
@@ -383,7 +383,7 @@ Module visibility rules:
 - Exported bindings remain live after import, so later writes are visible through namespace aliases and named imports.
 
 ## Built-ins
-Stability: Mixed. Core built-ins stable; orchestration/tooling built-ins experimental.
+Stability: built-ins have no row of their own in [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md); each follows the row of the surface it belongs to (core language, coroutines, workflows, tools).
 
 The list below is the core set, not every builtin. Others are documented where
 they belong: `wait`, `cancel`, `sleep_until`, `spawn_after` and `durable_spawn`
@@ -1102,7 +1102,7 @@ Workers are considered dead if they stop heartbeating for longer than the heartb
 - Formatting: `nodus fmt script.nd` (see `FORMAT.md` for rules)
 
 ## Exception Handling
-Stability: Stable.
+Stability: see [the stability index](../governance/LANGUAGE_STABILITY_INDEX.md), rows "`try / catch / finally`", "`throw expr`".
 
 `try/catch/finally` provides structured error handling.
 

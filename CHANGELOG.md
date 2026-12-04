@@ -34,6 +34,20 @@
 
 ### Fixes
 
+- **#1143: `nodus --help`, `LANGUAGE_SPEC.md` and `EMBEDDING.md` point at the
+  stability index instead of restating it.** Each kept its own copy of the
+  tiers, and each had drifted. The `--help` footer called orchestration
+  (workflow, goal, coroutine, channel) Experimental, which the index has had as
+  Mostly Stable since 4.0.5, and "stdlib I/O" Stable, where `std:http`, `std:env`
+  and `std:subprocess` are Experimental. The spec gave Coroutines, Channels and
+  Projects And Packages their pre-4.0.5 tiers, and `EMBEDDING.md` §10 called
+  every constructor parameter stable. The footer now lists the tier names and
+  sends the reader to `nodus stability`, which a test holds to the index
+  (#1098); each of the spec's fourteen `Stability:` lines names the index rows
+  it relies on; and §10 points at the index's §3. `tests/closed_issues/issue_1143.py`
+  fails if a tier is written back into any of them, or if a pointer names a row
+  the index no longer has.
+
 - **#1142: `nodus worker`, `snapshot`, `snapshots` and `restore` report a missing
   server in one line.** With no `nodus serve` listening they printed a raw
   `ConnectionRefusedError` traceback. Each made its own HTTP requests; they now go
