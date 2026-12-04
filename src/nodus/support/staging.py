@@ -28,7 +28,10 @@ every library it imports. A category is that handle.
 It is deliberately narrower than "a Nodus deprecation". A surface going away
 (`nodus.tooling.loader.run_source()`; `_last_vm` until the D3 removal) is
 not a staged flip, since it is not behaviour changing under a program that keeps
-working. Those stay plain `DeprecationWarning`s.
+working. Those stay plain `DeprecationWarning`s. One that names the next major
+in its warning is still *registered* in `staged_flips.json`, because the version
+is a promise and `nodus_gate --flips` requires every promise there; that is
+what the register's `loader-run-source` entry is (#1138).
 """
 
 from __future__ import annotations

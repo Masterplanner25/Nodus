@@ -14,8 +14,9 @@ the release did: `CHANGELOG.md` § 6.0.0. What a user has to change:
 - Nothing in this document is still open. Every flip issue it names is closed
   (#609, #545, #547, #798, #797, #174, #917, #1021), and so are #1018 and #1022 from
   §8 step 6. All five decisions (§6) were taken.
-- The register now targets **7.0.0** and lists **no** flips: its `flips` section is
-  empty, and the seven moved to `landed`, each with `landed_in: "6.0.0"`.
+- At the cut the register moved to target **7.0.0** with an empty `flips` section, and
+  the seven moved to `landed`, each with `landed_in: "6.0.0"`. (Since then it holds the
+  re-dated `loader.run_source` removal, #1138.)
 - §8 step 4 says R2 (the dynamic half of G3, for #545) was "deferred by decision";
   §4's G3 row says it shipped. The G3 row is right: `NODUS_STAGED_FLIP_REPORT` is read
   by `nodus/support/staging.py` and `nodus check --staged`.

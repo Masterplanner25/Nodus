@@ -251,8 +251,8 @@ removed in 3.0.2.
 deprecation in everything but name. The changes staged through 5.x landed at
 6.0.0 (`docs/migration/v6.0-staged-flips.md`). The register is
 `src/nodus/support/staged_flips.json`, checked against `src/` by
-`nodus_gate --flips` and read by `nodus check --staged`; as of 6.1.0 it holds no
-flip staged for 7.0.0. **The list is there, and deliberately not here.** This
+`nodus_gate --flips` and read by `nodus check --staged`, which lists what is staged
+for 7.0.0. **The list is there, and deliberately not here.** This
 paragraph used to enumerate three of them and was two short on the day it was last
 checked — the same enumeration-instead-of-pointer failure the docset audits keep
 finding.

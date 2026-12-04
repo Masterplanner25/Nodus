@@ -528,8 +528,10 @@ def run_source(
     source_path: str | None = None,
     import_state: dict | None = None,
 ):
+    # v6-flip: loader-run-source
+    # Promised for v4.0 from 3.0.1 and missed at three majors; re-dated (#1138).
     warnings.warn(
-        "nodus.tooling.loader.run_source() is deprecated and will be removed in v4.0. "
+        "nodus.tooling.loader.run_source() is deprecated and will be removed in 7.0.0. "
         "Use NodusRuntime from nodus.runtime.embedding instead.",
         DeprecationWarning,
         stacklevel=2,

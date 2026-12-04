@@ -89,7 +89,7 @@ For any release:
   the rest of this file; every item in it was removed or flipped at 6.0.0.
   Behaviour staged for the next major is registered in
   `src/nodus/support/staged_flips.json` (checked by `nodus_gate --flips`, and
-  reported by `nodus check --staged`); as of 6.1.0 it holds none for 7.0.0.
+  reported by `nodus check --staged`), which is the authority for what is staged for 7.0.0.
 
 - v0.9.x: continued support with warnings.
 - **v1.0.0 (2026-03-15):** `compile_source()` loader body removed.

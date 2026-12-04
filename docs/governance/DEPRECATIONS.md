@@ -4,7 +4,7 @@
 
 This document tracks known deprecation warnings and suggested remediation steps.
 Behaviour staged to change at the next major is registered in
-`src/nodus/support/staged_flips.json` instead (none for 7.0.0 as of 6.1.0), and what
+`src/nodus/support/staged_flips.json` instead (`nodus check --staged` lists it), and what
 an upgrade can break is in `docs/migration/what-can-stop-working.md`.
 
 ## Product Deprecations
@@ -46,11 +46,12 @@ an upgrade can break is in `docs/migration/what-can-stop-working.md`.
 
 ### `run_source()` in `src/nodus/tooling/loader.py`
 - **Deprecated since:** v3.0.1
-- **Planned removal:** v4.0 — missed. It was not removed at 4.0.0, 5.0.0 or 6.0.0
-  (whose D2/D3 removals did not include it), and as of 6.1.0 it is still present and its
-  warning still says "will be removed in v4.0". Its re-export as `nodus.run_source` is
-  gone (#188); the function in `nodus.tooling.loader` remains. No new removal version is
-  set.
+- **Planned removal:** **7.0.0** (#1138). It was promised for v4.0 and not removed at
+  4.0.0, 5.0.0 or 6.0.0 (whose D2/D3 removals did not include it), while its warning kept
+  saying "will be removed in v4.0". Re-dated on 2026-12-03 rather than removed in a minor,
+  and registered in `staged_flips.json` as `loader-run-source` so the promise is tracked.
+  Its re-export as `nodus.run_source` is gone (#188); the function in
+  `nodus.tooling.loader` remains until then.
 - **Status:** Deprecated. Emits `DeprecationWarning` on every call.
 - **Replacement:** `NodusRuntime(...).run_source(src)` from `nodus.runtime.embedding`.
 - **Migration:** Replace `from nodus.tooling.loader import run_source; run_source(src)` with

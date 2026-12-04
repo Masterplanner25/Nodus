@@ -111,6 +111,10 @@ class FlipReport:
     findings: list = field(default_factory=list)
     observed: int = 0
     reason: str = ""
+    #: Set when the flip changes a host-side API (Python), which `.nd` source
+    #: cannot reach and a run report cannot observe. Such a flip is listed for
+    #: embedders, and is neither "checked" nor "not checked" for a project.
+    host_api: str = ""
 
 
 @dataclass
@@ -127,7 +131,12 @@ class ReadinessReport:
 
     @property
     def unchecked(self) -> list:
-        return [flip for flip in self.flips if not flip.checked]
+        return [flip for flip in self.flips if not flip.checked and not flip.host_api]
+
+    @property
+    def source_flips(self) -> list:
+        """The flips `.nd` source can be affected by."""
+        return [flip for flip in self.flips if not flip.host_api]
 
 
 def load_register(path: Path | None = None) -> tuple[dict, str | None]:
@@ -501,6 +510,7 @@ def scan(
     for name, entry in sorted((data.get("flips") or {}).items()):
         entry = entry or {}
         seen = observed.get(name, [])
+        host_api = str(entry.get("host_api") or "")
         checked = name in _STATIC or bool(seen)
         findings = list(collected.get(name, []))
         if name not in _STATIC or name in _STATIC_AND_OBSERVED:
@@ -513,7 +523,8 @@ def scan(
                 checked=checked,
                 findings=findings,
                 observed=len(seen),
-                reason="" if checked else _unchecked_reason(name),
+                reason="" if checked else _unchecked_reason(),
+                host_api=host_api,
             )
         )
     return report
@@ -538,5 +549,5 @@ def landed_findings(sources: list[tuple[str, str]]) -> list[tuple[str, Finding]]
     return out
 
 
-def _unchecked_reason(name: str) -> str:
+def _unchecked_reason() -> str:
     return "no static check is implemented for this flip"
