@@ -14,6 +14,15 @@ numbers are `MAJOR.MINOR.PATCH` where:
 - **MINOR** is incremented for backward-compatible new functionality
 - **PATCH** is incremented for backward-compatible bug fixes and security patches
 
+**One rule refines this, and it wins: a release that adds a row to "what is not
+additive" is a MINOR, even when it adds no feature and every change is a fix.**
+A patch reads as safe to take without looking; a row says something that worked
+can stop. So a security fix that refuses something previously allowed ships as a
+minor: 6.1.0 (#1070) did, while 5.15.1 (#891), which refused nothing that
+worked, was a patch. Decided at 5.15.0; the table is in
+`docs/migration/what-can-stop-working.md` and the rule in
+`.claude/commands/release-sequence.md`.
+
 ### What counts as a breaking change
 
 A change is breaking if Nodus code that ran correctly under version X.Y.Z
@@ -36,7 +45,7 @@ Examples of **non-breaking** changes that do not require a MAJOR bump:
   expectation of correctness (judgment call — document in CHANGELOG)
 - Security patches that restrict previously-permitted behavior (e.g. sandbox
   fixes that block paths a script could previously access — these are fixes,
-  not breaks)
+  not breaks, though they make the release a MINOR under the rule above)
 
 ### The v2.x exception
 
@@ -106,7 +115,7 @@ The PyPI Development Status classifier reflects deployed maturity:
   requires two consecutive minor releases with no CRITICAL findings from
   independent evaluation
 
-Nodus is currently classified as **Beta** (v4.1.1). The classifier was downgraded from
+As of 6.1.0, Nodus is classified as **Beta** (`pyproject.toml`). The classifier was downgraded from
 Production/Stable to Beta in v2.0.1 after the v2.0.0 evaluation found three
 CRITICAL issues. Reassessment to Production/Stable requires two consecutive minor
 releases with no CRITICAL findings from independent evaluation.
@@ -115,7 +124,10 @@ releases with no CRITICAL findings from independent evaluation.
 
 ## Version
 
-Release target: `5.0.0`
+The version is `src/nodus/support/version.py` and `pyproject.toml`, which must
+agree (`nodus_gate --versions` checks it). This file used to name a release
+target, and still said `5.0.0` at 6.1.0. The release order itself is in
+`.claude/commands/release-sequence.md`.
 
 ## Clean Build Preparation
 
@@ -177,7 +189,7 @@ nodus run invalid_import.nd
 
 Expected outcomes:
 
-- `nodus --version` reports `5.0.0`
+- `nodus --version` reports the version being released
 - `nodus repl` starts successfully from the installed package
 - `nodus run main.nd` runs only the explicit file
 - `nodus run` runs only `src/main.nd` inside a project root
