@@ -498,49 +498,55 @@ COMMANDS: dict[str, Command] = {
         group="Tooling",
     ),
     # -- Runtime API -------------------------------------------------------
+    # Clients of a running `nodus serve` (#1141). They acted on this process's
+    # own store and registries, which die with it, so nothing a command wrote
+    # was there for the next one.
     "tool-call": _c(
         "tool-call",
         "tool-call",
-        "Invoke a registered tool",
+        "Invoke a tool registered on a running server",
         max_args=1,
         group="Runtime API",
-        with_values=frozenset({"--json"}),
+        with_values=_SERVER_CONN | {"--json"},
     ),
     "agent-call": _c(
         "agent-call",
         "agent-call",
-        "Invoke a registered agent",
+        "Invoke an agent registered on a running server",
         max_args=1,
         group="Runtime API",
-        with_values=frozenset({"--json"}),
+        with_values=_SERVER_CONN | {"--json"},
     ),
     "memory-get": _c(
         "memory-get",
         "memory-get",
-        "Read a value from the memory store",
+        "Read a value from a running server's memory store",
         max_args=1,
         group="Runtime API",
+        with_values=_SERVER_CONN,
     ),
     "memory-put": _c(
         "memory-put",
         "memory-put",
-        "Write a value to the memory store",
+        "Write a value to a running server's memory store",
         max_args=1,
         group="Runtime API",
-        with_values=frozenset({"--json"}),
+        with_values=_SERVER_CONN | {"--json"},
     ),
     "memory-delete": _c(
         "memory-delete",
         "memory-delete",
-        "Delete a value from the memory store",
+        "Delete a value from a running server's memory store",
         max_args=1,
         group="Runtime API",
+        with_values=_SERVER_CONN,
     ),
     "memory-keys": _c(
         "memory-keys",
         "memory-keys",
-        "List all memory store keys",
+        "List the keys in a running server's memory store",
         group="Runtime API",
+        with_values=_SERVER_CONN,
     ),
     # -- Registry ----------------------------------------------------------
     "login": _c(
