@@ -31,7 +31,6 @@ import unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SRC = REPO / "src"
-NODUS_PY = REPO / "nodus.py"
 sys.path.insert(0, str(SRC))
 
 from nodus.cli.commands import flags_for  # noqa: E402
@@ -211,7 +210,7 @@ class CliTimeLimitTests(unittest.TestCase):
 
     def _run(self, *argv, cwd):
         return subprocess.run(
-            [sys.executable, str(NODUS_PY), *argv],
+            [sys.executable, "-m", "nodus", *argv],
             capture_output=True, text=True, timeout=180, cwd=cwd,
             env={"PYTHONPATH": str(SRC), "SYSTEMROOT": "C:\\Windows", "PATH": ""},
         )

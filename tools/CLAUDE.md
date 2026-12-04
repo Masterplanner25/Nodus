@@ -13,7 +13,12 @@
   needed twice
 - `--runtime`: runs all ` ```nodus ` and ` ```nodus-expect=output ` blocks
   in docs; expects 0 failures with the `.nodusgate-allow` allowlist in place
-- `--closed-issues`: runs closed-issue tests for CHANGELOG-referenced issues
+- `--closed-issues`: runs closed-issue tests for CHANGELOG-referenced issues.
+  `--installed <python>` runs them against that interpreter's installed nodus-lang
+  (Gate 4): from a copy of the tracked tree whose `src/` is the installed packages,
+  without the `nodus.py` shim, with `NODUS_TEST_INSTALLED=1` so `tests/conftest.py`
+  imports the packages first and stops (exit 2) if one is not installed. Running the
+  tests with the wheel's interpreter from the repo tests `src/`, whatever is installed
 - `--contracts`: verifies `HandlerContract` infrastructure is wired correctly (6 checks)
 - `--consumers`: reports **non-PyPI consumers a release has left behind** —
   `nodus-vscode` (VSIX), `nodus-run-action`, and **the GitHub wiki**. Stage 6's

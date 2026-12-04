@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -7,7 +8,37 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 
-for path in (ROOT, SRC):
+# Installed mode (`nodus_gate --closed-issues --installed <python>`): the tests
+# run against an installed nodus-lang, from a copy of the tree without src/.
+# Import the packages here, before any test module can insert a source path
+# ahead of them -- most do, and some name this machine's checkout outright --
+# and stop if one came from anywhere but an installed location. Once imported,
+# a later sys.path insert cannot replace them.
+_INSTALLED_MODE = bool(os.environ.get("NODUS_TEST_INSTALLED"))
+
+
+def pytest_configure(config):
+    # Runs before collection, so before any test module's own sys.path insert.
+    # (`pytest.exit` while this file is still importing is reported as an
+    # ImportError, exit 4, with the reason buried; from a hook it is exit 2.)
+    if not _INSTALLED_MODE:
+        return
+    import importlib
+
+    for name in ("nodus", "nodus_lang_workflow", "nodus_lang_schema"):
+        try:
+            where = importlib.import_module(name).__file__ or ""
+        except ImportError as exc:
+            where = f"nothing ({exc})"
+        if not {p.lower() for p in Path(where).parts} & {"site-packages", "dist-packages"}:
+            pytest.exit(
+                f"NODUS_TEST_INSTALLED is set, but {name} resolved to {where}, "
+                "which is not an installed package: this run would test a source tree.",
+                returncode=2,
+            )
+
+
+for path in ((ROOT,) if _INSTALLED_MODE else (ROOT, SRC)):
     path_str = str(path)
     if path_str not in sys.path:
         sys.path.insert(0, path_str)

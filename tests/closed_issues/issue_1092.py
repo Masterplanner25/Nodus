@@ -21,6 +21,10 @@ sys.path.insert(0, str(_REPO / "src"))  # noqa: E402
 
 from nodus import NodusRuntime  # noqa: E402
 
+import nodus  # noqa: E402
+
+_PKG = Path(nodus.__file__).resolve().parent  # the package under test: src/ in development, the wheel in installed mode
+
 #: CPython's wording for math-module failures.
 CPYTHON_WORDING = ("math range error", "math domain error", "float division by zero")
 
@@ -53,7 +57,7 @@ class PowSpeaksNodus(unittest.TestCase):
         """The source half: a message built from `{exc}` is CPython's text by
         construction. The behavioural test above covers the cases reachable
         today; this covers the next one written."""
-        source = (_REPO / "src" / "nodus" / "builtins" / "math.py").read_text(encoding="utf-8")
+        source = (_PKG / "builtins" / "math.py").read_text(encoding="utf-8")
         offenders = [
             line.strip()
             for line in source.splitlines()

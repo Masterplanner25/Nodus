@@ -91,6 +91,10 @@ Release order — the whole sequence, not just the publish half:
    b. Adversarial validation against the wheel in a clean venv →
       write `docs/evals/vX.Y.Z/CREATOR_VALIDATION.md`
 
+      **And the regression tests against the wheel**: `nodus_gate --closed-issues
+      --section X.Y.Z --installed .venv-validation/Scripts/python.exe` (Gate 4). Not
+      `.venv-validation/Scripts/python -m pytest` from the repo: that imports `src/`.
+
       **Write the probes before step 6, not here.** They are the only check that reads
       the release's *claims* rather than its code, and at 5.1.0 writing them early caught
       four artifacts describing a task-status vocabulary the release did not have — one

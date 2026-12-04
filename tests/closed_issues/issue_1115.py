@@ -32,7 +32,7 @@ LIB = "export fn zeta() { return 1i }\nexport fn alpha() { return 2i }\nexport f
 def _run_with_seed(directory: str, seed: str) -> str:
     env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONPATH=os.path.join(_REPO, "src"))
     proc = subprocess.run(
-        [sys.executable, os.path.join(_REPO, "nodus.py"), "run", "--time-limit", "30", "main.nd"],
+        [sys.executable, "-m", "nodus", "run", "--time-limit", "30", "main.nd"],
         cwd=directory, env=env, capture_output=True, text=True, timeout=120,
     )
     if proc.returncode != 0:

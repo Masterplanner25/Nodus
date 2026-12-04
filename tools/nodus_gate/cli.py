@@ -36,8 +36,9 @@ def _parse_args(argv: list[str]) -> dict:
         "--no-cache": False,
         "--migrate-allowlist": False,
     }
-    flags_with_values = {"--format", "--allowlist", "--section"}
-    values = {"--format": "auto", "--allowlist": ".nodusgate-allow", "--section": "Unreleased"}
+    flags_with_values = {"--format", "--allowlist", "--section", "--installed"}
+    values = {"--format": "auto", "--allowlist": ".nodusgate-allow", "--section": "Unreleased",
+              "--installed": ""}
 
     i = 0
     while i < len(argv):
@@ -168,6 +169,9 @@ def main(argv: list[str] | None = None) -> int:
         print("  --format <fmt>    Output format: pretty, plain, json (default: auto)")
         print("  --allowlist <f>   Path to allowlist file (default: .nodusgate-allow)")
         print("  --section <s>     CHANGELOG section for closed-issues (default: Unreleased)")
+        print("  --installed <py>  Run closed-issue tests under <py> against its installed")
+        print("                    nodus-lang, from a copy of the tree whose src/ is the")
+        print("                    installed packages (Gate 4)")
         print("")
         print("Maintenance:")
         print("  --migrate-allowlist  Rewrite line-number block: entries as stable")
@@ -217,11 +221,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if run_closed:
         from tools.nodus_gate.closed_issues_phase import run_closed_issues_phase
-        closed_result = run_closed_issues_phase(root, section=section)
+        closed_result = run_closed_issues_phase(
+            root, section=section, installed_python=args["--installed"] or None
+        )
         if output_fmt != "json":
             print(format_closed_issues(closed_result, root, use_color=use_color,
                                        verbose=verbose, quiet=quiet))
-        if closed_result.missing_tests or closed_result.failed:
+        if closed_result.missing_tests or closed_result.failed or closed_result.installed_error:
             any_failure = True
 
     if run_contracts:

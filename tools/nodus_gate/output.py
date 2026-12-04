@@ -82,6 +82,15 @@ def format_runtime(result, root: str, *, use_color: bool, verbose: bool, quiet: 
 
 def format_closed_issues(result, root: str, *, use_color: bool, verbose: bool, quiet: bool) -> str:
     lines = []
+    if result.installed_error:
+        sym = _c("FAIL", _RED, use_color=use_color)
+        lines.append(f"Closed-issues: {sym} — installed run refused: {result.installed_error}")
+        return "\n".join(lines)
+    if result.installed_from and not quiet:
+        lines.append("Testing the installed packages:")
+        for name, where in result.installed_from.items():
+            lines.append(f"  {name}: {where}")
+        lines.append("")
     if not quiet:
         lines.append(f"Scanning CHANGELOG [{result.scanned_section}] section")
         lines.append(f"Found {len(result.issues)} issue reference(s)")
