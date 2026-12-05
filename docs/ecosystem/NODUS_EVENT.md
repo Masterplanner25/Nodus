@@ -1,8 +1,15 @@
 # `nodus-event`
 
-> **Status: Not yet implemented as a standalone package.** This spec describes a higher-level
-> event framework that sits above `nodus-events` (the transport/bus layer, which IS built).
-> `nodus-event` (routing, causality, webhooks, replay) remains a future package.
+> **Status: not published, and no repository.** This spec describes a higher-level
+> event framework that sits above `nodus-events` (the transport/bus layer, which is
+> published). The design is implemented only as the scaffold in
+> [`packages/nodus-event/`](../../packages/nodus-event/).
+>
+> Where this spec leans on `nodus-events` (an `EventEnvelope`, a `DeliveryBackend`), it
+> assumes that package's *spec*, not what was published, which has neither; see the
+> header of [NODUS_EVENTS.md](./NODUS_EVENTS.md).
+>
+> **Last reviewed:** 2026-12-04.
 
 ## Summary
 

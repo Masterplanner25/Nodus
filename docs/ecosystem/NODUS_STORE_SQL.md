@@ -1,7 +1,14 @@
 # `nodus-store-sql`
 
-> **Status:** v0.1.0 implemented and **published on PyPI** ✅ — `C:\dev\nodus-store-sql`, 47 tests (31 sync + 16 async). Promoted from incubator scaffold.
-> This document is the original design spec; the implementation was built against it.
+> **Status:** published on PyPI as `nodus-store-sql` (checkout `C:\dev\nodus-store-sql`,
+> branch `master`). Promoted from the incubator scaffold.
+>
+> **The published package implements this spec**, checked type by type on 2026-12-04:
+> every type, record field and repository method below exists. It adds what the spec
+> does not mention: async stores (`AsyncSqlStore`, `AsyncRunStore`, `AsyncEventStore`,
+> `AsyncJobStore`), `append_batch`, `list_by_status`/`list_by_owner`, and `limit`/`offset`.
+>
+> **Last reviewed:** 2026-12-04.
 
 ## Summary
 

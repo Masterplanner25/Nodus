@@ -1,7 +1,17 @@
 # `nodus-agent`
 
-> **Status:** v0.1.0 implemented and **published on PyPI** ✅ — `C:\dev\nodus-agent`, 28 tests.
-> This document is the original design spec; the implementation was built against it.
+> **Status:** published on PyPI as `nodus-agent` (repository `github.com/Masterplanner25/nodus-agent`, checkout `C:\dev\nodus-agent`).
+>
+> **This spec does not describe the published package.** It is the design the
+> Python-first scaffold in [`packages/nodus-agent/`](../../packages/nodus-agent/) implements
+> (distribution name `nodus-agent`). The package on PyPI was built separately
+> and took a different API; it exports `AgentExecutor` (`submit`/`approve`/`execute`), `AgentRun`, `AgentStatus`,
+> `CapabilityToken`, `mint_token`/`validate_token`, `LocalPlanner`/`LLMPlanner`,
+> `DuplicateSubmissionGuard` and `check_risk_policy`. It has no `AgentFramework`, and
+> no delegation, recovery or replay states.
+> Code against the package's own repository, not against this page.
+>
+> **Last reviewed:** 2026-12-04, against what PyPI ships that day.
 
 ## Summary
 

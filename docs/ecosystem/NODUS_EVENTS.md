@@ -1,7 +1,16 @@
 # `nodus-events`
 
-> **Status:** v0.1.0 implemented and **published on PyPI** ✅ — `C:\dev\nodus-events`, 17 tests.
-> This document is the original design spec; the implementation was built against it.
+> **Status:** published on PyPI as `nodus-events` (repository `github.com/Masterplanner25/nodus-events`, checkout `C:\dev\nodus-events`).
+>
+> **This spec does not describe the published package.** It is the design the
+> Python-first scaffold in [`packages/nodus-events/`](../../packages/nodus-events/) implements
+> (distribution name `nodus-events`). The package on PyPI was built separately
+> and took a different API; it exports `EventBus`, `EventBusConfig`, `Event`, `AuditStore`, `InMemoryAuditStore`,
+> `get_event_bus`, `reset_event_bus` and `publish_event`, and has no `EventEnvelope`,
+> `DeliveryBackend` or buffer-policy modes.
+> Code against the package's own repository, not against this page.
+>
+> **Last reviewed:** 2026-12-04, against what PyPI ships that day.
 
 ## Summary
 

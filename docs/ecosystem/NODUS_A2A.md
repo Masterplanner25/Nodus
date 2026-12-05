@@ -1,9 +1,21 @@
 # `nodus-a2a`
 
-> **Status:** Partially implemented. Current `C:\dev\nodus-a2a` is the AgentCoordinator layer
-> (23 tests: AgentRegistry, AgentCoordinator, DelegationRequest, DeadLetterService,
-> StuckRunWatchdog) — a subset of this spec. The full A2A wire-protocol adapter (169 tests,
-> nodus-lang dep) described by this spec is preserved at github.com/Masterplanner25/nodus-a2a.
+> **Status:** published on PyPI as `nodus-a2a` (repository `github.com/Masterplanner25/nodus-a2a`, checkout `C:\dev\nodus-a2a`).
+>
+> **This spec does not describe the published package.** It is the design the
+> Python-first scaffold in [`packages/nodus-a2a/`](../../packages/nodus-a2a/) implements
+> (distribution name `nodus-a2a-spec`). The package on PyPI was built separately
+> and took a different API; it exports the AgentCoordinator layer: `AgentRegistry`, `AgentCoordinator`,
+> `DelegationRequest`/`DelegationResult`, `DeadLetterService`/`DeadLetterEntry`,
+> `StuckRunWatchdog`, `AgentCapabilitySet`, `AgentHealthStatus` and `ExecutionMode`.
+> Only two names overlap with this spec, with different shapes, and it has no
+> `A2AFramework` and no delegation leases.
+> Code against the package's own repository, not against this page.
+> The A2A **wire-protocol** adapter (`A2AHttpServer`) is a third thing, not this
+> spec: it is published separately as `nodus-a2a-wire` (repository
+> `nodus-a2a-wire`, checkout `C:\dev\a2a-wire-pub`), with no nodus-lang dependency.
+>
+> **Last reviewed:** 2026-12-04, against what PyPI ships that day.
 
 ## Summary
 

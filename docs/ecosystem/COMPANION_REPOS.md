@@ -1,11 +1,14 @@
 # Companion repositories — working notes
 
+**Last reviewed:** 2026-12-04, against each checkout and PyPI that day.
+
 Per-repo detail for the first-party companions: where the checkout is, how to run
 its tests, and the gotchas that have cost time. Extracted from `CLAUDE.md`, which
 keeps only the index and the traps you can hit without opening this file.
 
-**Published versions are deliberately not listed here.** They went stale every
-cycle when they were. Two scripts read them live:
+**Published versions and test counts are deliberately not listed here.** Both went
+stale every cycle when they were. For a count, run `python -m pytest --collect-only -q`
+in the checkout. Two scripts read the rest live:
 
 ```powershell
 # published version of each companion, and whether its checkout has drifted from it
@@ -30,8 +33,8 @@ also the list the PyPI project count is re-derived from.
 the ecosystem, testing under both mcp SDK majors on this box, the release sequence, and
 the transport gotchas. This section is the summary.
 
-MCP protocol library. `nodus-lang` cap is floated. BYTECODE_VERSION 4, no new
-opcodes.
+MCP protocol library. It declares `nodus-lang>=4.0.0` with no upper bound
+(companions do not cap nodus-lang; policy 2026-08-17).
 
 **Dual layout.** `src/nodus_mcp/` is the full MCP protocol library (Phases A–N);
 `nodus_mcp_aindy/` is the aindy-derived bridge adapter wrapping `ToolRegistry` as
@@ -65,16 +68,15 @@ Key contracts: TD-007–010 in `docs/governance/TECH_DEBT.md`.
 
 `C:\dev\nodus-a2a` · `github.com/Masterplanner25/nodus-a2a` · on PyPI
 
-The local checkout is the **Tier 2 AgentCoordinator** (23 tests, no nodus-lang
+The local checkout is the **Tier 2 AgentCoordinator** (no nodus-lang
 dependency): `AgentRegistry`, `AgentCoordinator` (local/delegate mode),
 `DelegationRequest`, `DeadLetterService`, `StuckRunWatchdog`. This is what is on
 PyPI and the only one `check_publish_drift` tracks.
 
 ### The wire adapter is a different package
 
-The original A2A **wire-protocol** adapter (`A2AHttpServer`, transport layer,
-nodus-lang dep) is **188 tests** and is a CrewAI-showcase spin-off, not a
-maintained companion. Published 2026-08-26 as **`nodus-a2a-wire` 0.1.0** (#477),
+The original A2A **wire-protocol** adapter (`A2AHttpServer`, transport layer)
+is a CrewAI-showcase spin-off, not a maintained companion. Published 2026-08-26 as **`nodus-a2a-wire` 0.1.0** (#477),
 module `nodus_a2a_wire`, no runtime dependencies.
 
 **There are two `C:\codev` directories and they are not interchangeable. The one
@@ -122,7 +124,7 @@ to 7.0.0; it looks like a broken package and is a stale validator.
 
 `C:\dev\nodus-memory` · `github.com/Masterplanner25/nodus-memory` · on PyPI
 
-The local checkout is the **Tier 2 full library** (28 tests): `MemoryNode`,
+The local checkout is the **Tier 2 full library**: `MemoryNode`,
 `InMemoryStore`, MAS `build_path()`/`glob_match()`, `score_nodes()`,
 `update_feedback()`, `recall()`/`recall_async()`, `EmbeddingProvider` protocol. No
 runtime dependencies; optional `pgvector` and `openai` extras. Flat layout
@@ -165,7 +167,7 @@ cd C:\dev\nodus-native-memory-engine
 
 ## nodus-extension
 
-`C:\dev\nodus-extension` · on PyPI · BYTECODE_VERSION 4, no new opcodes
+`C:\dev\nodus-extension` · on PyPI
 
 Typed, versioned, sandboxed plugin framework. Third-party developers write
 `nodus-extension.json` + `extension.py`; the framework loads them via subprocess.
@@ -190,7 +192,7 @@ PYTHONPATH="C:/dev/Coding Language/src" "C:/dev/Coding Language/.venv/Scripts/py
 
 ## nodus-sdk
 
-`C:\dev\nodus-sdk` · on PyPI · 134 tests (0.2.0)
+`C:\dev\nodus-sdk` · on PyPI
 
 Unified platform SDK auto-wiring the companion ecosystem.
 `pip install nodus-sdk[agent,sql,fastapi]`.
@@ -237,14 +239,14 @@ bridge imported `NodusHttpClient`, which is the incubator scaffold's class at
 `packages/nodus-http/`, where a dev checkout resolves `nodus_http`. The published
 package exports `HttpClient`. **A local suite tests optional dependencies against
 whatever the checkout resolves**, so run the built wheel against the published
-ones before trusting a bridge: 2 of the 134 tests skip in a checkout and none
+ones before trusting a bridge: at 0.2.0, 2 tests skipped in a checkout and none
 skip there.
 
 ---
 
 ## nodus-store-sql
 
-`C:\dev\nodus-store-sql` (branch `master`) · on PyPI · 47 tests (31 sync + 16 async)
+`C:\dev\nodus-store-sql` (branch `master`) · on PyPI
 
 Promoted from the `packages/nodus-store-sql` incubator scaffold.
 
@@ -263,7 +265,7 @@ Promoted from the `packages/nodus-store-sql` incubator scaffold.
 
 ## nodus-workflow-ai
 
-`C:\dev\nodus-workflow-ai` · on PyPI since 2026-08-30 (#93) · 28 tests
+`C:\dev\nodus-workflow-ai` · on PyPI since 2026-08-30 (#93)
 
 #93's bridge: a generated plan validated before it runs, under a grant narrowed to
 what it declared. Floor `nodus-lang>=5.8.0`, because per-step results keyed by a
@@ -284,8 +286,7 @@ Design record: `docs/design/v5/07-generated-plans.md`.
 
 ## nodus-flow
 
-`C:\dev
-odus-workflow` (directory not renamed) · `github.com/Masterplanner25/nodus-flow` · on PyPI
+`C:\dev\nodus-workflow` (directory not renamed) · `github.com/Masterplanner25/nodus-flow` · on PyPI
 
 **Published as `nodus-workflow` until 0.2.0** (#483). Renamed because the name read
 as *the engine behind the `workflow` keyword*, which it is not — it is a set of
@@ -315,7 +316,7 @@ notebooks.
 pip install nodus-jupyter && python -m nodus_jupyter install
 ```
 
-32 unit tests, which require `ipykernel` installed.
+Its unit tests require `ipykernel` installed.
 
 ---
 
@@ -327,8 +328,8 @@ pip install nodus-jupyter && python -m nodus_jupyter install
 `mcp` and `nodus-lang` floors, the release sequence, and the gotchas. This section is the
 summary.
 
-Standalone MCP tool server. **7 tools** as of 0.1.13 -- read them off
-`tools/list` rather than here (this sentence named six, two of which did not
+Standalone MCP tool server. **7 tools** as of 0.2.1 -- read them off
+`tools/list` rather than here (this sentence once named six, two of which did not
 exist): `nodus_remember`, `nodus_recall`, `nodus_forget`, `nodus_run_goal`,
 `nodus_run_workflow`, `nodus_resume_workflow`, `nodus_exec`.
 
@@ -336,11 +337,15 @@ exist): `nodus_remember`, `nodus_recall`, `nodus_forget`, `nodus_run_goal`,
 
 - **Claude Desktop (stdio):** add to `claude_desktop_config.json` under `mcpServers`
 - **HTTP:** `nodus-mcp-server --http --port 8765`, on `127.0.0.1` by default.
-  ChatGPT Desktop needs this behind a public HTTPS tunnel
+  Remote clients (claude.ai, ChatGPT) need `--public-url` and a public HTTPS tunnel
 
-**The server has no authentication.** Anyone who can reach `--http` can use every
-tool, so a public tunnel exposes all of them. Ours ran until 2026-11-06, was unused,
-and is gone: the listener is local only. Do not put one back without adding auth.
+**Sign-in exists only with `--public-url`** (0.2.0, 2026-11-15). With it, the server
+is its own OAuth 2.1 authorization server, scopes are per tool, and `nodus_exec` is
+not offered remotely unless the server runs with `--allow-remote-exec`. **Without
+`--public-url`, `--http` has no authentication**: anyone who can reach it can use
+every tool. So a tunnel goes only in front of a server that answers an unsigned
+request with `401`. The first tunnel ran unauthenticated until 2026-11-06 and was
+removed for that reason.
 
 **HTTP transport uses `StreamableHTTPSessionManager`**, single endpoint
 `POST /mcp`. The old `SseServerTransport` (two-endpoint SSE) is **broken
@@ -372,11 +377,14 @@ numbers each time means the cache, not the network.
 `pipx runpip nodus-mcp-server install --no-cache-dir --upgrade nodus-mcp-server`
 gets past it.
 
-- **Windows auto-startup:** `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`
-  runs `C:\Users\shawn\.nodus-mcp-server\startup.ps1` at login (no admin needed);
-  it starts the local server. **Look here before concluding nothing launches
-  it** -- it is not in the Startup folder or any shell profile, and a search of
-  those said "started by hand" once. If the server is killed, re-run the script.
+- **Windows auto-startup, two parts.** The scheduled task `nodus-mcp-server HTTP`
+  starts the server (`127.0.0.1:8765`, `--public-url`, sign-in on). The
+  `HKCU:\Software\Microsoft\Windows\CurrentVersion\Run` key runs
+  `C:\Users\shawn\.nodus-mcp-server\startup.ps1` at login, which starts **only the
+  tunnel**, and only after the server answers an unsigned request with `401`. Until
+  2026-11-16 that script also started a second, unauthenticated server on the same
+  port, which raced the task. **Look in both places before concluding nothing
+  launches it** -- neither is in the Startup folder or a shell profile.
 - **Shared memory:** every client reads and writes the same SQLite DB at
   `~/.nodus-mcp-server/data/memory.db`, so memory written in one is readable by
   the others.

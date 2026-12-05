@@ -1,9 +1,20 @@
 # `nodus-memory`
 
-> **Status:** v0.1.0 implemented and **published on PyPI** ✅ — `C:\dev\nodus-memory`, 28 tests (Tier 2 core: MemoryNode,
-> InMemoryStore, recall, scoring, feedback). Original full adapter
-> (192 tests, nodus-lang integration) preserved at github.com/Masterplanner25/nodus-memory.
-> This document is the original design spec; the Tier 2 implementation was built against it.
+> **Status:** published on PyPI as `nodus-memory` (repository `github.com/Masterplanner25/nodus-memory`, checkout `C:\dev\nodus-memory`).
+>
+> **This spec does not describe the published package.** It is the design the
+> Python-first scaffold in [`packages/nodus-memory/`](../../packages/nodus-memory/) implements
+> (distribution name `nodus-memory-spec`). The package on PyPI was built separately
+> and took a different API; it exports `MemoryNode`, `MemoryLink`, `MemoryStore`/`InMemoryStore`, `build_path`/`parse_path`/
+> `glob_match`, `score_nodes`, `MemoryScore`, `update_feedback`, `recall`/`recall_async`
+> and the embedding providers, and no `MemoryFramework`, `RecallRequest` or
+> `MemoryContext`.
+> Code against the package's own repository, not against this page.
+> The earlier nodus-lang adapter (`attach_to_runtime`, `nm_*` host functions) is
+> not on PyPI and not on the repository's `main`: commit `6d3a241` deleted it, and
+> it survives only in that repository's history (see `COMPANION_REPOS.md`).
+>
+> **Last reviewed:** 2026-12-04, against what PyPI ships that day.
 
 ## Summary
 

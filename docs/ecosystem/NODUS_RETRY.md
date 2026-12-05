@@ -1,9 +1,22 @@
 # `nodus-retry`
 
-> **Status:** v0.2.0 implemented and **published on PyPI** ✅ — `C:\dev\nodus-retry`, 43 tests.
-> This document is the original design spec; the implementation was built against it.
-> v0.2.0 added a durable `SqliteEffectStore` (stdlib `sqlite3`) alongside the in-memory
-> store, for nodus-lang #304 — the spec below predates it.
+> **Status:** published on PyPI as `nodus-retry` (repository `github.com/Masterplanner25/nodus-retry`, checkout `C:\dev\nodus-retry`).
+>
+> **This spec does not describe the published package.** It is the design the
+> Python-first scaffold in [`packages/nodus-retry/`](../../packages/nodus-retry/) implements
+> (distribution name `nodus-retry`). The package on PyPI was built separately
+> and took a different API; it exports `RetryPolicy` and the named policies (`FLOW_NODE_DEFAULT` and others),
+> `resolve_retry_policy`, `execute_with_retry`/`execute_with_retry_async`,
+> `is_retryable_error`, `EffectStore`/`InMemoryEffectStore`/`SqliteEffectStore`,
+> `EffectRecord` and `compute_action_id`, and none of `RetryExecutor`,
+> `BackoffStrategy` or `ExecutionGuarantee`.
+> Code against the package's own repository, not against this page.
+> **The published API is the one nodus-lang wraps:** the `nodus-lang[retry]` extra
+> imports `execute_with_retry`, `RetryPolicy` and `compute_action_id`
+> (`src/nodus/builtins/retry_module.py`, `effects_module.py`). v0.2.0 added the
+> durable `SqliteEffectStore` (stdlib `sqlite3`) for nodus-lang #304.
+>
+> **Last reviewed:** 2026-12-04, against what PyPI ships that day.
 
 ## Summary
 

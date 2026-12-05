@@ -1,6 +1,9 @@
 # Standalone Package Quick Reference
 
-All packages at `C:\dev\<pkg>`, GitHub repos under Masterplanner25.
+**Last reviewed:** 2026-12-04, against each checkout's exports and `pyproject.toml`.
+
+What each package **actually exports**, which is not always what its spec in this
+directory describes: see the spec headers. All packages at `C:\dev\<pkg>`, GitHub repos under Masterplanner25.
 Test command: `cd C:\dev\<pkg> && python -m pytest -q`.
 
 ## Group 1 — AINDY-derived (7 packages)
@@ -69,7 +72,7 @@ Test command: `cd C:\dev\<pkg> && python -m pytest -q`.
 | nodus-store-sql | sqlalchemy, aiosqlite (optional) | `RunStore` (optimistic locking), `EventStore` (append-only), `JobStore` (atomic claiming); `AsyncSqlStore`; tables: `nodus_runs/events/jobs`; **aiosqlite needed for async tests** |
 | nodus-sdk | nodus-lang + 9 bridge deps | `NodusSDKRuntime`, `create_runtime()`, `detect_available()`; 9 bridges: redis/http/llm/observability/sql/vector/scheduler/webhook/api; `create_nodus_router(rt)` FastAPI router; bridge host functions return **maps** (use `r["key"]` not `r.key`) |
 | nodus-mcp | nodus-lang, mcp>=1.0.0 | Full MCP protocol library (Phase A–N) at `src/nodus_mcp/`; aindy-derived bridge adapter at `nodus_mcp_aindy/`; `McpServer.dispatch()` never raises; tool names must be dotted |
-| nodus-mcp-server | nodus-lang, mcp | Standalone MCP server process; 7 tools; stdio (Claude Desktop) + HTTP; `StreamableHTTPSessionManager` at `POST /mcp`; **no authentication**, local by default; shared SQLite memory DB |
+| nodus-mcp-server | nodus-lang, mcp | Standalone MCP server process; 7 tools; stdio (Claude Desktop) + HTTP; `StreamableHTTPSessionManager` at `POST /mcp`; local by default; **OAuth sign-in only with `--public-url`** (0.2.0), none without; shared SQLite memory DB |
 | nodus-jupyter | nodus-lang, ipykernel | Jupyter kernel for `.nd` files; cross-cell state via source accumulation; `python -m nodus_jupyter install` |
 
 ## Group 8 — Non-Python published artifacts
@@ -77,4 +80,4 @@ Test command: `cd C:\dev\<pkg> && python -m pytest -q`.
 | Artifact | Distribution | Key details |
 |----------|-------------|-------------|
 | nodus-vscode | VS Code Marketplace (MasterplanInfiniteWeave) | Phase 1–4: grammar/snippets, diagnostics, run/fmt/DAP, LSP; `nodus.executablePath` setting; LSP uses installed nodus.exe (not dev source) |
-| nodus-run-action | GitHub Actions (`Masterplanner25/nodus-run-action@v1`) | 3 modes: `file` / `test-path` / `fmt-check`; pin version with `version: '4.1.1'` |
+| nodus-run-action | GitHub Actions (`Masterplanner25/nodus-run-action@v1`) | 3 modes: `file` / `test-path` / `fmt-check`; pin the nodus-lang version with `version:` (the action's README shows the current one) |

@@ -1,7 +1,16 @@
 # `nodus-http`
 
-> **Status:** v0.1.0 implemented and **published on PyPI** ✅ — `C:\dev\nodus-http`, 13 tests.
-> This document is the original design spec; the implementation was built against it.
+> **Status:** published on PyPI as `nodus-http` (repository `github.com/Masterplanner25/nodus-http`, checkout `C:\dev\nodus-http`).
+>
+> **This spec does not describe the published package.** It is the design the
+> Python-first scaffold in [`packages/nodus-http/`](../../packages/nodus-http/) implements
+> (distribution name `nodus-http`). The package on PyPI was built separately
+> and took a different API; it exports `HttpClient`, `HttpResponse`, `RetryConfig` and `inject_trace_headers`.
+> Code against the package's own repository, not against this page.
+> The difference has bitten once: `nodus-sdk[http]` imported this spec's
+> `NodusHttpClient`, which only the scaffold has, and never worked until nodus-sdk 0.2.0.
+>
+> **Last reviewed:** 2026-12-04, against what PyPI ships that day.
 
 ## Summary
 

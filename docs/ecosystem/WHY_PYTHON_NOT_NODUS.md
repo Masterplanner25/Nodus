@@ -1,10 +1,12 @@
 # Why the ecosystem packages are written in Python, not Nodus
 
-**Status:** design rationale · **Last reviewed:** 2026-07-05
+**Status:** design rationale · **Last reviewed:** 2026-12-04, against nodus-lang 6.1.0
 
 A recurring question: Nodus is our language — so why is (nearly) every companion
 package (`nodus-a2a`, `nodus-agent`, `nodus-auth`, `nodus-approvals`, …) written
-in **Python** instead of in Nodus itself?
+in **Python** instead of in Nodus itself? The exception is `nodus-scheduler`
+(`packages/nodus-scheduler/`), written in Nodus, and unpublished because no channel
+for a `.nd` package exists (#88).
 
 The short answer: **Nodus is a Python-hosted language, and most of these packages
 exist to connect Nodus *to* the outside (Python/native) world — so they have to
@@ -25,21 +27,19 @@ live on the host side.** It is a deliberate staging decision, not an accident.
    `bcrypt` callable from a Nodus program. Rewriting that glue in Nodus would first
    require Nodus to call Python — the opposite direction.
 
-3. **The language cannot self-host yet — but the compiler *shape* is now
-   expressible.** The first parser/compiler written *in* Nodus was
-   `examples/expr_compiler.nd` (a small arithmetic compiler + tree-walking
-   evaluator, added as a self-hosting-readiness probe). It surfaced concrete gaps
-   that have since been closed: `match`/tag dispatch (#308), `break`/`continue`
-   (#309), and a `fmt` escape round-trip bug (#310). `examples/tiny_vm.nd` then
-   pushed the exercise the full distance — a lexer, parser, **bytecode compiler**
-   with back-patched jumps, and a **stack VM** with call frames and recursion, all
-   in Nodus — and it compiles and runs a recursive `fib`/`fact` program on the
-   Nodus-hosted VM. So the *architecture* of a real language implementation is now
-   reachable in Nodus. What still blocks self-hosting *Nodus itself* is not
-   expressiveness but **performance** (a Nodus-hosted interpreter is double
-   interpretation and far too slow for production) plus the remaining surface gaps
-   (dynamic typing, no first-class bytes, no substring/slice builtin). Shipping
-   20–130-test production libraries on that basis would still be premature.
+3. **Nodus can compile itself, and that answered the cost question.**
+   `examples/expr_compiler.nd` was the first probe and surfaced gaps since closed
+   (`match` #308, `break`/`continue` #309, a `fmt` escape bug #310);
+   `examples/tiny_vm.nd` added a bytecode compiler and stack VM. Then #173 ported the
+   real frontend, compiler and optimizer to Nodus (`examples/selfhost/`): the four
+   files compile themselves to bytecode identical to what the Python pipeline
+   produces, positions included. **Expressiveness is no longer the blocker.** The
+   cost is: about 8 s on CPython against 0.81 s for the Python pipeline, roughly 10×
+   (`examples/selfhost/README.md` has the measurements). On that answer it was
+   decided on 2026-11-29 that the self-hosted pipeline stays a proof and a check
+   against the Python one, not the default compiler, and the VM stays in Python. The
+   same arithmetic applies to libraries: pure logic *can* be written in Nodus, and
+   runs slower than the Python it would replace.
 
 4. **Velocity and maturity.** Python brings mature testing (pytest), packaging
    (PyPI, wheels), typing, and debuggers. The standard bootstrapping order is: build
@@ -68,12 +68,14 @@ Two categories:
   nodus-lang dependency" — `nodus-a2a` (AgentCoordinator), `nodus-approvals`,
   `nodus-agent`. These are pure coordination/algorithm code with no runtime
   plumbing — exactly the shape `expr_compiler.nd` proved Nodus can express. They are
-  Python today purely for maturity/velocity, and are the natural first candidates
-  for the dogfooding / self-hosting path once the language gaps above are closed.
+  Python today for maturity, velocity and speed, and are the natural first
+  candidates if a Nodus version is ever wanted. `nodus-scheduler` shows the shape:
+  pure functions over `std:` modules, with its tests in `.nd`.
 
 ## Bottom line
 
 Python-hosted-language + interop-focused-ecosystem means the runtime-integrating
-packages will always be Python. The pure-logic packages are the migration frontier,
-gated on the language earning it — which is what the `expr_compiler.nd` probe and
-issues #308/#309/#310 are the first steps toward.
+packages will always be Python. The pure-logic packages are the migration frontier.
+The language can now express them (`examples/selfhost/` compiles Nodus in Nodus);
+what gates a move is whether it is a win, and at roughly 10× the cost of the Python
+equivalent it has not been one yet.

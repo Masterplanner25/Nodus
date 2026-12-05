@@ -1,12 +1,15 @@
 # `nodus-container`
 
-**Status:** **published on PyPI** (#85), v0.1.0 — 2026-09-05. Verified live
-2026-09-07; this header still said "spec + scaffold. Not published" two days
-after the upload, contradicting `README.md`, which had it right.
-This document is the original design spec; the implementation was built
-against it.
+**Status:** **published on PyPI** (#85), 2026-09-05, from
+`packages/nodus-container/`. The package implements this spec: `ContainerSpec`,
+`Mount`, `ContainerResult`, `build_argv` and `run(spec, *, runner)` are as described
+below (the implementation uses tuples where the examples show lists).
 **Tier:** 2 — infrastructure primitives, distributed on PyPI.
-**Depends on:** `std:subprocess` (nodus-lang ≥ 5.0.0).
+**Depends on:** nothing. The package declares no dependencies, `nodus-lang`
+included; it is used *with* `std:subprocess`, which the host enables, and the
+runner it is given is the only thing that starts a process.
+**Last reviewed:** 2026-12-04, against nodus-lang 6.1.0. The `allowed_commands`
+table below was re-run on 6.1.0 and still holds.
 
 ---
 
@@ -189,7 +192,7 @@ bind mount reaches the host filesystem, outside `allowed_paths`. That is why the
 default is the other way round, and why `allowed_commands` — not a mount flag — is
 where an operator draws the line.
 
-The package's own 17 tests need no engine; this was a separate, deliberate check,
+The package's own tests need no engine; this was a separate, deliberate check,
 because "the argv looks right" and "the argv runs" are different claims.
 
 ## Acceptance criteria
