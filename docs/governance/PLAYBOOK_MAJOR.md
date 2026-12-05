@@ -649,7 +649,7 @@ the evidence for it: `docs/history/plans/V4_0_PLAN.md` and
 `docs/design/v4/00-phase-0-decisions.md` follow this shape; 5.0.0 carried one
 breaking change (`docs/migration/v5.0-deny-by-default.md`); 6.0.0 landed
 seven flips staged through 5.x with warnings, plus the D2/D3 removals, and no features
-(`docs/governance/V6_0_PLAN.md`, `docs/migration/v6.0-staged-flips.md`), a
+(`docs/history/plans/V6_0_PLAN.md`, `docs/migration/v6.0-staged-flips.md`), a
 pattern this playbook does not describe.
 
 ---

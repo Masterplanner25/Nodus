@@ -1,6 +1,6 @@
 """`nodus check --staged`: what breaks at the next major, found without running.
 
-Gate G3 of `docs/governance/V6_0_PLAN.md`; design in
+Gate G3 of `docs/history/plans/V6_0_PLAN.md`; design in
 `docs/design/v6/01-readiness.md`.
 
 Two properties carry most of the weight, and both are about honesty rather than

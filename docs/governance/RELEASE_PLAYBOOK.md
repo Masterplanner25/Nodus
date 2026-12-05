@@ -121,8 +121,8 @@ becomes a skill on the third occurrence.
 
 The plan documents (`VN_PLAN.md`) serve as per-cycle working documents,
 capturing scope, phase ordering, risk register, open questions, and decision
-logs. The live one sits in this directory (as of 6.1.0, `V6_0_PLAN.md`);
-finished cycles' plans (`V2_1` through `V4_0`) are in `docs/history/plans/`.
+logs. None is live as of 6.2.0; finished cycles' plans (`V2_1` through `V4_0`, and
+`V6_0`, moved there 2026-12-04) are in `docs/history/plans/`.
 
 `TECH_DEBT.md` is cross-cycle persistent state, updated during cycles when
 relevant findings emerge. `COMPATIBILITY.md` was too, but its release timeline is

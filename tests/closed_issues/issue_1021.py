@@ -2,7 +2,7 @@
 
 `run_loop()` drains the scheduler's whole ready deque, and the VM chain shares
 one, so a library that calls it runs every coroutine its caller spawned and had
-not started. Decision D4 of `docs/governance/V6_0_PLAN.md` made that the
+not started. Decision D4 of `docs/history/plans/V6_0_PLAN.md` made that the
 cohort's seventh flip: a `StagedFlipWarning` in 5.21.0, refused since 6.0.0.
 
 "A library" is code from any module but the program's entry file, and there

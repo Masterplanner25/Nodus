@@ -5,7 +5,7 @@
     "A staged flip is a promise made to a user now about a release that has not",
     "happened: `This becomes an error in 6.0.0.` is printed on stderr today by",
     "code that still allows the thing. This file is the register of those",
-    "promises; `docs/governance/V6_0_PLAN.md` holds the reasoning, the gate",
+    "promises; `docs/history/plans/V6_0_PLAN.md` holds the reasoning, the gate",
     "conditions and the open decisions.",
     "",
     "`nodus_gate --flips` checks that this file and `src/` agree, in both",

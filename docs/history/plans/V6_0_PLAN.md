@@ -5,7 +5,9 @@ D2/D3 removals, and no features. This is now a record of how the major was scope
 text below is as it stood before the cut and is not updated to match the tree. What
 the release did: `CHANGELOG.md` § 6.0.0. What a user has to change:
 `docs/migration/v6.0-staged-flips.md`.
-**Last reviewed:** 2026-12-03, against 6.1.0 (status only; see "After the cut" below).
+**Last reviewed:** 2026-12-04, against 6.2.0 (status only; see "After the cut" below).
+**Moved** from `docs/governance/` to `docs/history/plans/` on 2026-12-04, beside the
+earlier version plans: nothing in it is open, so it no longer governs anything.
 **The register is `nodus/support/staged_flips.json`**, checked by `nodus_gate --flips`.
 §1 below is a reader's copy; the gate is the authority.
 
@@ -22,8 +24,11 @@ the release did: `CHANGELOG.md` § 6.0.0. What a user has to change:
   by `nodus/support/staging.py` and `nodus check --staged`.
 - §7's last sentence came true: SQLite is the default store, so durable coroutines no
   longer need `NODUS_WORKFLOW_STORE_BACKEND=sqlite`.
-- G6 (re-running `check_downstream_constraints` at the cut) is not recorded here
-  either way.
+- G6 was done. `check_downstream_constraints` ran at the cut and all 8 companions
+  admitted 6.0.0: `docs/evals/v6.0.0/STAGE6_DOWNSTREAM_SWEEP.md` §1. (This bullet
+  said "not recorded here either way" until 2026-12-04; the record was in the Stage 6
+  sweep all along.) Gate 10a at the cut answered D3 the same way: no companion read
+  `_last_vm` (`docs/evals/v6.0.0/CREATOR_VALIDATION.md`).
 
 ## What this document is
 
