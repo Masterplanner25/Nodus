@@ -1,7 +1,7 @@
 # `nodus-store-sql`
 
 > **Status:** published on PyPI as `nodus-store-sql` (checkout `C:\dev\nodus-store-sql`,
-> branch `master`). Promoted from the incubator scaffold.
+> default branch `main`). Promoted from the incubator scaffold.
 >
 > **The published package implements this spec**, checked type by type on 2026-12-04:
 > every type, record field and repository method below exists. It adds what the spec

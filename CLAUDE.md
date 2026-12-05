@@ -579,7 +579,7 @@ What exists and in what tier: `docs/ecosystem/README.md`.
 | nodus-native-memory-engine | `C:\dev\nodus-native-memory-engine` | PyPI |
 | nodus-extension | `C:\dev\nodus-extension` | PyPI |
 | nodus-sdk | `C:\dev\nodus-sdk` | PyPI |
-| nodus-store-sql | `C:\dev\nodus-store-sql` (`master`) | PyPI |
+| nodus-store-sql | `C:\dev\nodus-store-sql` | PyPI |
 | nodus-workflow-ai | `C:\dev\nodus-workflow-ai` | PyPI (#93, floor `>=5.8.0`) |
 | nodus-jupyter | `C:\dev\nodus-jupyter` (`master`) | PyPI |
 | nodus-mcp-server | `C:\dev\nodus-mcp-server` | PyPI |
