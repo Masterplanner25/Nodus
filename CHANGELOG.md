@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Tooling
+
+- **`nodus_gate --closed-issues --installed` accepts a relative interpreter path.**
+  `--installed .venv-validation/Scripts/python.exe`, as `release-sequence.md`
+  writes it, failed with `could not run ...: [WinError 2]`: the interpreter was
+  run from an empty probe directory, and later from the copied tree, where a
+  relative path names nothing. It failed as a refusal, so no run was misreported.
+  The path is made absolute once, where the phase receives it. Found at the 6.2.0
+  cut.
+
 ## [6.2.0] - 2026-12-04
 
 ### Security

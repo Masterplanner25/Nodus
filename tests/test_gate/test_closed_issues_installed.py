@@ -81,6 +81,32 @@ class ASourceCheckoutIsRefused(unittest.TestCase):
         self.assertTrue(error)
 
 
+class ARelativeInterpreterPathRuns(unittest.TestCase):
+    def test_a_path_relative_to_the_caller_is_found(self):
+        """`release-sequence.md` gives `--installed .venv-validation/Scripts/python.exe`,
+        a path relative to the repo. The probe ran it from an empty temp
+        directory, where it named nothing: `could not run ...: [WinError 2]`
+        at the 6.2.0 cut. Whatever this interpreter resolves to, the run must
+        get as far as asking it."""
+        from tools.nodus_gate.closed_issues_phase import run_closed_issues_phase
+
+        # Written as the documented command writes it, with `/`. On Windows a
+        # relative path with `\` happened to resolve against the parent's
+        # directory anyway, so a test using `os.path.relpath` as-is passed on
+        # the unfixed code and proved nothing.
+        try:
+            relative = os.path.relpath(sys.executable).replace(os.sep, "/")
+        except ValueError:  # another drive on Windows: no relative path exists
+            self.skipTest("the interpreter is on another drive")
+        self.assertTrue(os.path.dirname(relative), "needs a path with a directory part")
+        self.assertFalse(os.path.isabs(relative))
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "CHANGELOG.md").write_text("## [Unreleased]\n", encoding="utf-8")
+            result = run_closed_issues_phase(root, installed_python=relative)
+        self.assertNotIn("could not run", result.installed_error)
+        self.assertTrue(result.installed_from, result.installed_error)
+
+
 class InstalledLocation(unittest.TestCase):
     def test_site_packages_is_installed(self):
         path = os.path.join("venv", "Lib", "site-packages", "nodus", "__init__.py")

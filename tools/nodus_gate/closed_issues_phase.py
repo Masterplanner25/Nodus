@@ -341,6 +341,12 @@ def run_closed_issues_phase(
     tests_root = os.path.join(root, "tests")
     tree: str | None = None
     if installed_python is not None:
+        # Every run of it below has a different working directory (an empty
+        # probe directory, then the copied tree), so a relative path such as
+        # `.venv-validation/Scripts/python.exe` names nothing there. A bare
+        # name (`python`) has no directory part and is left for PATH lookup.
+        if os.path.dirname(installed_python):
+            installed_python = os.path.abspath(installed_python)
         result.installed_from, result.installed_error = resolve_installed(installed_python)
         if result.installed_error:
             return result
