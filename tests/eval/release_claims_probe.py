@@ -32,6 +32,7 @@ import json
 import os
 import contextlib
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -4780,6 +4781,127 @@ def probe_no_stale_6_0_2_current(repo: Path):
     return "no document still calls 6.0.2 the current release"
 
 
+@probe("6.2.0: an import that escapes the project root is refused, in the CLI and embedded")
+def probe_620_import_confined():
+    """The security fix, against the shipped wheel, with an inside control each way."""
+    import tempfile
+
+    from nodus import NodusRuntime
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        proj = Path(td, "proj")
+        (proj / "sub").mkdir(parents=True)
+        Path(td, "outside.nd").write_text('print("outside")\n', encoding="utf-8")
+        (proj / "inside.nd").write_text('print("inside")\n', encoding="utf-8")
+        main = proj / "main.nd"
+        results = {}
+        for label, path in (("escape", "sub/../../outside.nd"), ("inside", "sub/../inside.nd")):
+            source = f'import "{path}" as o\n'
+            main.write_text(source, encoding="utf-8")
+            cli = subprocess.run([sys.executable, "-m", "nodus", "run", "main.nd"],
+                                 cwd=proj, capture_output=True, text=True, timeout=120)
+            embedded = NodusRuntime(project_root=str(proj)).run_source(source, filename=str(main))
+            results[label] = (cli, embedded)
+
+    cli, embedded = results["inside"]
+    assert cli.returncode == 0 and "inside" in cli.stdout, f"control failed (CLI): {cli.stderr}"
+    assert embedded.get("ok") and "inside" in (embedded.get("stdout") or ""), (
+        f"control failed (embedded): {embedded.get('error')}"
+    )
+    cli, embedded = results["escape"]
+    assert cli.returncode != 0 and "outside" not in cli.stdout, "the CLI loaded a module outside the root"
+    assert "escapes the project root" in cli.stdout + cli.stderr, cli.stdout + cli.stderr
+    assert not embedded.get("ok") and "outside" not in (embedded.get("stdout") or ""), (
+        "NodusRuntime loaded a module outside the root"
+    )
+    return "escape refused in both modes; the inside path still resolves in both"
+
+
+@probe("6.2.0: nodus run exits 1 when a spawned coroutine fails unwaited (#1117)")
+def probe_620_spawned_failure_exit_code():
+    import tempfile
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        Path(td, "bad.nd").write_text(
+            'let t = spawn(fn() { throw "boom" })\nrun_loop()\nprint("after")\n', encoding="utf-8")
+        Path(td, "ok.nd").write_text(
+            'let t = spawn(fn() { print("fine") })\nrun_loop()\nprint("after")\n', encoding="utf-8")
+        bad = subprocess.run([sys.executable, "-m", "nodus", "run", "bad.nd"],
+                             cwd=td, capture_output=True, text=True, timeout=120)
+        ok = subprocess.run([sys.executable, "-m", "nodus", "run", "ok.nd"],
+                            cwd=td, capture_output=True, text=True, timeout=120)
+    assert ok.returncode == 0 and "after" in ok.stdout, f"control failed: {ok.stderr}"
+    assert "after" in bad.stdout, "the program did not run to its end"
+    assert bad.returncode == 1, f"exit {bad.returncode}"
+    assert "spawned coroutine failed" in bad.stderr, bad.stderr
+    return "exit 1 with the summary line; the control exits 0"
+
+
+@probe("6.2.0: a command refuses a positional argument it does not read (#1077)")
+def probe_620_extra_positional_refused():
+    import tempfile
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        Path(td, "a.nd").write_text('print("ran")\n', encoding="utf-8")
+        ok = subprocess.run([sys.executable, "-m", "nodus", "run", "a.nd"],
+                            cwd=td, capture_output=True, text=True, timeout=120)
+        extra = subprocess.run([sys.executable, "-m", "nodus", "run", "a.nd", "stray"],
+                               cwd=td, capture_output=True, text=True, timeout=120)
+    assert ok.returncode == 0 and "ran" in ok.stdout, f"control failed: {ok.stderr}"
+    assert extra.returncode == 1 and "ran" not in extra.stdout, f"exit {extra.returncode}"
+    assert "unexpected: 'stray'" in extra.stderr, extra.stderr
+    return "`nodus run a.nd stray` refused by name before running; `nodus run a.nd` runs"
+
+
+@probe("6.2.0: re-throwing keeps the error's kind (#1109); rt.typeof(1.0) is float (#1102)")
+def probe_620_rethrow_and_typeof():
+    from nodus import NodusRuntime
+
+    source = (
+        'import "std:runtime" as rt\n'
+        'print("typeof=" + rt.typeof(1.0))\n'
+        'try {\n'
+        '  try { let x = 1i + "a" } catch e { throw e }\n'
+        '} catch outer { print("kind=" + outer.kind) }\n'
+    )
+    result = NodusRuntime().run_source(source)
+    out = result.get("stdout") or ""
+    assert result.get("ok"), result.get("error")
+    assert "typeof=float" in out, out
+    assert "kind=type" in out, out
+    return "typeof=float, and the re-thrown error is still kind 'type'"
+
+
+@probe("README names the 6.2.0 surface")
+def probe_readme_names_620_surface(repo: Path):
+    text = _release_prose(repo, "6.2.0")
+    missing = [n for n in ("6.2.0", "project root", "spawned coroutine") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.2.0 surface appears in the README"
+
+
+@probe("no stale '6.1.0 is current' claim survives")
+def probe_no_stale_6_1_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.1\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.1\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.1.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.1.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5093,6 +5215,12 @@ def main() -> int:
     probe_610_serve_refuses_direct_builtins()
     probe_readme_names_610_surface(args.repo)
     probe_no_stale_6_0_2_current(args.repo)
+    probe_620_import_confined()
+    probe_620_spawned_failure_exit_code()
+    probe_620_extra_positional_refused()
+    probe_620_rethrow_and_typeof()
+    probe_readme_names_620_surface(args.repo)
+    probe_no_stale_6_1_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

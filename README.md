@@ -27,12 +27,13 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.1.0 closes a hole in `nodus serve` confinement. Since 5.10.0
-the server refused `import "std:subprocess"`, `std:http` and `std:env` for
-submitted code, but ran the same capabilities called directly, such as
-`subprocess_run`, `http_get` and `env_get`. They are refused now unless granted
-with `--allow-subprocess`, `--allow-network` or `--allow-env`. Upgrade any
-server that accepts code you did not write. Every release is in the
+**Recent:** 6.2.0 confines every form of import path to the project root,
+in the CLI, embedded runtimes, the LSP and the tooling loader alike (a security
+fix). It also makes failures visible that used to exit 0: `nodus run` and
+`nodus test` fail when a spawned coroutine fails with nobody waiting on it, and
+every command refuses an argument it does not read. Read
+[what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md)
+before upgrading a CI pipeline. Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
 about is in
 [the release themes](https://github.com/Masterplanner25/Nodus/blob/main/docs/history/release-notes/RELEASE_THEMES_5.0.0-6.0.2.md).
