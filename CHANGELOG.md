@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-04
+
 ### Security
 
 - **GHSA-6qxw-vwfr-mxqv: import paths of every form are confined to the project

@@ -23,8 +23,7 @@ that binds. The probes were the last CLI consumer in the tree not subject to it.
 
 **Both invocation forms are covered**, because there are exactly two and a check
 that knew about one would be the shape this repo keeps filing issues about: the
-in-process `cli([...])` helper (9 sites) and one `subprocess.run` of
-`python -m nodus` (1 site). `test_every_invocation_site_is_understood` fails if a
+in-process `cli([...])` helper and `subprocess.run` of `python -m nodus`. `test_every_invocation_site_is_understood` fails if a
 third appears or the count drifts, so a new spelling cannot slip past unchecked.
 """
 
@@ -156,7 +155,7 @@ class ProbeFlagsAreDeclaredTests(unittest.TestCase):
         self.assertEqual(forms, {"cli", "subprocess"})
         self.assertEqual(
             len(sites),
-            24,  # 5.16.0: + `nodus run` (durable refusal) and `nodus workflow resume` (#920);
+            29,  # 5.16.0: + `nodus run` (durable refusal) and `nodus workflow resume` (#920);
                  # 5.17.0: + `nodus run --compile` (subprocess) and `nodus stability` (cli)
                  # 5.18.0: + `nodus dis` under a cp1252 stdout (subprocess, #975)
                  # 5.19.0: + `nodus run --no-compile` and the refused `--compile --no-compile` (cli)
@@ -164,6 +163,9 @@ class ProbeFlagsAreDeclaredTests(unittest.TestCase):
                  # 5.21.0: + `nodus check --staged` on a project with an import (cli, #1022)
                  # 6.0.0: + plain `nodus check` on that project (subprocess, #1022/#1021)
                  # 6.0.0: + `nodus run` of the durable probe on the default store (subprocess, #797)
+                 # 6.2.0: + five `nodus run` (subprocess): import containment,
+                 #        an unwaited spawned failure and its control (#1117),
+                 #        an extra positional and its control (#1077)
             "the probe's CLI invocation sites changed; check the new one is a "
             "literal argv this test can read before updating the count",
         )
@@ -172,7 +174,7 @@ class ProbeFlagsAreDeclaredTests(unittest.TestCase):
         """Guards the other direction: a parser matching nothing passes vacuously."""
         sites = invocation_sites()
         self.assertGreaterEqual(sum(1 for _, f, _ in sites if f == "cli"), 8)
-        self.assertEqual(sum(1 for _, f, _ in sites if f == "subprocess"), 7)
+        self.assertEqual(sum(1 for _, f, _ in sites if f == "subprocess"), 12)
 
 
 class CIRunsTheProbesTests(unittest.TestCase):

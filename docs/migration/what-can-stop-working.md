@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2026-12-02, against 6.1.0. Releases append to this file; it
+**Last reviewed:** 2026-12-04, against 6.2.0. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -30,6 +30,11 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 - **Embedding with a capability policy: do not stay below 5.6.0.** Before it, a
   policy could be bypassed by calling the async form of a gated function (#616).
+- **CI or scripts that read `nodus`'s exit code: read 6.2.0.** A spawned
+  coroutine failing with nobody waiting on it now fails `nodus run` and `nodus test`,
+  and an extra positional argument to any command is refused. Each exited 0 before.
+- **Importing a module from outside the project root: read 6.2.0.** It is refused
+  now, in every mode.
 - **Running `nodus serve`: read 5.10.0 and 6.1.0.** Code submitted to the server
   is denied subprocess, network and environment access, and from 6.1.0 that
   covers the builtins called directly as well as the `std:` modules. Grant with
@@ -59,6 +64,20 @@ Newest first. "Intended" means the old behaviour was the defect.
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.2.0 | an import whose path resolves outside the project root fails with `Invalid import: path ... escapes the project root.` | intended (GHSA-6qxw-vwfr-mxqv): the check now covers every import form, in the CLI, `NodusRuntime(project_root=...)`, the LSP and the tooling loader. Move the module inside the project, or install it as a package |
+| 6.2.0 | `nodus run`, `nodus profile` and `nodus debug` exit 1 when a spawned coroutine fails with nobody waiting on it (#1117) | intended: the failure was printed and the run exited 0, so CI read it as success. Catch the error inside the coroutine, or `wait(t)` and catch it there. An embedded `result["ok"]` is still `true` |
+| 6.2.0 | `nodus test` fails a case whose spawned coroutine failed (#1119) | intended: such a case passed. To expect the failure, `wait(task)` on it and check what is thrown |
+| 6.2.0 | every command refuses a positional argument it does not read, and exits 1 (#1077); `nodus add pkg "^1" stray` and a second package to `nodus remove` are refused (#1064) | intended: the extra word was dropped and the command exited 0, so it never reached anything. Remove the word. This is the positional form of 5.12.0's unknown-flag refusal (#791) |
+| 6.2.0 | `nodus memory-put`/`memory-get`/`memory-delete`/`memory-keys`, `tool-call` and `agent-call` need a running `nodus serve`, and exit 1 without one (#1141) | intended: they acted on a store that ended with the CLI process, so nothing they did outlived the command. Start `nodus serve` and pass `--host` / `--port` / `--auth-token` |
+| 6.2.0 | a refused workflow resume, replay, goal resume or graph resume returns an outer `ok: false` from `nodus.tooling.runner` and `nodus serve` (#1110) | intended: the refusal was nested under an outer `ok: true`. A client reading `result["result"]["ok"]` is unaffected; one checking the outer `ok` now sees the refusal |
+| 6.2.0 | re-throwing a caught error (`throw e` in a `catch`, and `try`/`finally` without `catch`) raises the original error, so the outer handler sees its kind, not `"thrown"` (#1109) | intended: the kind, line and stack were lost. Match on the original kind; `err.payload.kind` is now the original payload, usually `nil`. `throw copy(e)` keeps the old behaviour |
+| 6.2.0 | a `let` inside a top-level `if`, `for` or `while` shadows a global instead of overwriting it (#1101) | intended: it differed from the same code in a function. Assign without `let` (`x = 10i`) to write the global. A closure in such a block naming the shadowed variable is now the #416 `Cannot capture` error: move the block into a function |
+| 6.2.0 | `rt.typeof` returns `"float"` for a whole-number float, and `"bytes"` for a byte string (#1102) | intended: it disagreed with `type()`. Test `type(x) == "int"` for an integer, or `x == math.floor(x)` for a whole number |
+| 6.2.0 | `std:tools.has(name)` is `false` for a tool registered with `std:tool` (#1108) | intended: `has` said true for tools `std:tools.execute` could not run. Use `tool.has(name)` for that registry |
+| 6.2.0 | `sleep`, `recv` or `yield` reached through a module call from top level raises the `... outside coroutine` refusal, which a `try` in the same call can catch (#1112) | intended: it raised the internal `Task yielded during graph execution`, which nothing inside the call could catch. Text and catchability only |
+| 6.2.0 | a capability refusal's message adds `(nodus serve: --allow-env)` (or `--allow-network` / `--allow-subprocess`) after the `allow_*=True` keyword (#1071) | text only. `kind` (`"sandbox"`) and the keyword, the documented denial contract, are unchanged; a test matching the whole old sentence needs the parenthesis |
+| 6.2.0 | `math.pow` errors no longer carry CPython's text (`math range error`, `math domain error`), and `math.idiv`'s type error names the actual types (#1092) | text only; kinds are unchanged. Match on the kind, or on the new `math.pow overflow:` / `math.pow domain error:` prefixes |
+| 6.2.0 | `nodus dis`, `nodus run --dump-bytecode`, the REPL's `:dis` and the server's text disassembly list each function under its own header, number instructions by absolute index and print locations only with `--loc` (#1083) | intended: the listing did not match the bytecode. Text only; the structured form keeps `offset` and gains an absolute `ip` |
 | 6.1.0 | code submitted to `nodus serve` can no longer call `subprocess_run`, the `http_*` builtins or `env_*` directly; and a workflow resumed under a `NodusRuntime` that denies them no longer gets them either | intended, and the reason this is a minor and not a patch. 5.10.0 (#754) refused only the `std:` module forms; the direct calls kept working. Grant with `--allow-subprocess` / `--allow-network` / `--allow-env`, or `allow_*=True` embedded. `nodus run` is unchanged |
 | 6.0.2 | `NodusRuntime.sweep(rebuild_effects=...)` with an unknown mode raises `ValueError` even when no run needs resuming (#1043) | intended: it was checked only when a run was resumed, so a misspelt mode passed every empty sweep and failed on the first real one. Pass one of the modes the error lists |
 | 6.0.1 | an error with an underscored kind prints `Workflow error at ...`, not `Workflow_error error at ...` | intended; only the text. Match on `error["kind"]` (unchanged, `"workflow_error"`), never on the rendered prefix. Every other prefix (`Type error`, `Syntax error`, ...) reads as before |
