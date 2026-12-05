@@ -4,7 +4,8 @@
 >
 > **This spec does not describe the published package.** It is the design the
 > Python-first scaffold in [`packages/nodus-events/`](../../packages/nodus-events/) implements
-> (distribution name `nodus-events`). The package on PyPI was built separately
+> (distribution `nodus-events-spec`, module `nodus_events_spec`; the module was `nodus_events`, which
+> installing the scaffold put over the published package's until #1154). The package on PyPI was built separately
 > and took a different API; it exports `EventBus`, `EventBusConfig`, `Event`, `AuditStore`, `InMemoryAuditStore`,
 > `get_event_bus`, `reset_event_bus` and `publish_event`, and has no `EventEnvelope`,
 > `DeliveryBackend` or buffer-policy modes.

@@ -44,7 +44,7 @@ class RuntimeLocalPlanner:
         return AgentPlan(
             executive_summary=f"Execute a minimal plan for: {objective}",
             steps=[
-                __import__("nodus_agent.models").models.AgentPlanStep(
+                __import__("nodus_agent_spec.models").models.AgentPlanStep(
                     tool_name=str(first["name"]),
                     args={"objective": objective},
                     risk_level=str(first["risk_level"]),

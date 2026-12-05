@@ -4,7 +4,8 @@
 >
 > **This spec does not describe the published package.** It is the design the
 > Python-first scaffold in [`packages/nodus-memory/`](../../packages/nodus-memory/) implements
-> (distribution name `nodus-memory-spec`). The package on PyPI was built separately
+> (distribution `nodus-memory-spec`, module `nodus_memory_spec`; the module was `nodus_memory`, which
+> installing the scaffold put over the published package's until #1154). The package on PyPI was built separately
 > and took a different API; it exports `MemoryNode`, `MemoryLink`, `MemoryStore`/`InMemoryStore`, `build_path`/`parse_path`/
 > `glob_match`, `score_nodes`, `MemoryScore`, `update_feedback`, `recall`/`recall_async`
 > and the embedding providers, and no `MemoryFramework`, `RecallRequest` or

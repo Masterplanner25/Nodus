@@ -236,7 +236,8 @@ than inventing a signing key.
 
 `nodus-sdk[http]` had never worked, and **only a clean venv could show it**: the
 bridge imported `NodusHttpClient`, which is the incubator scaffold's class at
-`packages/nodus-http/`, where a dev checkout resolves `nodus_http`. The published
+`packages/nodus-http/`, where a dev checkout resolved `nodus_http` (the scaffold's
+module is `nodus_http_spec` since #1154). The published
 package exports `HttpClient`. **A local suite tests optional dependencies against
 whatever the checkout resolves**, so run the built wheel against the published
 ones before trusting a bridge: at 0.2.0, 2 tests skipped in a checkout and none

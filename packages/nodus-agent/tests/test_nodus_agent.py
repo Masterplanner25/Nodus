@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from nodus_agent import (
+from nodus_agent_spec import (
     AgentFramework,
     AgentFrameworkConfig,
     AgentPlan,

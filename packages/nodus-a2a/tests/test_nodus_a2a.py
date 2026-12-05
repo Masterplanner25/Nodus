@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from nodus_a2a import (
+from nodus_a2a_spec import (
     A2AFramework,
     A2AFrameworkConfig,
     AgentCapability,

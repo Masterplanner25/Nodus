@@ -4,7 +4,8 @@
 >
 > **This spec does not describe the published package.** It is the design the
 > Python-first scaffold in [`packages/nodus-http/`](../../packages/nodus-http/) implements
-> (distribution name `nodus-http`). The package on PyPI was built separately
+> (distribution `nodus-http-spec`, module `nodus_http_spec`; the module was `nodus_http`, which
+> installing the scaffold put over the published package's until #1154). The package on PyPI was built separately
 > and took a different API; it exports `HttpClient`, `HttpResponse`, `RetryConfig` and `inject_trace_headers`.
 > Code against the package's own repository, not against this page.
 > The difference has bitten once: `nodus-sdk[http]` imported this spec's

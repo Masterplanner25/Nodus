@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from nodus_retry import (
+from nodus_retry_spec import (
     AsyncRetryExecutor,
     BackoffStrategy,
     ExecutionGuarantee,
@@ -109,9 +109,9 @@ def test_idempotent_replay_returns_cached_result() -> None:
 def test_pending_duplicate_claim_conflicts() -> None:
     store = InMemoryIdempotencyStore()
     key = IdempotencyKey(action_id="a2", operation_name="op")
-    store.begin(__import__("nodus_retry").EffectRecord.pending(key))
+    store.begin(__import__("nodus_retry_spec").EffectRecord.pending(key))
     with pytest.raises(IdempotencyConflictError):
-        store.begin(__import__("nodus_retry").EffectRecord.pending(key))
+        store.begin(__import__("nodus_retry_spec").EffectRecord.pending(key))
 
 
 @pytest.mark.asyncio

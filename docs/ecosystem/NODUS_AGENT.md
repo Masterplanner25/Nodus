@@ -4,7 +4,8 @@
 >
 > **This spec does not describe the published package.** It is the design the
 > Python-first scaffold in [`packages/nodus-agent/`](../../packages/nodus-agent/) implements
-> (distribution name `nodus-agent`). The package on PyPI was built separately
+> (distribution `nodus-agent-spec`, module `nodus_agent_spec`; the module was `nodus_agent`, which
+> installing the scaffold put over the published package's until #1154). The package on PyPI was built separately
 > and took a different API; it exports `AgentExecutor` (`submit`/`approve`/`execute`), `AgentRun`, `AgentStatus`,
 > `CapabilityToken`, `mint_token`/`validate_token`, `LocalPlanner`/`LLMPlanner`,
 > `DuplicateSubmissionGuard` and `check_risk_policy`. It has no `AgentFramework`, and

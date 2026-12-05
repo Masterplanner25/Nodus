@@ -4,7 +4,8 @@
 >
 > **This spec does not describe the published package.** It is the design the
 > Python-first scaffold in [`packages/nodus-retry/`](../../packages/nodus-retry/) implements
-> (distribution name `nodus-retry`). The package on PyPI was built separately
+> (distribution `nodus-retry-spec`, module `nodus_retry_spec`; the module was `nodus_retry`, which
+> installing the scaffold put over the published package's until #1154). The package on PyPI was built separately
 > and took a different API; it exports `RetryPolicy` and the named policies (`FLOW_NODE_DEFAULT` and others),
 > `resolve_retry_policy`, `execute_with_retry`/`execute_with_retry_async`,
 > `is_retryable_error`, `EffectStore`/`InMemoryEffectStore`/`SqliteEffectStore`,

@@ -3,7 +3,7 @@ requires = ["setuptools>=80", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "nodus-agent"
+name = "nodus-agent-spec"
 version = "0.1.0"
 description = "Python-first agent orchestration framework for Nodus runtimes"
 readme = "README.md"
