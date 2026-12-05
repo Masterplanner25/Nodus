@@ -250,7 +250,8 @@ Phase plans (`V2_1_PLAN.md`, `V3_0_PLAN.md`, etc.) describe process and intent f
 cycle. They are **not ground truth** for the current state — always prefer the implementation
 and the governing docs above.
 
-**[`V6_0_PLAN.md`](V6_0_PLAN.md) is now the record of a shipped major.** It scoped
+**[`V6_0_PLAN.md`](../history/plans/V6_0_PLAN.md) is now the record of a shipped major**,
+and since 2026-12-04 it sits in `docs/history/plans/` with the earlier plans. It scoped
 6.0.0 — the staged-flip reasoning and decisions D1–D5 — and 6.0.0 shipped on
 2026-11-28 with the seven flips and the D2/D3 removals (`CHANGELOG.md`, `[6.0.0]`).
 Read it as the reasoning behind that release, not as a plan. The register,

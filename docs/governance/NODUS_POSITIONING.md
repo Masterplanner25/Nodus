@@ -88,10 +88,10 @@ this document describes ground truth as of the current release.
 
 In particular:
 - Phase plans describe design decisions for the cycle they were written for.
-  The four in `docs/history/plans/` — V2_1, V3_0, V3_1, V4_0 — describe cycles
-  that have shipped, so they are history, not intent; so does
-  `docs/governance/V6_0_PLAN.md`, whose cycle shipped as 6.0.0. (This line put
-  all four under `docs/governance/` until 2026-12-03.)
+  The five in `docs/history/plans/` — V2_1, V3_0, V3_1, V4_0 and V6_0 — describe
+  cycles that have shipped, so they are history, not intent. (This line put the
+  first four under `docs/governance/` until 2026-12-03; V6_0 moved there on
+  2026-12-04.)
 - LIBRARY_ECOSYSTEM.md describes architectural commitments and planned scope
 - This document describes current identity
 

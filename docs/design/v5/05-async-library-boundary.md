@@ -333,7 +333,7 @@ today, row 5 works, and code in the wild does it. Deprecating a working pattern
 before its replacement ships is how a convention becomes a broken promise.
 Revisit at 6.0.0, alongside the staging cohort.
 
-> **Decided 2026-11-27 (D4 of `docs/governance/V6_0_PLAN.md`, #1021).** `join`
+> **Decided 2026-11-27 (D4 of `docs/history/plans/V6_0_PLAN.md`, #1021).** `join`
 > exists (`wait(task)`), so the condition above is met. A call from library code
 > warns from 5.21.0 and is an error at 6.0.0, as the cohort's seventh staged
 > flip. "Library code" is any module but the program's entry file, on all three

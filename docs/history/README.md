@@ -14,7 +14,7 @@ sweep is not policy.
 | | |
 |---|---|
 | `docset-sweep-2026-05-29/` | The four records of that sweep: the alignment audit, the status audit, the docset changelog, and the ecosystem docset audit. All four carry the "do not update" banner. |
-| `plans/` | Superseded version plans — v2.1, v3.0, v3.1, v4.0, and the v4.0 phase-3 runbook. `governance/V6_0_PLAN.md` is the record of the 6.0.0 major (shipped 2026-11-28); no later plan exists. |
+| `plans/` | Superseded version plans — v2.1, v3.0, v3.1, v4.0, the v4.0 phase-3 runbook, and v6.0, the record of the 6.0.0 major (shipped 2026-11-28; moved here from `governance/` on 2026-12-04, with nothing in it open). There was no v5 plan, and no later plan exists. |
 | `release-notes/` | Release notes for 0.2.0 and 1.0.0, and `RELEASE_THEMES_5.0.0-6.0.2.md`: the paragraph per release that piled up at the top of the repository README until 2026-11-29, moved here word for word. Current history is `CHANGELOG.md`. |
 | `HIGH_CONFLICT_DOC_RECONCILIATION_PLAN.md` | Closed 2026-08-07, all seven conflicts resolved. **Not a to-do list** — its status flags said "ACTION REQUIRED" for months after the work landed, because the tracker was maintained separately from it. |
 | `ECOSYSTEM_90_DAY_CHECKLIST.md` | Complete; the coordinated launch ran 2026-06-10. |

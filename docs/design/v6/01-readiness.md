@@ -2,7 +2,7 @@
 
 **Status: R1, R3 and R4 decided 2026-09-06. R2 open. Not yet implemented.**
 **Measured against 5.11.0.**
-**Gate:** G3 in `docs/governance/V6_0_PLAN.md` — *"a project can enumerate its
+**Gate:** G3 in `docs/history/plans/V6_0_PLAN.md` — *"a project can enumerate its
 own exposure without waiting to hit each path at runtime."*
 **Register:** `nodus/support/staged_flips.json`, checked by `nodus_gate --flips`.
 

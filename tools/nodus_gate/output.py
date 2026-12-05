@@ -644,6 +644,6 @@ def format_flips(result, *, use_color: bool, verbose: bool, quiet: bool) -> str:
         if weak and not result.has_failure:
             lines.append(
                 f"  note: {len(weak)} of them have no full CLI signal "
-                f"({', '.join(weak)}) — see docs/governance/V6_0_PLAN.md G2"
+                f"({', '.join(weak)}) — see docs/history/plans/V6_0_PLAN.md G2"
             )
     return "\n".join(lines)

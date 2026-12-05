@@ -151,8 +151,8 @@
   is registered**. A staged flip is a promise made to a user *now* about a
   release that has not happened — `"This becomes an error in 6.0.0."` is printed
   on stderr today by code that still allows the thing. `nodus/support/staged_flips.json` is
-  the register; `docs/governance/V6_0_PLAN.md` holds the reasoning and the open
-  decisions.
+  the register; `docs/history/plans/V6_0_PLAN.md` holds the reasoning and decisions
+  behind 6.0.0's flips (a record now: nothing in it is open).
 
   **It exists because the register was found two short.** Five promises live in
   `src/`; `COMPATIBILITY_MODEL.md` §5.3 said *"Three changes are staged"*,
