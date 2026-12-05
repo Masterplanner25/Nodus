@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from nodus_http import (
+from nodus_http_spec import (
     HttpCallMetadata,
     HttpCircuitOpenError,
     HttpRequest,
@@ -10,8 +10,8 @@ from nodus_http import (
     NodusHttpClient,
     RequestOptions,
 )
-from nodus_http.errors import HttpTimeoutError
-from nodus_http.transport import DefaultAsyncTransport, DefaultSyncTransport
+from nodus_http_spec.errors import HttpTimeoutError
+from nodus_http_spec.transport import DefaultAsyncTransport, DefaultSyncTransport
 
 
 class StubSyncTransport(DefaultSyncTransport):

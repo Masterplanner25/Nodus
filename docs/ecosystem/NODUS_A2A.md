@@ -4,7 +4,8 @@
 >
 > **This spec does not describe the published package.** It is the design the
 > Python-first scaffold in [`packages/nodus-a2a/`](../../packages/nodus-a2a/) implements
-> (distribution name `nodus-a2a-spec`). The package on PyPI was built separately
+> (distribution `nodus-a2a-spec`, module `nodus_a2a_spec`; the module was `nodus_a2a`, which
+> installing the scaffold put over the published package's until #1154). The package on PyPI was built separately
 > and took a different API; it exports the AgentCoordinator layer: `AgentRegistry`, `AgentCoordinator`,
 > `DelegationRequest`/`DelegationResult`, `DeadLetterService`/`DeadLetterEntry`,
 > `StuckRunWatchdog`, `AgentCapabilitySet`, `AgentHealthStatus` and `ExecutionMode`.

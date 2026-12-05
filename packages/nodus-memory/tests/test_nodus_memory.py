@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from nodus_memory import (
+from nodus_memory_spec import (
     MemoryFramework,
     MemoryLink,
     MemoryNode,

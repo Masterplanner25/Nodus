@@ -704,13 +704,15 @@ They are **design references / API contracts**, not production implementations.
 - **`nodus-store-sql` has been promoted** — no longer an incubator scaffold;
   production package at `C:\dev\nodus-store-sql` (47 tests, sync+async). Its dir
   still exists under `packages/` but is superseded by the standalone repo.
-- **The scaffolds share Python module names with the published production
-  packages** (`nodus_agent`, `nodus_events`, `nodus_retry`, …). In a venv where the
-  production packages are editable-installed, `import nodus_<name>` would otherwise
-  resolve to the **production** package, not the scaffold. The scaffolds with a
-  `src/` layout set `pythonpath = ["src"]` in their pytest config so their own
-  package is imported instead (fixed for `nodus-agent`/`nodus-events`/`nodus-retry`
-  in #312). Still, do not pip-install a scaffold alongside its production namesake.
+- **A scaffold is named `nodus-<name>-spec` with module `nodus_<name>_spec`**, never
+  a published package's name (#1154). They used to share the module name, and
+  `pip install -e packages/nodus-http` had put the scaffold's `nodus_http` over the
+  published one in this repo's own `.venv`, with pip reporting success.
+  `tests/closed_issues/issue_1154.py` fails if a scaffold's distribution or module
+  matches a package linked from `docs/ecosystem/README.md`. `nodus-container` is
+  exempt because it *is* the published package: its `Homepage` points at its own
+  `packages/` directory. Each scaffold's pytest config sets `pythonpath = ["src"]`,
+  so its tests need no install.
 - Run incubator tests from within each package directory:
   ```powershell
   cd "C:\dev\Coding Language\packages\nodus-memory" && python -m pytest -q

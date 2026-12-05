@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from nodus_store_sql import (
+from nodus_store_sql_spec import (
     EventRecord,
     JobRecord,
     OptimisticLockError,
@@ -117,7 +117,7 @@ def test_store_session_context_commits() -> None:
     store = build_store()
     with store.session() as session:
         session.add(
-            __import__("nodus_store_sql.orm").orm.RunModel(
+            __import__("nodus_store_sql_spec.orm").orm.RunModel(
                 run_id="r3",
                 run_type="flow",
                 status="pending",

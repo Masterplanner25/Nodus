@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from nodus_events import BufferPolicy, EventBus, EventEnvelope
+from nodus_events_spec import BufferPolicy, EventBus, EventEnvelope
 
 
 def make_event(event_id: str, source: str = "node-a") -> EventEnvelope:
