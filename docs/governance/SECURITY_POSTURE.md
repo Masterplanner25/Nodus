@@ -1,6 +1,6 @@
 # Security Posture
 
-**Last reviewed:** 2026-12-03, against 6.1.0
+**Last reviewed:** 2026-12-04, against 6.2.0 (§9 only; the rest against 6.1.0)
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -386,15 +386,41 @@ See `docs/governance/TECH_DEBT.md` § Testing Methodology.
 
 ## 9. Import path security
 
-The module loader enforces project-root containment for relative imports. A script cannot
-import files outside the project root via relative paths (`../`). This applies in:
+The module loader confines every import that is not `std:` or a package to the project
+root. **The decision is made once, in `resolve_import_path`, on the normalised path**, and
+every importer goes through it:
 - CLI mode (project mode and single-file mode)
 - Embedded mode when `project_root` is set
 - REPL mode
+- the LSP and the tooling loader
 
-The check compares normalised path strings (`normpath`), not resolved ones: a symlink inside the project root that points
-outside is not seen through, and can be used to bypass containment. This is a known
-limitation.
+A path that leaves the root fails with `Invalid import: path ... escapes the project root.`
+Paths inside the root resolve in every form, including ones with interior `..` that stay
+inside (`sub/../inside.nd`).
+
+**Before 6.2.0 the check covered only paths beginning with `.`**
+([GHSA-6qxw-vwfr-mxqv](https://github.com/Masterplanner25/Nodus/security/advisories/GHSA-6qxw-vwfr-mxqv),
+medium, affected 2.0.0 to 6.1.0, fixed in 6.2.0 by PR #1136). Three forms escaped:
+
+- a project-relative path with `..` inside it, such as `sub/../../outside.nd`, which was
+  joined to the root and normalised without being checked;
+- an absolute path, which took a separate unchecked branch (on Windows, a drive-relative
+  path such as `/Users/x/outside.nd`; a `C:/...` path is read as a package import and was
+  already refused);
+- the `.nodus/modules` fallback lookup, which joined the same unchecked path.
+
+`../outside.nd` itself was refused all along, which is why the gap went unnoticed: the one
+form every test tried was the one form the check covered. The impact was that code a host
+ran with containment as its boundary could load and execute any readable `.nd` file outside
+the root, with the importing runtime's capabilities. This section described containment as
+covering "relative imports" throughout, which was accurate about the check and silent about
+the forms it skipped. `tests/test_import_containment_all_forms.py` drives every form in both
+CLI and embedded mode, per the security-boundary test rule, and checks the inside forms
+still resolve.
+
+The check compares normalised path strings (`normpath`), not resolved ones: a symlink inside
+the project root that points outside is not seen through, and can be used to bypass
+containment. This is a known limitation.
 
 ---
 
