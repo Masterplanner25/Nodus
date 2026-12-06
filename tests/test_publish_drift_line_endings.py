@@ -14,8 +14,6 @@ the download stubbed, so the test needs no network.
 import hashlib
 import inspect
 import io
-import json
-import os
 import re
 import sys
 import tarfile
