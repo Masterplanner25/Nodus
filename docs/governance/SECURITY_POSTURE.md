@@ -1,6 +1,6 @@
 # Security Posture
 
-**Last reviewed:** 2026-12-04, against 6.2.0 (§9 only; the rest against 6.1.0)
+**Last reviewed:** 2026-12-05, against 6.3.0 (§9b and the `extensions=` note in §5; §9 against 6.2.0; the rest against 6.1.0)
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -241,7 +241,12 @@ The Nodus sandbox is not a full security sandbox. It does not protect against:
   **If it is not fine for yours, the capability policy is the wrong tool.** Use
   `extensions=` (#167), which withholds the builtins rather than refusing the
   calls: `NodusRuntime(extensions=[])` leaves a refusing stub with nothing behind
-  it, so there is no catalogue to read. Verified, not assumed —
+  it, so there is no catalogue of the runtime's own tools, agents or syscalls to
+  read. **One exception, as of 6.3.0:** tools the host registered with
+  `runtime.tool_registry.register(...)` share the guest-side registry, and
+  `tool_list`, `tool_lookup` and `tool_has` are not in the `tool` group, so their
+  names, descriptions and schemas stay readable under `extensions=[]`. They can no
+  longer be *invoked* there (GHSA-23q4-82vg-4x2v, §9b); hiding them is not done. Verified, not assumed —
   `tests/test_discovery_disclosure.py` pins both halves, and turns red if a
   discovery verb is ever gated so that the change is a decision rather than a
   tidy-up.
@@ -421,6 +426,40 @@ still resolve.
 The check compares normalised path strings (`normpath`), not resolved ones: a symlink inside
 the project root that points outside is not seen through, and can be used to bypass
 containment. This is a known limitation.
+
+## 9b. Code run on the guest's behalf
+
+**Every VM built to run code for a guest is derived from the guest's VM**, with
+`derive_child_vm`: its authority (`AUTHORITY_ATTRIBUTES`), its host wiring and its remaining
+bounds. Module calls, tool-handler children and the resume child did this already. Two
+paths did not, until 6.3.0:
+
+- **`nodus_execute`**
+  ([GHSA-q4rf-c4xg-8hf5](https://github.com/Masterplanner25/Nodus/security/advisories/GHSA-q4rf-c4xg-8hf5),
+  critical, affected 0.5.0 to 6.2.0, fixed in 6.3.0 by PR #1161). The runtime's built-in
+  tool, reachable with `tool_call("nodus_execute", {"code": ...})` and
+  `std:tools.execute`, ran its code through a fresh `run_source`, which builds a VM with
+  the CLI's defaults. A guest denied `subprocess_run` by `NodusRuntime()` or `nodus serve`
+  passed the call as source and it ran; `allow_env`, `allow_network`, `allowed_paths`, a
+  `capability_policy` and the step budget were escaped the same way. `call_tool` now hands
+  the tool the calling VM, and `run_source(parent_vm=...)` derives from it. Called from the
+  host with no VM, it keeps the CLI's defaults.
+- **`extensions=`**
+  ([GHSA-23q4-82vg-4x2v](https://github.com/Masterplanner25/Nodus/security/advisories/GHSA-23q4-82vg-4x2v),
+  medium, affected 5.10.0 to 6.2.0, fixed in 6.3.0). The withheld surfaces were not in
+  `AUTHORITY_ATTRIBUTES`, so a module function ran on a VM carrying all of them;
+  `std:tools` and `std:agent` are modules. `extensions` is a VM property now, read from the
+  installed stubs, and in the list. Separately, `tool_invoke` reached host-registered
+  tools with the `tool` group withheld; it refuses them now (§5 notes what stays readable).
+
+Both were the recurring shape: a check on the path a host tests, a sibling path the guest
+can choose. `tests/test_derived_execution_authority.py` covers `NodusRuntime`,
+`nodus run --allow-paths` and `nodus serve`, per the security-boundary test rule, and
+`tests/test_vm_authority_inheritance.py` now gives its jailed parent a narrowed
+`extensions`, so every derivation site is checked for it.
+
+**Workaround on affected versions:** `capability_policy=DenyList("tool.invoke")`. A
+policy is inherited on every path, which is why it held where `extensions=` did not.
 
 ---
 
