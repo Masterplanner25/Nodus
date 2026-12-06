@@ -1655,6 +1655,12 @@ runtime.tool_registry.register({
 `tool_registry` methods: `register({...})`, `unregister(name)`, `invoke(name, args)`,
 `lookup(name)`, `list_tools(filter?)`, `has(name)`.
 
+A guest sees a host tool in `std:tool` unless the runtime withholds the `tool`
+group: under `NodusRuntime(extensions=[])` (or any list without `"tool"`),
+`tool.list_tools` omits it, `tool.has` is `false`, `tool.lookup` and
+`tool.unregister` report it not registered, and `tool.invoke` is refused. A
+record the guest receives never includes the `handler`.
+
 <!--
 RE-VERIFIED 2026-08-05 against nodus-lang 4.1.1 — every nd block executed and
 its documented output diffed against actual: 44 run, 21 output-verified, 0

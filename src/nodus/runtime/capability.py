@@ -687,8 +687,10 @@ DOMAIN_SURFACE_DIVERGENCES: dict[str, tuple[str, ...]] = {
     # confers nothing the guest did not already have -- which is why
     # `tool_register` and `tool_unregister` sit in NO_AUTHORITY_BUILTINS under
     # "guest-scoped registry mutation" -- so `tool_invoke` stays reachable under
-    # `extensions=[]`. A *host* tool is the host's tool surface, and
-    # `tool_invoke` refuses it when the `tool` group is withheld.
+    # `extensions=[]`. A *host* tool is the host's tool surface: when the `tool`
+    # group is withheld, `tool_invoke` refuses it and every other `tool_*` verb
+    # behaves as if it were not registered (#1164). One decision answers both,
+    # `tool_module._hidden_from_guest`.
     #
     # This comment used to say `tool_invoke` reached only guest tools. It never
     # did: host tools share the registry, so `extensions=[]` left every host

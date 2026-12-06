@@ -145,9 +145,46 @@ def _validate_effects(effects_raw):
 
 
 def _entry_for_nodus(entry: dict) -> Record:
-    """Return entry as a Record safe to return to Nodus (excludes internal-only keys)."""
-    fields = {k: v for k, v in entry.items() if not k.startswith("_")}
+    """Return entry as a Record safe to return to Nodus.
+
+    Excludes internal-only keys and `handler` (#1164): a host tool's handler is
+    the host's Python callable, which rendered into guest output as
+    `<function ... at 0x...>`, naming the function and an address. A guest has
+    nothing to do with a handler through this record; it calls `tool_invoke`.
+    """
+    fields = {k: v for k, v in entry.items() if not k.startswith("_") and k != "handler"}
     return Record(fields, kind="record")
+
+
+def _is_host_entry(entry: dict) -> bool:
+    """A host tool: its handler is a Python callable. A guest's is a Closure."""
+    return not isinstance(entry.get("handler"), Closure)
+
+
+def _hidden_from_guest(rvm, entry: dict) -> bool:
+    """#1164: the one answer to "may this guest see this registry entry?".
+
+    A host-registered tool is the host's tool surface, and `extensions=`
+    without `"tool"` withholds that surface: it cannot be invoked
+    (GHSA-23q4-82vg-4x2v), and it is not listed, looked up, reported by
+    `tool_has`, unregistered or shadowed either. Every `tool_*` builtin asks
+    this, so no verb can describe what another refuses. Guest-registered tools
+    are always visible: they run guest code and confer nothing.
+    """
+    if not _is_host_entry(entry):
+        return False
+    from nodus.runtime.capability import withheld_domain_groups
+
+    return "tool" in withheld_domain_groups(rvm)
+
+
+def _guest_entry(rvm, name: str) -> dict | None:
+    """The entry for *name* as this guest may see it, or None."""
+    with rvm._tool_registry_lock:
+        entry = rvm.tool_registry.get(name)
+    if entry is None or _hidden_from_guest(rvm, entry):
+        return None
+    return entry
 
 
 def register(vm, registry) -> None:
@@ -245,6 +282,15 @@ def register(vm, registry) -> None:
         with rvm._tool_registry_lock:
             if name in rvm.tool_registry:
                 existing = rvm.tool_registry[name]
+                if _hidden_from_guest(rvm, existing):
+                    # #1164: refused, since replacing it would put guest code
+                    # behind the host's own `tool_registry.invoke(name)`, and
+                    # refused without the host's description.
+                    return rvm.make_err(
+                        "tool_error",
+                        f"Tool '{name}' is already registered",
+                        payload={"category": "registration_conflict", "name": name, "details": None},
+                    )
                 return rvm.make_err(
                     "tool_error",
                     f"Tool '{name}' is already registered",
@@ -267,7 +313,11 @@ def register(vm, registry) -> None:
                 "category": "invalid_metadata", "name": None, "details": "name must be a string",
             })
         with rvm._tool_registry_lock:
-            entry = rvm.tool_registry.pop(name, None)
+            entry = rvm.tool_registry.get(name)
+            if entry is not None and _hidden_from_guest(rvm, entry):
+                entry = None
+            elif entry is not None:
+                del rvm.tool_registry[name]
         if entry is None:
             return rvm.make_err("tool_error", f"Tool '{name}' is not registered", payload={
                 "category": "tool_not_found", "name": name, "details": None,
@@ -287,6 +337,13 @@ def register(vm, registry) -> None:
             return rvm.make_err("tool_error", f"Tool '{name}' is not registered", payload={
                 "category": "tool_not_found", "name": name, "details": None,
             })
+        if _hidden_from_guest(rvm, entry):
+            # GHSA-23q4-82vg-4x2v: the host's tool surface, withheld. Refused
+            # here, before the schema is checked, so a validation message cannot
+            # describe the tool (#1164). Raises the group's own refusal.
+            from nodus.runtime.capability import refuse_withheld_group
+
+            refuse_withheld_group(rvm, "tool")
         if args is None:
             args = {}
         schema = entry.get("schema") or {}
@@ -339,15 +396,7 @@ def register(vm, registry) -> None:
             else:
                 result = rvm.run_closure_for(vm, handler, [args])
         elif callable(handler):
-            # A Python callable can only have come from the host
-            # (`NodusRuntime.tool_registry.register`); a guest's handler is a
-            # Closure. That makes this the host's tool surface, which the `tool`
-            # group withholds (GHSA-23q4-82vg-4x2v). Asked of the root VM, whose
-            # stubs are the ones `extensions=` installed.
-            from nodus.runtime.capability import refuse_withheld_group, withheld_domain_groups
-
-            if "tool" in withheld_domain_groups(rvm):
-                refuse_withheld_group(rvm, "tool")
+            # A host tool. Withheld ones were refused above (`_hidden_from_guest`).
             host_args = _to_host_value(args)
             result = handler(host_args)
             result = _to_runtime_value(result)
@@ -376,8 +425,7 @@ def register(vm, registry) -> None:
             return rvm.make_err("tool_error", "tool.lookup: name must be a string", payload={
                 "category": "invalid_metadata", "name": None, "details": "name must be a string",
             })
-        with rvm._tool_registry_lock:
-            entry = rvm.tool_registry.get(name)
+        entry = _guest_entry(rvm, name)
         if entry is None:
             return rvm.make_err("tool_error", f"Tool '{name}' is not registered", payload={
                 "category": "tool_not_found", "name": name, "details": None,
@@ -388,6 +436,7 @@ def register(vm, registry) -> None:
         rvm = _root_vm(vm)
         with rvm._tool_registry_lock:
             all_entries = list(rvm.tool_registry.values())
+        all_entries = [e for e in all_entries if not _hidden_from_guest(rvm, e)]
         if filter_map is None:
             return [_entry_for_nodus(e) for e in all_entries]
         f = _as_dict(filter_map)
@@ -414,8 +463,7 @@ def register(vm, registry) -> None:
         rvm = _root_vm(vm)
         if not isinstance(name, str):
             return False
-        with rvm._tool_registry_lock:
-            return name in rvm.tool_registry
+        return _guest_entry(rvm, name) is not None
 
     registry.add("tool_register", 1, builtin_tool_register)
     registry.add("tool_unregister", 1, builtin_tool_unregister)

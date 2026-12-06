@@ -1,6 +1,6 @@
 # Security Posture
 
-**Last reviewed:** 2026-12-05, against 6.3.0 (§9b and the `extensions=` note in §5; §9 against 6.2.0; the rest against 6.1.0)
+**Last reviewed:** 2026-12-06, against `main` after 6.3.0 (the `extensions=` note in §5, #1164); 2026-12-05 against 6.3.0 (§9b; §9 against 6.2.0; the rest against 6.1.0)
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 
@@ -242,11 +242,16 @@ The Nodus sandbox is not a full security sandbox. It does not protect against:
   `extensions=` (#167), which withholds the builtins rather than refusing the
   calls: `NodusRuntime(extensions=[])` leaves a refusing stub with nothing behind
   it, so there is no catalogue of the runtime's own tools, agents or syscalls to
-  read. **One exception, as of 6.3.0:** tools the host registered with
-  `runtime.tool_registry.register(...)` share the guest-side registry, and
-  `tool_list`, `tool_lookup` and `tool_has` are not in the `tool` group, so their
-  names, descriptions and schemas stay readable under `extensions=[]`. They can no
-  longer be *invoked* there (GHSA-23q4-82vg-4x2v, §9b); hiding them is not done. Verified, not assumed —
+  read. That includes tools the host registered with
+  `runtime.tool_registry.register(...)`, which share the guest-side registry:
+  with `"tool"` withheld, `tool_list` omits them, `tool_lookup` and
+  `tool_unregister` report them not registered, `tool_has` is `false`, and
+  `tool_invoke` raises the group's refusal before checking arguments (#1164;
+  through 6.3.0 the first three described them, and invocation was refused from
+  6.3.0, GHSA-23q4-82vg-4x2v, §9b). Two verbs still reveal that a *name* the guest
+  guessed is taken: `tool_invoke`'s refusal, and `tool_register`, which refuses to
+  shadow a host tool without describing it. No verb returns a tool's `handler`.
+  Verified, not assumed —
   `tests/test_discovery_disclosure.py` pins both halves, and turns red if a
   discovery verb is ever gated so that the change is a decision rather than a
   tidy-up.
