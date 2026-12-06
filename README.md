@@ -27,12 +27,12 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.3.0 is a security release. Code run through the built-in
-`nodus_execute` tool ran with none of the calling program's confinement, so a
-guest in `NodusRuntime` or `nodus serve` could escape every capability flag,
-policy and path jail; it now runs with the caller's authority. `extensions=`
-also withholds its surfaces in imported module functions and from host-registered
-tools. Upgrade any runtime or server that runs code you did not write, and read
+**Recent:** 6.4.0 fixes the boundary between Nodus code and its host.
+With `extensions=` leaving out `"tool"`, a guest can no longer list or describe
+the host's tools; a syscall reads a record payload (`{key: "a"}`) instead of
+emptying it; a schema's `"integer"` accepts a whole number written in Nodus; and
+`nodus serve` gives a resumed run a fresh deadline. Three of these change what a
+guest sees, so read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
