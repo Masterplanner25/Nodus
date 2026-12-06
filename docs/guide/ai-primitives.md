@@ -466,6 +466,8 @@ Syscall name must start with 'sys.', got: 'read_config'
 `sys.call(name, payload)` returns a record `{status, data, error, trace_id}`:
 `status` is `"ok"` or `"error"`, and `error` is `nil` or a message string. The
 full syscall name, with its version, is the first argument (`"sys.v1.memory.get"`).
+The payload is a map or a record (`{"key": "a"}` and `{key: "a"}` both work);
+anything else returns an error envelope.
 `sys.list()` returns the registered syscalls with their schemas; the built-in ones
 are `sys.v1.memory.get`, `.put`, `.delete` and `.recall_from`, and
 `sys.memory_get`, `sys.memory_put` and `sys.memory_delete` are shorthands for the

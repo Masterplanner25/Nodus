@@ -16,6 +16,17 @@
   already did. `register_function` checked the converted value and was right
   all along. `21.5` is still refused everywhere.
 
+- **#1167: a syscall reads a record payload by its fields, and refuses a payload
+  that is neither a map nor a record.** `syscall("sys.v1.memory.get", {key:
+  "a"})` (a record, the form most Nodus code writes) reached the handler as `{}`
+  and returned "Missing required field: 'key'"; only the map form `{"key": "a"}`
+  worked. The `syscall` builtin and `call_syscall` each replaced a non-`dict`
+  payload with `{}`. Now `call_syscall` alone decides: a record is read as a
+  tool's args are (`schema_contract.as_dict`), and anything else returns an error
+  envelope, "Syscall payload must be a map or record, got nil". **A syscall
+  called with `nil` or a list used to run as if given `{}`**; a syscall with no
+  required fields called that way now returns an error, so pass `{}`.
+
 - **#1132: the deadline tests no longer fail on a stall, and `nodus serve`'s
   resume and replay routes get a fresh deadline per request.** #1132 recurred on
   PyPy CI after its clock fix, and the clock was not the cause: the deadline is
