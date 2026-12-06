@@ -9,10 +9,9 @@
     "rather than guessing."
   ],
   "repo": "Masterplanner25/Nodus",
-  "refreshed": "2026-12-05",
+  "refreshed": "2026-12-06",
   "open": [
-    1138,
-    1160
+    1138
   ],
   "closed": [
     1,
@@ -479,6 +478,9 @@
     1143,
     1144,
     1145,
-    1154
+    1154,
+    1160,
+    1164,
+    1167
   ]
 }

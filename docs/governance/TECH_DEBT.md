@@ -1,14 +1,13 @@
 # Technical Debt / Follow-ups
 
-**Last reviewed:** 2026-12-05, against 6.3.0
+**Last reviewed:** 2026-12-06, against 6.4.0
 **Status:** Working document
 
 This document tracks known follow-ups and cleanup items that are not blocking current work.
 
-**Most of it is now record, not backlog.** On 2026-12-05 every GitHub issue this file
-names was closed, and the tracker's two open issues were #1138 (removing
-`tooling.loader.run_source()` at 7.0.0) and #1160 (a tool schema's `"integer"`
-refusing whole numbers from `.nd`), neither of which is in it. Entries
+**Most of it is now record, not backlog.** On 2026-12-06 every GitHub issue this file
+names was closed, and the tracker's one open issue was #1138 (removing
+`tooling.loader.run_source()` at 7.0.0), which is not in it. Entries
 whose issue has since closed carry an inline *Closed* note with the release that shipped
 the fix, rather than being deleted. For what is open now, read the issue tracker and
 `CHANGELOG.md`'s `[Unreleased]` section; an item here with no issue is tracked nowhere else.

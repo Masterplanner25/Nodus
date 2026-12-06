@@ -4999,6 +4999,97 @@ def probe_no_stale_6_2_0_current(repo: Path):
     return "no document still calls 6.2.0 the current release"
 
 
+@probe("6.4.0: a syscall reads a record payload and refuses a non-map one (#1167)")
+def probe_640_syscall_record_payload():
+    from nodus import NodusRuntime
+
+    result = NodusRuntime(timeout_ms=None).run_source(
+        'syscall("sys.v1.memory.put", {key: "p640", value: "v"})\n'
+        'print(syscall("sys.v1.memory.get", {key: "p640"}).data.value)\n'
+        'print(syscall("sys.v1.memory.get", nil).error)'
+    )
+    assert result.get("ok"), result.get("error")
+    lines = result["stdout"].strip().splitlines()
+    assert lines[0] == "v", f"the record payload was not read: {lines}"
+    assert lines[1] == "Syscall payload must be a map or record, got nil", lines
+    return "{key: ...} reaches the handler; nil is refused by name"
+
+
+@probe("6.4.0: a withheld tool group hides host tools from every tool_* verb (#1164)")
+def probe_640_host_tools_hidden():
+    from nodus import NodusRuntime
+
+    def _rt(**kwargs):
+        rt = NodusRuntime(**kwargs)
+        rt.tool_registry.register({"name": "host.p640", "description": "HOSTDESC640",
+                                   "handler": lambda a: {"ok": True}})
+        return rt
+
+    src = ('print(tool_has("host.p640"))\nprint(tool_list())\n'
+           'print(tool_lookup("host.p640"))\nprint(tool_unregister("host.p640"))')
+    withheld = _rt(extensions=[]).run_source(src)
+    assert withheld.get("ok"), withheld.get("error")
+    out = withheld["stdout"]
+    assert out.splitlines()[0] == "false", out
+    assert "HOSTDESC640" not in out and "<function" not in out, out
+
+    granted = _rt().run_source('print(tool_has("host.p640"))\nprint(tool_lookup("host.p640"))')
+    assert granted.get("ok"), granted.get("error")
+    assert granted["stdout"].splitlines()[0] == "true", "control: the host tool is listed when granted"
+    assert "HOSTDESC640" in granted["stdout"], granted["stdout"]
+    assert '"handler"' not in granted["stdout"], "a tool record still carries its handler"
+    return "hidden under extensions=[], described when granted, no handler either way"
+
+
+@probe("6.4.0: a schema's integer accepts a whole number written in Nodus (#1160)")
+def probe_640_integer_whole_number():
+    from nodus import NodusRuntime
+
+    received = []
+    rt = NodusRuntime()
+    rt.tool_registry.register({
+        "name": "host.p640i", "description": "d",
+        "schema": {"type": "object", "properties": {"x": {"type": "integer"}}, "required": ["x"]},
+        "handler": lambda a: received.append(a["x"]) or {"ok": True},
+    })
+    result = rt.run_source('print(tool_invoke("host.p640i", {x: 21}))\n'
+                           'print(tool_invoke("host.p640i", {x: 21.5}))')
+    assert result.get("ok"), result.get("error")
+    assert received == [21], f"the whole number was refused or not received: {received}"
+    assert "must be an integer" in result["stdout"], "control: 21.5 is still refused"
+    return "21 is accepted as an integer, 21.5 is refused"
+
+
+@probe("README names the 6.4.0 surface")
+def probe_readme_names_640_surface(repo: Path):
+    text = _release_prose(repo, "6.4.0")
+    missing = [n for n in ("6.4.0", "extensions=", "syscall", "integer") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.4.0 surface appears in the README"
+
+
+@probe("no stale '6.3.0 is current' claim survives")
+def probe_no_stale_6_3_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.3\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.3\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.3.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.3.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5323,6 +5414,11 @@ def main() -> int:
     probe_630_extensions_inherited()
     probe_readme_names_630_surface(args.repo)
     probe_no_stale_6_2_0_current(args.repo)
+    probe_640_syscall_record_payload()
+    probe_640_host_tools_hidden()
+    probe_640_integer_whole_number()
+    probe_readme_names_640_surface(args.repo)
+    probe_no_stale_6_3_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.4.0] - 2026-12-06
+
 ### Fixes
 
 - **#1160: a schema's `"integer"` (`int`) accepts a whole number written in
