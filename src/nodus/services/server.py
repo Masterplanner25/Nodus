@@ -624,6 +624,16 @@ class RuntimeService:
         vm.allowed_hosts = self.allowed_hosts
         if not self.allow_input:
             vm.input_fn = self._blocked_input
+        # #1132: the wall-clock bound, fresh for this request. `deadline` is an
+        # absolute instant, and the resume and replay routes run on a reused VM
+        # (`last_vm`, or a session's), which still carried the instant the run
+        # that built it was given -- long past by the time anyone resumed. A
+        # resumed step shorter than one deadline-check interval slipped under it
+        # and anything longer timed out at once; with the deadline also checked
+        # on the way out of `execute`, every resume and replay timed out. The run
+        # routes set their own per-request budget after this, through the runner.
+        if self.timeout_ms is not None:
+            vm.deadline = time.monotonic() + (self.timeout_ms / 1000.0)
         # Compile hot functions to Python, as `nodus run` and `NodusRuntime` do.
         # Here because every VM the service runs code in passes through here,
         # session and snapshot VMs included; `NODUS_COMPILE_FUNCTIONS=0` turns
