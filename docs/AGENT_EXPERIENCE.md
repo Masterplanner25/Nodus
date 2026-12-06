@@ -327,3 +327,29 @@ Every iteration reports the checkout missing, though the directory is there.
 - **Evidence:** the 5.17.0 cycle, 2026-11-22, in a loop over companion checkouts.
 - **Status:** Verified.
 - **Applies when:** a shell loop splits pairs that include a Windows path.
+
+## EXP-017: a fresh venv's first run fails a native-backed package's tests, then every run passes
+
+```
+AttributeError: module 'sqlalchemy' has no attribute 'dialects'
+```
+
+The nodus-sdk 0.4.0 wheel check reported `14 failed, 120 passed, 10 errors`, every one
+in the SQL bridge. The next run, in the same venv and unchanged, passed 144/144.
+
+- **Cause:** Windows Code Integrity blocked one compiled extension
+  (SQLAlchemy 2.1.10's `engine/_row_cy.cp311-win_amd64.pyd`) on its first load, and
+  the package was left half-imported, so the error names a missing attribute rather
+  than a DLL. No later load was blocked. Unlike EXP-003, nothing says "DLL load
+  failed", and unlike EXP-015 the block happened once.
+- **Resolution:** read the log before re-running:
+  `Get-WinEvent -LogName "Microsoft-Windows-CodeIntegrity/Operational" -MaxEvents 400`,
+  filtered on the venv's path. Event **3077** (with 3033) names the file and the time.
+  If it matches the failing run, and the same suite passes in a second fresh venv,
+  the failure is the machine's. A failure with no such event is a real one.
+- **Evidence:** nodus-sdk 0.4.0, 2026-12-06: one 3077 for `_row_cy.pyd` at the first
+  run's time; three more runs in that venv and the first run in a second fresh venv
+  all passed 144/144.
+- **Status:** Verified.
+- **Applies when:** a wheel check in a fresh venv fails in tests of one native-backed
+  dependency, with an import-shaped error that is not "DLL load failed".
