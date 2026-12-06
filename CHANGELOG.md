@@ -2,6 +2,37 @@
 
 ## [Unreleased]
 
+### Security
+
+- **GHSA-q4rf-c4xg-8hf5: code run through `nodus_execute` carries the calling
+  program's authority.** `tool_call("nodus_execute", {"code": ...})` built a fresh
+  VM with the CLI's defaults, so a guest refused `subprocess_run` by
+  `NodusRuntime()` or `nodus serve` could pass the call as source and have it run,
+  and `allowed_paths`, `allow_env`, `allow_network`, a `capability_policy` and the
+  step budget were escaped the same way. `call_tool` now hands the tool the
+  calling VM, and `run_source(parent_vm=...)` derives the new VM from it with
+  `derive_child_vm`, as every other derivation site does. Called from the host
+  with no calling VM, it is unchanged. The advisory carries the details and is
+  published with the release. `tests/test_derived_execution_authority.py` covers
+  `NodusRuntime`, `nodus run --allow-paths` and `nodus serve`.
+
+  **Not additive.** Code that relied on `nodus_execute` running with more than
+  its caller now gets the caller's refusal. Grant the capability to the caller.
+
+- **GHSA-23q4-82vg-4x2v: `extensions=` withholds a surface everywhere the guest's
+  code runs.** It replaced the withheld builtins on the top-level VM only, so a
+  function in an imported module, `std:tools` and `std:agent` among them, ran
+  with the whole surface. `extensions` is now in `AUTHORITY_ATTRIBUTES`, read
+  from the VM's installed stubs (no new instance attribute). Separately,
+  `tool_invoke` reached tools the host registered with
+  `runtime.tool_registry.register(...)` with the `tool` group withheld; it now
+  refuses them with the group's error, and still runs guest-registered tools.
+  `DOMAIN_SURFACE_DIVERGENCES` and `docs/guide/embedding-nodus.md` said
+  `tool_invoke` reached only guest tools; both are corrected.
+
+  **Not additive.** A module function, or a host tool through `tool_invoke`, that
+  used a surface `extensions=` left out is refused. Add the group.
+
 ### Tooling
 
 - **`nodus_gate --closed-issues --installed` accepts a relative interpreter path.**

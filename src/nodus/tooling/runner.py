@@ -273,6 +273,7 @@ def run_source(
     fs_root: str | None = None,
     stream_output: bool = False,
     compile_functions: bool = True,
+    parent_vm: VM | None = None,
 ):
     import sys as _sys
     _import_stderr = _sys.stderr
@@ -338,6 +339,13 @@ def run_source(
         from nodus.vm import pycompile
         if pycompile.enabled_for(compile_functions):
             pycompile.enable(vm)
+    if parent_vm is not None:
+        # GHSA-q4rf-c4xg-8hf5: code run on another program's behalf
+        # (`nodus_execute`) carries that program's authority, wiring and remaining
+        # bounds, after this function's own defaults, which are the CLI's.
+        from nodus.runtime.capability import derive_child_vm
+
+        derive_child_vm(vm, parent_vm)
     loader = ModuleLoader(
         project_root=project_root,
         vm=vm,
@@ -399,6 +407,10 @@ def run_source(
     finally:
         if event_file is not None:
             event_file.close()
+        if parent_vm is not None:
+            from nodus.runtime.capability import charge_run_bounds
+
+            charge_run_bounds(vm, parent_vm)
 
     # #675: the "spawned task never executed" warning reached embedders only,
     # because it was built inside `runtime/embedding.py`. The decision now lives

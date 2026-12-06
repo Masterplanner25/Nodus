@@ -616,6 +616,39 @@ class VM:
             registry.block_group(self, group)
         self.builtins.update(registry.entries)
 
+    @property
+    def extensions(self) -> tuple[str, ...] | None:
+        """The domain surfaces this VM carries, or `None` for all of them.
+
+        Read from the installed builtins rather than stored, so there is one
+        answer to "is `tool` withheld here?" -- the stub that refuses the call --
+        and no second copy to drift from it. It also keeps the VM's attribute
+        count where PyPy's budget wants it (#702).
+
+        It is authority, and `AUTHORITY_ATTRIBUTES` names it, so every VM derived
+        from this one withholds the same surfaces. Before that, only the top-level
+        VM did: a module function, a tool handler's child and `nodus_execute` each
+        ran on a VM carrying the whole surface, so `extensions=[]` withheld
+        nothing from code one import away (GHSA-23q4-82vg-4x2v).
+        """
+        from nodus.runtime.capability import withheld_domain_groups
+
+        withheld = withheld_domain_groups(self)
+        if not withheld:
+            return None
+        from nodus.runtime.capability import DOMAIN_BUILTIN_GROUPS
+
+        return tuple(name for name in DOMAIN_BUILTIN_GROUPS if name not in withheld)
+
+    @extensions.setter
+    def extensions(self, value) -> None:
+        # Narrows only: a surface already withheld stays withheld. Assigning a
+        # parent's `None` to a child is a no-op, which is what inheritance needs.
+        if value is None:
+            return
+        registry = BuiltinRegistry()
+        self._withhold_unselected_extensions(value, registry)
+
     def pop(self):
         # EAFP rather than a length test first: `try` costs nothing on 3.11+
         # when nothing raises, and this runs for nearly every instruction (#927).
