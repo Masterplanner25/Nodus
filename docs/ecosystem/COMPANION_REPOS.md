@@ -152,8 +152,9 @@ or give it its own repo the way `nodus-a2a-wire` got one.
 `C:\dev\nodus-native-memory-engine` · on PyPI
 
 PyO3/Maturin Rust extension with a pure-Python fallback for every operation.
-`is_native()` is True when the Rust extension loaded. Auto-wired into
-nodus-memory.
+`is_native()` is True when the Rust extension loaded. **Nothing wires it in
+automatically:** nodus-memory has no reference to it (checked 2026-12-05; its
+nodus-lang adapter is gone), so a caller imports and uses it directly.
 
 ```powershell
 # build (Rust 1.93.1, PyO3 0.22.6, maturin 1.12.6 all installed)
@@ -198,6 +199,9 @@ Unified platform SDK auto-wiring the companion ecosystem.
 `pip install nodus-sdk[agent,sql,fastapi]`.
 
 - **Key exports:** `NodusSDKRuntime`, `create_runtime(**kwargs)`, `detect_available()`
+- **Required dependencies:** `nodus-lang` and `nodus-retry` only; every bridge's
+  package is an extra (`nodus-schema` and `nodus-protocol` were required and never
+  imported until #15, unreleased after 0.3.0)
 - **9 bridges:** redis, http, llm, observability (wrappers), sql, vector,
   scheduler, webhook, api
 - **Bridge return type: host functions return maps, not Records** — `.nd` must use
@@ -247,7 +251,7 @@ skip there.
 
 ## nodus-store-sql
 
-`C:\dev\nodus-store-sql` (branch `master`) · on PyPI
+`C:\dev\nodus-store-sql` (default branch `main`) · on PyPI
 
 Promoted from the `packages/nodus-store-sql` incubator scaffold.
 
@@ -276,7 +280,10 @@ Deliberately **not** a planner (`nodus-agent` has two), **not** an executor
 (`run_graph` is), and **not** a loop (`goal … over … until` is). Two things carry
 the weight: `validate_plan` checks the whole plan **before any step runs**, and the
 narrowed grant means a plan runs under the tools it *declared*, not the host's
-ambient policy.
+ambient policy. **That grant was computed and never enforced until 0.2.0**
+(nodus-workflow-ai#2, 2026-12-05): `run_plan` now refuses a plan whose steps fall
+outside it, and runs under `narrowed_policy`, which wraps the runtime's
+`capability_policy` for the run and refuses any other tool call.
 
 It was the first companion registered in `check_downstream_constraints.py`'s
 `UNPUBLISHED_COMPANIONS` with a floor naming a version that did not exist yet.
@@ -484,7 +491,14 @@ object rather than the commit:
 git ls-remote origin 'refs/tags/v1*'
 ```
 
-No local test suite — tests run in CI via the action itself.
+`tests/` holds two fixtures, `hello.nd` and `basic_test.nd`, and CI runs them through
+the action itself (`nodus test`, `fmt --check`, a run, a version matrix). Locally,
+`nodus test tests/` and `nodus fmt --check tests/*.nd` with a current nodus-lang.
+
+**Check CI on `main` before moving `v1`.** `main` was red from 2026-11-22 to
+2026-12-05: 5.17.0 changed how `fmt` lays out a one-statement `fn` body, the fmt jobs
+install the latest nodus-lang, and `basic_test.nd` no longer passed `--check`.
+`v1` was moved at 6.2.0 without anyone noticing (fixed in nodus-run-action#2).
 
 ---
 
