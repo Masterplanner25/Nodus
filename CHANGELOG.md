@@ -4,6 +4,18 @@
 
 ### Fixes
 
+- **#1160: a schema's `"integer"` (`int`) accepts a whole number written in
+  Nodus.** Every number literal without `i` is a float, so `tool_invoke("t",
+  {x: 21})` against an `"integer"` property was refused with "argument 'x' must
+  be an integer", while the handler would have received the `int` 21 (F31). The
+  tool checker (`schema_contract.check_json_type`) and the syscall/extension
+  checker (`nodus_lang_schema.validation.validate_payload`) each tested
+  `isinstance(value, int)`; both now ask one `is_json_integer`, which takes a
+  non-bool int or a finite whole-number float. A syscall handler receives the
+  accepted value as an `int` (`coerce_integers`), as a tool or host function
+  already did. `register_function` checked the converted value and was right
+  all along. `21.5` is still refused everywhere.
+
 - **#1132: the deadline tests no longer fail on a stall, and `nodus serve`'s
   resume and replay routes get a fresh deadline per request.** #1132 recurred on
   PyPy CI after its clock fix, and the clock was not the cause: the deadline is
