@@ -326,6 +326,91 @@ class TheDeadlineDiffersTests(unittest.TestCase):
         self.assertIn("timed out", str(result.get("error")).lower())
 
 
+class ADeadlinePassedBetweenChecksStillTimesOutTests(unittest.TestCase):
+    """#1132, the cause the clock fix did not reach.
+
+    The deadline is checked every `_deadline_check_interval` instructions, and
+    the loop above tests its own exit every iteration. One stall longer than the
+    remaining margin, landing between two checks, let the loop see 400 ms pass
+    and end, and the run reported `ok: true` 250 ms past its deadline. PyPy CI
+    hit it once in ~60 runs (a JIT compile or GC pause is that stall); before
+    the clock fix it was blamed on the wall clock. `VM.execute` now checks the
+    deadline on the way out, as it checks the memory ceiling (#999).
+
+    The stall is injected, so the test is deterministic: one 450 ms sleep inside
+    the 50th clock read, well between two checks.
+    """
+
+    def _one_stall(self):
+        from nodus.runtime import time_source
+
+        real = time_source.HostTimeSource.now_ms
+        reads = {"n": 0}
+
+        def stalled(source):
+            reads["n"] += 1
+            if reads["n"] == 50:
+                time.sleep(0.45)
+            return real(source)
+
+        return mock.patch.object(time_source.HostTimeSource, "now_ms", stalled)
+
+    # closes: #1132
+    def test_the_runner_path_times_out_after_a_stall(self):
+        with self._one_stall():
+            result, _vm = runner.run_source(TheDeadlineDiffersTests.BUSY,
+                                            filename="busy.nd", max_steps=None)
+        self.assertFalse(result.get("ok"), "a run that ended past its deadline reported success")
+        self.assertIn("timed out", str(result.get("error")).lower())
+
+    # closes: #1132
+    def test_an_embedded_runtime_times_out_after_a_stall(self):
+        with self._one_stall():
+            result = NodusRuntime(timeout_ms=200, max_steps=None).run_source(
+                TheDeadlineDiffersTests.BUSY)
+        self.assertFalse(result.get("ok"), "a run that ended past its deadline reported success")
+        self.assertIn("timed out", str(result.get("error")).lower())
+
+    # closes: #1132
+    def test_the_service_gives_a_reused_vm_a_fresh_deadline(self):
+        # The exit check surfaced this: `nodus serve`'s resume and replay routes
+        # run on a reused VM (`last_vm`, a session's) that still carried the
+        # deadline of the run that built it, long past. Every replay then timed
+        # out (`test_server`'s dead-letter replay went red). The policy chokepoint
+        # now sets the deadline for every request.
+        from nodus.services.server import RuntimeService
+
+        with tempfile.TemporaryDirectory() as state:
+            with mock.patch.dict(os.environ, {"NODUS_RUN_STATE_ROOT": state}):
+                service = RuntimeService()
+                try:
+                    vm = service._new_vm()
+                    vm.deadline = time.monotonic() - 10.0
+                    service._apply_runtime_policies(vm)
+                    self.assertGreater(vm.deadline, time.monotonic())
+                finally:
+                    service.close()
+
+    def test_a_run_that_ends_inside_its_deadline_still_succeeds(self):
+        # The control: the exit check must not fail a run that was on time.
+        result = NodusRuntime(timeout_ms=5000, max_steps=None).run_source('print("on time")\n')
+        self.assertTrue(result.get("ok"), result.get("error"))
+
+    # closes: #1132
+    def test_execute_checks_the_deadline_after_the_loop(self):
+        # Asserted on the source too: the behaviour tests pass on whichever exit
+        # they happen to drive, and the point is that every exit goes through
+        # one check. The docstring explains the fix, so it is stripped first.
+        import inspect
+        import re
+
+        from nodus.vm.vm import VM
+
+        body = re.sub(r'"""(.|\n)*?"""', "", inspect.getsource(VM.execute), count=1)
+        loop = body.index("self._execute_loop()")
+        self.assertGreater(body.index("self._check_deadline()"), loop)
+
+
 class TheServiceIsAThirdPositionTests(unittest.TestCase):
     """`nodus serve` builds VMs through the runner path and confines them anyway.
 

@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1132: a run whose deadline passed between two checks now times out, instead
+  of reporting success.** The deadline was checked every 100 instructions, so a
+  run that stalled past it (a GC pause, a JIT compile, a descheduled process) and
+  then ended before the next check returned `ok: true`. PyPy CI hit it about once
+  in sixty runs, as a 400 ms loop finishing "inside" a 200 ms deadline, and #1132
+  was first fixed as a clock problem it was not. A single 450 ms stall injected
+  mid-loop reproduces it on CPython. `VM.execute` now checks the deadline on the
+  way out, where it already checked the memory ceiling (#999), through one
+  `_check_deadline` that the periodic check uses too. Covered in both the runner
+  path and `NodusRuntime`.
+
+  Adding that check exposed a second defect, fixed with it: **`nodus serve`'s
+  resume and replay routes ran on a reused VM with the deadline of the run that
+  built it**, long past. A resumed step under 100 instructions slipped beneath
+  it and anything longer timed out at once. `_apply_runtime_policies`, the
+  service's one place for a VM's bounds, now gives every request a fresh
+  deadline from the server's `timeout_ms`.
+
+  **Not additive.** A run that ends after its deadline now fails with `Execution
+  timed out` even if it ended between checks, and a run that stalled past its
+  deadline can no longer finish successfully. Raise `timeout_ms` if a run was
+  relying on the slack.
+
 ### Tooling
 
 - **`check_publish_drift` no longer reports line endings as drift.** At the 6.3.0

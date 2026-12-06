@@ -4002,10 +4002,7 @@ class VM:
         if self._deadline is not None:
             if self.instructions_executed - self._last_deadline_check >= self._deadline_check_interval:
                 self._last_deadline_check = self.instructions_executed
-                if time.monotonic() >= self._deadline:
-                    err = RuntimeLimitExceeded("Execution timed out")
-                    self.emit_runtime_error(err)
-                    raise err
+                self._check_deadline()
         if self._max_steps is not None and self.instructions_executed > self._max_steps:
             err = RuntimeLimitExceeded("Execution step limit exceeded")
             self.emit_runtime_error(err)
@@ -5581,11 +5578,34 @@ class VM:
         module call returning, a resume), so the ceiling is checked once more on
         the way out, and no exit can report success past it. It costs one RSS
         read per call, only when a ceiling is set.
+
+        The deadline at exit (#1132)
+        ----------------------------
+        The same gap, for time. The deadline is checked every
+        `_deadline_check_interval` instructions, so a run whose clock passed it
+        between two checks, and then ended, reported success: one stall longer
+        than the remaining margin (a GC pause, a JIT compile, a descheduled
+        process) was enough. A 400 ms loop under a 200 ms deadline printed
+        "finished" with `ok: true` on PyPy CI, and a single 450 ms pause injected
+        mid-loop reproduces it on CPython. Checked here once more, for the same
+        reason and at the same cost: one clock read per call, only when a
+        deadline is set.
         """
         status = self._execute_loop()
         if self._max_memory_bytes is not None:
             self._check_memory_limit()
+        if self._deadline is not None:
+            self._check_deadline()
         return status
+
+    def _check_deadline(self) -> None:
+        """Abort if the run's deadline has passed. The one place a timeout is
+        decided, from the periodic check and the check on the way out alike."""
+        deadline = self._deadline
+        if deadline is not None and time.monotonic() >= deadline:
+            err = RuntimeLimitExceeded("Execution timed out")
+            self.emit_runtime_error(err)
+            raise err
 
     def _execute_loop(self):
         """The body of `execute`: the fast loop, or the instrumented one."""
