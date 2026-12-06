@@ -28,10 +28,6 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 ## Read these before upgrading
 
-- **Running untrusted code in `NodusRuntime` or `nodus serve`: do not stay below
-  6.3.0.** Before it, `tool_call("nodus_execute", ...)` ran code with none of the
-  runtime's confinement (GHSA-q4rf-c4xg-8hf5), and `extensions=` did not reach
-  module functions or host-registered tools (GHSA-23q4-82vg-4x2v).
 - **Embedding with a capability policy: do not stay below 5.6.0.** Before it, a
   policy could be bypassed by calling the async form of a gated function (#616).
 - **CI or scripts that read `nodus`'s exit code: read 6.2.0.** A spawned
@@ -82,9 +78,6 @@ Newest first. "Intended" means the old behaviour was the defect.
 | 6.2.0 | a capability refusal's message adds `(nodus serve: --allow-env)` (or `--allow-network` / `--allow-subprocess`) after the `allow_*=True` keyword (#1071) | text only. `kind` (`"sandbox"`) and the keyword, the documented denial contract, are unchanged; a test matching the whole old sentence needs the parenthesis |
 | 6.2.0 | `math.pow` errors no longer carry CPython's text (`math range error`, `math domain error`), and `math.idiv`'s type error names the actual types (#1092) | text only; kinds are unchanged. Match on the kind, or on the new `math.pow overflow:` / `math.pow domain error:` prefixes |
 | 6.2.0 | `nodus dis`, `nodus run --dump-bytecode`, the REPL's `:dis` and the server's text disassembly list each function under its own header, number instructions by absolute index and print locations only with `--loc` (#1083) | intended: the listing did not match the bytecode. Text only; the structured form keeps `offset` and gains an absolute `ip` |
-| 6.3.0 | code run with `tool_call("nodus_execute", ...)` (or `std:tools.execute("nodus_execute", ...)`) is refused what the calling program is refused: capability flags, `capability_policy`, `allowed_paths`, withheld surfaces, and its remaining step budget | intended (GHSA-q4rf-c4xg-8hf5): it ran with none of them, so a guest denied `subprocess_run` could run it as source. Grant the capability to the caller. Under `nodus run` nothing changes unless `--allow-paths` is set |
-| 6.3.0 | with `extensions=` leaving a group out, a function in an imported module (`std:tools`, `std:agent` included) is refused that group's builtins | intended (GHSA-23q4-82vg-4x2v): only top-level code was refused. Add the group to `extensions=` |
-| 6.3.0 | with `extensions=` leaving out `"tool"`, `tool_invoke` on a tool the host registered with `runtime.tool_registry.register(...)` is refused | intended (GHSA-23q4-82vg-4x2v): the host's tools stayed reachable. Add `"tool"` to `extensions=`. A tool the guest registered itself still runs |
 | 6.1.0 | code submitted to `nodus serve` can no longer call `subprocess_run`, the `http_*` builtins or `env_*` directly; and a workflow resumed under a `NodusRuntime` that denies them no longer gets them either | intended, and the reason this is a minor and not a patch. 5.10.0 (#754) refused only the `std:` module forms; the direct calls kept working. Grant with `--allow-subprocess` / `--allow-network` / `--allow-env`, or `allow_*=True` embedded. `nodus run` is unchanged |
 | 6.0.2 | `NodusRuntime.sweep(rebuild_effects=...)` with an unknown mode raises `ValueError` even when no run needs resuming (#1043) | intended: it was checked only when a run was resumed, so a misspelt mode passed every empty sweep and failed on the first real one. Pass one of the modes the error lists |
 | 6.0.1 | an error with an underscored kind prints `Workflow error at ...`, not `Workflow_error error at ...` | intended; only the text. Match on `error["kind"]` (unchanged, `"workflow_error"`), never on the rendered prefix. Every other prefix (`Type error`, `Syntax error`, ...) reads as before |
