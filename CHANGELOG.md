@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Tooling
+
+- **`check_publish_drift` no longer reports line endings as drift.** At the 6.3.0
+  cut it reported nodus-sdk (7 files) and nodus-workflow-ai as drifting from what
+  they had published that day; every file was identical once `\r` was removed,
+  because the sdists were built on Windows with CRLF and the checkouts had LF.
+  The published sdist, the published wheel and the checkout now all hash through
+  one `_digest`, which normalises CRLF to LF. A real content change, or a bare
+  `\r` inside a line, is still drift. `tests/test_publish_drift_line_endings.py`
+  drives `_compare` against an in-memory sdist, with no network.
+
 ## [6.3.0] - 2026-12-05
 
 ### Security

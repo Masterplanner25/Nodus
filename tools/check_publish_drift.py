@@ -96,6 +96,18 @@ def _fetch_json(url: str) -> dict:
         return json.loads(response.read().decode("utf-8"))
 
 
+def _digest(data: bytes) -> str:
+    """The one hash both sides are compared by, with line endings normalised.
+
+    A package built on Windows from a checkout with `core.autocrlf` carries CRLF
+    in its sdist, and the same file in a later checkout may be LF. Hashed raw, the
+    two differ, and the sweep reported nodus-sdk (7 files) and nodus-workflow-ai
+    as drifting at the 6.3.0 cut with no source change at all. Line endings are
+    not what an installer's `import` sees as different code, so they are not drift.
+    """
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _published_files(name: str) -> tuple[str, dict[str, str], list[str]]:
     """(version, {relative path: sha256}, requires_dist) for the latest release.
 
@@ -128,13 +140,13 @@ def _published_files(name: str) -> tuple[str, dict[str, str], list[str]]:
                     continue
                 # strip the leading "<name>-<version>/" directory
                 rel = member.name.split("/", 1)[1] if "/" in member.name else member.name
-                digests[rel] = hashlib.sha256(handle.read()).hexdigest()
+                digests[rel] = _digest(handle.read())
     else:
         with zipfile.ZipFile(io.BytesIO(blob)) as zf:
             for info in zf.infolist():
                 if info.is_dir() or not info.filename.endswith(".py"):
                     continue
-                digests[info.filename] = hashlib.sha256(zf.read(info)).hexdigest()
+                digests[info.filename] = _digest(zf.read(info))
     return version, digests, requires
 
 
@@ -151,7 +163,7 @@ def _local_files(root: str, package_dir: str) -> dict[str, str]:
             full = os.path.join(dirpath, filename)
             rel = os.path.relpath(full, root).replace(os.sep, "/")
             with open(full, "rb") as handle:
-                digests[rel] = hashlib.sha256(handle.read()).hexdigest()
+                digests[rel] = _digest(handle.read())
     return digests
 
 
