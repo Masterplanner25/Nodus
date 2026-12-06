@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from nodus.runtime.capability import ALL_CAPABILITIES
+from nodus.runtime.schema_contract import as_dict
 from nodus_lang_schema.syscalls import SyscallSpec, parse_syscall_name, validate_input
 from nodus_lang_schema.validation import coerce_integers, normalize_schema
 
@@ -160,8 +161,18 @@ def call_syscall(name: str, payload: dict, *, vm=None) -> dict:
     if vm is not None and hasattr(vm, "check_capability"):
         vm.check_capability(spec.capability, name, "syscall", (payload,))
 
-    if not isinstance(payload, dict):
-        payload = {}
+    # #1167: the one place that decides what a payload is. A record literal
+    # (`{key: "a"}`, the form most Nodus code writes) is read by its fields, as
+    # a tool's args are. Anything else is refused by name: it used to become
+    # `{}`, so the syscall reported a *missing* field instead of the real
+    # problem (#490: a value the runtime accepts must bind).
+    fields = as_dict(payload)
+    if fields is None:
+        # Named in Nodus's vocabulary when a VM is calling (`nil`, not `NoneType`).
+        type_of = getattr(vm, "builtin_type", None)
+        got = type_of(payload) if callable(type_of) else type(payload).__name__
+        return _err(f"Syscall payload must be a map or record, got {got}", trace_id=trace_id)
+    payload = fields
 
     normalized_schema, schema_err = normalize_schema(spec.input_schema)
     if schema_err:
