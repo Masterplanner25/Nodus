@@ -5579,28 +5579,32 @@ class VM:
         the way out, and no exit can report success past it. It costs one RSS
         read per call, only when a ceiling is set.
 
-        The deadline at exit (#1132)
-        ----------------------------
-        The same gap, for time. The deadline is checked every
-        `_deadline_check_interval` instructions, so a run whose clock passed it
-        between two checks, and then ended, reported success: one stall longer
-        than the remaining margin (a GC pause, a JIT compile, a descheduled
-        process) was enough. A 400 ms loop under a 200 ms deadline printed
-        "finished" with `ok: true` on PyPy CI, and a single 450 ms pause injected
-        mid-loop reproduces it on CPython. Checked here once more, for the same
-        reason and at the same cost: one clock read per call, only when a
-        deadline is set.
+        The deadline is NOT checked at exit (#1132, decided)
+        ----------------------------------------------------
+        It looks like the same gap, and it is not the same kind. The deadline is
+        checked every `_deadline_check_interval` instructions, so a run that
+        stalls past it and then ends between two checks keeps `ok: true`. That
+        is deliberate: **the deadline stops work; it does not fail work that has
+        finished.** The time is spent either way, and nothing is left behind,
+        where a run over its memory ceiling has left the process bigger.
+
+        An exit check was tried (PR #1166) and reverted. It failed ordinary runs
+        under the 200 ms CLI and runner default, whose deadline also covers
+        compiling and host work (store I/O) that runs no instructions:
+        `nodus workflow run` and `run_workflow_code` timed out on CI in six tests,
+        CPython and PyPy, on a commit whose other run passed. A user's script near
+        the default would have started failing the same way.
+        `tests/test_two_execution_paths.py` pins both halves.
         """
         status = self._execute_loop()
         if self._max_memory_bytes is not None:
             self._check_memory_limit()
-        if self._deadline is not None:
-            self._check_deadline()
         return status
 
     def _check_deadline(self) -> None:
         """Abort if the run's deadline has passed. The one place a timeout is
-        decided, from the periodic check and the check on the way out alike."""
+        decided; `record_instruction` calls it every `_deadline_check_interval`
+        instructions, and nothing calls it at exit (see `execute`)."""
         deadline = self._deadline
         if deadline is not None and time.monotonic() >= deadline:
             err = RuntimeLimitExceeded("Execution timed out")

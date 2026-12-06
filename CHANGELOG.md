@@ -4,28 +4,29 @@
 
 ### Fixes
 
-- **#1132: a run whose deadline passed between two checks now times out, instead
-  of reporting success.** The deadline was checked every 100 instructions, so a
-  run that stalled past it (a GC pause, a JIT compile, a descheduled process) and
-  then ended before the next check returned `ok: true`. PyPy CI hit it about once
-  in sixty runs, as a 400 ms loop finishing "inside" a 200 ms deadline, and #1132
-  was first fixed as a clock problem it was not. A single 450 ms stall injected
-  mid-loop reproduces it on CPython. `VM.execute` now checks the deadline on the
-  way out, where it already checked the memory ceiling (#999), through one
-  `_check_deadline` that the periodic check uses too. Covered in both the runner
-  path and `NodusRuntime`.
+- **#1132: the deadline tests no longer fail on a stall, and `nodus serve`'s
+  resume and replay routes get a fresh deadline per request.** #1132 recurred on
+  PyPy CI after its clock fix, and the clock was not the cause: the deadline is
+  checked every 100 instructions, so one stall longer than the 200 ms margin (a
+  JIT compile, a GC pause) between two checks let the test's 400 ms loop end
+  first, and the run kept `ok: true`. One 450 ms stall injected mid-loop
+  reproduces it on CPython.
 
-  Adding that check exposed a second defect, fixed with it: **`nodus serve`'s
-  resume and replay routes ran on a reused VM with the deadline of the run that
-  built it**, long past. A resumed step under 100 instructions slipped beneath
-  it and anything longer timed out at once. `_apply_runtime_policies`, the
-  service's one place for a VM's bounds, now gives every request a fresh
-  deadline from the server's `timeout_ms`.
+  **That is the deadline's design, now written down and pinned: it stops a run
+  that is still working, and does not fail one that has finished.** A check at
+  exit, as #999 added for the memory ceiling, was tried and reverted: it failed
+  ordinary `nodus workflow run` and `run_workflow_code` runs on CI, because the
+  200 ms CLI and runner default also covers compiling and store I/O, which run no
+  instructions. The tests that need a timeout now use a loop that ends 4.8 s past
+  the deadline, which no stall covers. The decision is recorded in
+  `VM.execute`'s docstring, and `tests/test_two_execution_paths.py` asserts both
+  halves.
 
-  **Not additive.** A run that ends after its deadline now fails with `Execution
-  timed out` even if it ended between checks, and a run that stalled past its
-  deadline can no longer finish successfully. Raise `timeout_ms` if a run was
-  relying on the slack.
+  Trying the exit check exposed a real defect: **`nodus serve` resumed and
+  replayed runs on a reused VM carrying the deadline of the run that built it**,
+  long past, so a resumed step longer than one check interval timed out at once.
+  `_apply_runtime_policies`, the service's one place for a VM's bounds, now sets
+  a fresh deadline from the server's `timeout_ms` for every request.
 
 ### Tooling
 

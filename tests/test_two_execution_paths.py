@@ -280,8 +280,7 @@ class TheDeadlineDiffersTests(unittest.TestCase):
     #
     # Timed with `rt.time_ms()`, which is monotonic, not `clock()`, which is the
     # wall clock (#1132): a forward step of the system clock ended the loop
-    # inside the deadline, and the run printed "finished" on PyPy's CI job
-    # while the same commit passed in the other run.
+    # inside the deadline.
     BUSY = (
         "import \"std:runtime\" as rt\n"
         "let start = rt.time_ms()\n"
@@ -290,13 +289,23 @@ class TheDeadlineDiffersTests(unittest.TestCase):
         "print(\"finished\")\n"
     )
 
+    # For the runs that must time out. #1132 again, the cause the clock fix did
+    # not reach: the deadline is checked every 100 instructions, and one stall
+    # longer than the 200 ms margin (a PyPy JIT compile or GC pause) between two
+    # checks let the 400 ms loop end first, and the run kept `ok: true` -- which
+    # is the deadline's design (`TheDeadlineStopsWorkTests`), not a defect. So a
+    # test that needs the timeout must not end soon after the deadline: this
+    # loop ends 4.8 s after it, a margin no stall plausibly covers, and costs
+    # nothing since the run is stopped at 200 ms.
+    BUSY_LONG = BUSY.replace("< 400.0", "< 5000.0")
+
     # closes: #192
     def test_the_runner_path_times_out_where_the_embedded_one_does_not(self):
         # The claim is about the *deadline*, so the step limit (10M on both
         # paths) is taken out of it. Left in, it decides the result by
         # interpreter speed: a fast PyPy runner executes 10M instructions inside
         # 400 ms, and the embedded run failed on the step limit instead.
-        cli_result, _vm = runner.run_source(self.BUSY, filename="busy.nd", max_steps=None)
+        cli_result, _vm = runner.run_source(self.BUSY_LONG, filename="busy.nd", max_steps=None)
         self.assertFalse(cli_result.get("ok"), "200ms is not enough for this loop")
         self.assertIn("timed out", str(cli_result.get("error")).lower())
 
@@ -306,12 +315,12 @@ class TheDeadlineDiffersTests(unittest.TestCase):
 
     # closes: #1132
     def test_a_wall_clock_jump_does_not_end_the_loop_early(self):
-        """The flake, made deterministic: the system clock steps forward.
+        """The system clock steps forward, and the run still times out.
 
         `time.time` jumps by 1000 s after its first reading. The deadline is on
-        `time.monotonic`, and so is the loop's own measure now, so the run
-        still times out. Measured with `clock()`, the loop ended at once and
-        the run printed "finished" inside the deadline -- the CI failure.
+        `time.monotonic`, and so is the loop's own measure, so the jump changes
+        nothing. Measured with `clock()`, the loop ended at once and the run
+        printed "finished" inside the deadline.
         """
         real_time = time.time
         readings = {"n": 0}
@@ -321,63 +330,80 @@ class TheDeadlineDiffersTests(unittest.TestCase):
             return real_time() + (1000.0 if readings["n"] > 1 else 0.0)
 
         with mock.patch("time.time", stepped_time):
-            result, _vm = runner.run_source(self.BUSY, filename="busy.nd", max_steps=None)
+            result, _vm = runner.run_source(self.BUSY_LONG, filename="busy.nd", max_steps=None)
         self.assertFalse(result.get("ok"), "the loop ended inside the deadline")
         self.assertIn("timed out", str(result.get("error")).lower())
 
 
-class ADeadlinePassedBetweenChecksStillTimesOutTests(unittest.TestCase):
-    """#1132, the cause the clock fix did not reach.
+def _one_stall():
+    """One 450 ms sleep inside the 50th clock read: mid-loop, between two
+    deadline checks, and longer than the 200 ms margin. What a PyPy JIT compile
+    or GC pause did on CI, made deterministic."""
+    from nodus.runtime import time_source
 
-    The deadline is checked every `_deadline_check_interval` instructions, and
-    the loop above tests its own exit every iteration. One stall longer than the
-    remaining margin, landing between two checks, let the loop see 400 ms pass
-    and end, and the run reported `ok: true` 250 ms past its deadline. PyPy CI
-    hit it once in ~60 runs (a JIT compile or GC pause is that stall); before
-    the clock fix it was blamed on the wall clock. `VM.execute` now checks the
-    deadline on the way out, as it checks the memory ceiling (#999).
+    real = time_source.HostTimeSource.now_ms
+    reads = {"n": 0}
 
-    The stall is injected, so the test is deterministic: one 450 ms sleep inside
-    the 50th clock read, well between two checks.
+    def stalled(source):
+        reads["n"] += 1
+        if reads["n"] == 50:
+            time.sleep(0.45)
+        return real(source)
+
+    return mock.patch.object(time_source.HostTimeSource, "now_ms", stalled)
+
+
+class TheDeadlineStopsWorkTests(unittest.TestCase):
+    """#1132: the deadline stops a run that is still working. It does not fail
+    a run that has finished, decided after trying otherwise.
+
+    It is checked every 100 instructions and not when a run ends, so a run that
+    stalls past it and then ends between two checks keeps `ok: true`. Checking
+    at exit (PR #1166, reverted) failed ordinary `nodus workflow run` and
+    `run_workflow_code` runs on CI, whose 200 ms default also covers compiling
+    and store I/O. Both halves are pinned here, so neither is changed by
+    accident: the timeout tests above need `BUSY_LONG`, and this is why.
     """
 
-    def _one_stall(self):
-        from nodus.runtime import time_source
-
-        real = time_source.HostTimeSource.now_ms
-        reads = {"n": 0}
-
-        def stalled(source):
-            reads["n"] += 1
-            if reads["n"] == 50:
-                time.sleep(0.45)
-            return real(source)
-
-        return mock.patch.object(time_source.HostTimeSource, "now_ms", stalled)
-
     # closes: #1132
-    def test_the_runner_path_times_out_after_a_stall(self):
-        with self._one_stall():
+    def test_a_stall_does_not_carry_a_long_run_past_its_timeout(self):
+        # The CI failure's conditions, with the loop the tests now use.
+        with _one_stall():
+            result, _vm = runner.run_source(TheDeadlineDiffersTests.BUSY_LONG,
+                                            filename="busy.nd", max_steps=None)
+        self.assertFalse(result.get("ok"))
+        self.assertIn("timed out", str(result.get("error")).lower())
+
+    def test_a_run_that_stalls_past_its_deadline_and_ends_keeps_its_result(self):
+        # The decision itself: the 400 ms loop ends right after the stall, before
+        # the next check, and its result stands.
+        with _one_stall():
             result, _vm = runner.run_source(TheDeadlineDiffersTests.BUSY,
                                             filename="busy.nd", max_steps=None)
-        self.assertFalse(result.get("ok"), "a run that ended past its deadline reported success")
-        self.assertIn("timed out", str(result.get("error")).lower())
+        self.assertTrue(result.get("ok"), result.get("error"))
+        self.assertIn("finished", result.get("stdout") or "")
 
-    # closes: #1132
-    def test_an_embedded_runtime_times_out_after_a_stall(self):
-        with self._one_stall():
-            result = NodusRuntime(timeout_ms=200, max_steps=None).run_source(
-                TheDeadlineDiffersTests.BUSY)
-        self.assertFalse(result.get("ok"), "a run that ended past its deadline reported success")
-        self.assertIn("timed out", str(result.get("error")).lower())
+    def test_execute_does_not_check_the_deadline_on_the_way_out(self):
+        # On the source as well: a later reader who sees #999's memory check at
+        # exit and adds the deadline beside it should meet this test and the
+        # docstring that says why not.
+        import inspect
+        import re
+
+        from nodus.vm.vm import VM
+
+        execute = re.sub(r'"""(.|\n)*?"""', "", inspect.getsource(VM.execute), count=1)
+        self.assertNotIn("_check_deadline", execute)
+        record = re.sub(r'"""(.|\n)*?"""', "", inspect.getsource(VM.record_instruction), count=1)
+        self.assertIn("self._check_deadline()", record)
 
     # closes: #1132
     def test_the_service_gives_a_reused_vm_a_fresh_deadline(self):
-        # The exit check surfaced this: `nodus serve`'s resume and replay routes
-        # run on a reused VM (`last_vm`, a session's) that still carried the
-        # deadline of the run that built it, long past. Every replay then timed
-        # out (`test_server`'s dead-letter replay went red). The policy chokepoint
-        # now sets the deadline for every request.
+        # Found while trying the exit check: `nodus serve`'s resume and replay
+        # routes run on a reused VM (`last_vm`, a session's) that still carried
+        # the deadline of the run that built it, long past. A resumed step longer
+        # than one check interval timed out at once. The policy chokepoint now
+        # sets the deadline for every request.
         from nodus.services.server import RuntimeService
 
         with tempfile.TemporaryDirectory() as state:
@@ -390,25 +416,6 @@ class ADeadlinePassedBetweenChecksStillTimesOutTests(unittest.TestCase):
                     self.assertGreater(vm.deadline, time.monotonic())
                 finally:
                     service.close()
-
-    def test_a_run_that_ends_inside_its_deadline_still_succeeds(self):
-        # The control: the exit check must not fail a run that was on time.
-        result = NodusRuntime(timeout_ms=5000, max_steps=None).run_source('print("on time")\n')
-        self.assertTrue(result.get("ok"), result.get("error"))
-
-    # closes: #1132
-    def test_execute_checks_the_deadline_after_the_loop(self):
-        # Asserted on the source too: the behaviour tests pass on whichever exit
-        # they happen to drive, and the point is that every exit goes through
-        # one check. The docstring explains the fix, so it is stripped first.
-        import inspect
-        import re
-
-        from nodus.vm.vm import VM
-
-        body = re.sub(r'"""(.|\n)*?"""', "", inspect.getsource(VM.execute), count=1)
-        loop = body.index("self._execute_loop()")
-        self.assertGreater(body.index("self._check_deadline()"), loop)
 
 
 class TheServiceIsAThirdPositionTests(unittest.TestCase):
