@@ -57,6 +57,9 @@ def _jailed_parent(**overrides) -> VM:
         allow_env=False,
         allowed_commands=["echo"],
         allowed_hosts=["example.com"],
+        # GHSA-23q4-82vg-4x2v: withheld surfaces are authority too. Every site
+        # below must hand the child the same narrowed surface.
+        extensions=("workflow",),
         **overrides,
     )
     vm.capability_policy = DenyList(SUBPROCESS)
@@ -103,7 +106,7 @@ class TheAttributeListIsComplete(unittest.TestCase):
         params = set(inspect.signature(VM.__init__).parameters)
         sandbox_params = {
             p for p in params
-            if p.startswith("allow") or p in ("fs_root", "allowed_paths")
+            if p.startswith("allow") or p in ("fs_root", "allowed_paths", "extensions")
         }
         missing = sandbox_params - set(AUTHORITY_ATTRIBUTES)
         self.assertEqual(

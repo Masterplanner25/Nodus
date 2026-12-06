@@ -599,6 +599,35 @@ DOMAIN_BUILTIN_GROUPS: dict[str, DomainBuiltinGroup] = {
     ),
 }
 
+def withheld_domain_groups(vm) -> frozenset[str]:
+    """The domain groups whose builtins *vm* has replaced with refusing stubs.
+
+    Asked of the stub itself, through the same `nodus_blocked_capability`
+    marker `runtime.capabilities()` reads, so whether a surface is withheld has
+    one answer however the question is put.
+    """
+    builtins = getattr(vm, "builtins", None) or {}
+    withheld = set()
+    for name, group in DOMAIN_BUILTIN_GROUPS.items():
+        installed = builtins.get(group.names[0])
+        fn = getattr(installed, "fn", None)
+        if getattr(fn, "nodus_blocked_capability", None) is not None:
+            withheld.add(name)
+    return frozenset(withheld)
+
+
+def refuse_withheld_group(vm, group_name: str) -> None:
+    """Raise *vm*'s own refusal for a withheld domain group.
+
+    For a path into a withheld surface that is not one of the group's builtins
+    (a host-registered tool reached through `tool_invoke`). Calling the
+    installed stub, rather than raising a copy of its message, keeps the error
+    and the `capability_denied` event identical to the builtin's.
+    """
+    group = DOMAIN_BUILTIN_GROUPS[group_name]
+    vm.builtins[group.names[0]].fn()
+
+
 def validate_extensions(extensions) -> None:
     """Refuse an unknown domain-surface name, or return quietly (#167).
 
@@ -650,13 +679,20 @@ DOMAIN_BUILTIN_NAMES: frozenset[str] = frozenset(
 # Every entry below is the benign form of that -- state it, or a later addition
 # is the harmful form and nothing says so.
 DOMAIN_SURFACE_DIVERGENCES: dict[str, tuple[str, ...]] = {
-    # `tool_call` reaches a tool the *host* registered; `tool_invoke` reaches
-    # one the *guest* registered with `tool_register`, which runs guest code and
+    # `tool_call` reaches the runtime's own tools (`nodus_execute`,
+    # `nodus_check`, `nodus_ast`, `nodus_dis`); `tool_invoke` reaches the
+    # per-runtime registry, which holds both the tools the *guest* registered
+    # with `tool_register` and the ones the *host* registered with
+    # `NodusRuntime.tool_registry.register`. A guest tool runs guest code and
     # confers nothing the guest did not already have -- which is why
     # `tool_register` and `tool_unregister` sit in NO_AUTHORITY_BUILTINS under
-    # "guest-scoped registry mutation". So it is an invocation (authority
-    # governs it) without being part of the host tool surface (composition does
-    # not withhold it). `extensions=[]` leaves it reachable, deliberately.
+    # "guest-scoped registry mutation" -- so `tool_invoke` stays reachable under
+    # `extensions=[]`. A *host* tool is the host's tool surface, and
+    # `tool_invoke` refuses it when the `tool` group is withheld.
+    #
+    # This comment used to say `tool_invoke` reached only guest tools. It never
+    # did: host tools share the registry, so `extensions=[]` left every host
+    # tool reachable (GHSA-23q4-82vg-4x2v).
     "guest-registered tools: an invocation, but not the host's tool surface": (
         "tool_invoke",
     ),
@@ -922,6 +958,11 @@ AUTHORITY_ATTRIBUTES: tuple[str, ...] = (
     # constructor default got the real `input` back. A guest that could not read
     # stdin in the program could read it from a resumed step.
     "input_fn",
+    # GHSA-23q4-82vg-4x2v: the domain surfaces `extensions=` withheld. A
+    # property on the VM, read from its stubs. Missing from this list, a module
+    # function ran on a VM carrying the whole surface, so `extensions=[]`
+    # withheld nothing from code one import away, `std:tools` included.
+    "extensions",
 )
 
 

@@ -339,6 +339,15 @@ def register(vm, registry) -> None:
             else:
                 result = rvm.run_closure_for(vm, handler, [args])
         elif callable(handler):
+            # A Python callable can only have come from the host
+            # (`NodusRuntime.tool_registry.register`); a guest's handler is a
+            # Closure. That makes this the host's tool surface, which the `tool`
+            # group withholds (GHSA-23q4-82vg-4x2v). Asked of the root VM, whose
+            # stubs are the ones `extensions=` installed.
+            from nodus.runtime.capability import refuse_withheld_group, withheld_domain_groups
+
+            if "tool" in withheld_domain_groups(rvm):
+                refuse_withheld_group(rvm, "tool")
             host_args = _to_host_value(args)
             result = handler(host_args)
             result = _to_runtime_value(result)

@@ -31,10 +31,20 @@ def _input_error(message: str, filename: str | None) -> dict:
     ).to_dict()
 
 
-def nodus_execute(code: str, filename: str = "<memory>") -> dict:
+def nodus_execute(code: str, filename: str = "<memory>", *, parent_vm=None) -> dict:
+    """Run *code* and return its result map.
+
+    *parent_vm* is the VM whose program asked for this, when one did
+    (`tool_call("nodus_execute", ...)`). The code then runs on a VM derived from
+    it: the caller's capability flags, policy, filesystem jail, withheld
+    surfaces and remaining bounds. Without it, a guest denied `subprocess_run`
+    could pass the same call here as source and have it run with none of them
+    (GHSA-q4rf-c4xg-8hf5). Called from the host with no caller, it runs with the
+    CLI's defaults, as `nodus run` does.
+    """
     if not isinstance(code, str):
         return _input_error("code must be a string", filename)
     if filename is not None and not isinstance(filename, str):
         return _input_error("filename must be a string", filename)
-    result, _vm = run_source(code, filename=filename)
+    result, _vm = run_source(code, filename=filename, parent_vm=parent_vm)
     return result

@@ -25,7 +25,13 @@ def _ensure_registry() -> None:
 
     TOOL_REGISTRY.update(
         {
-            "nodus_execute": {"handler": nodus_execute, "spec": EXECUTE_TOOL_SPEC},
+            # GHSA-q4rf-c4xg-8hf5: the one tool that runs guest-supplied code. It
+            # is handed the calling VM and runs on a VM derived from it, so the
+            # code it runs has the caller's authority and bounds, not the CLI
+            # defaults of a fresh `run_source`.
+            "nodus_execute": {
+                "handler": nodus_execute, "spec": EXECUTE_TOOL_SPEC, "runs_code": True,
+            },
             "nodus_check": {"handler": nodus_check, "spec": CHECK_TOOL_SPEC},
             "nodus_ast": {"handler": nodus_ast, "spec": AST_TOOL_SPEC},
             "nodus_dis": {"handler": nodus_dis, "spec": DIS_TOOL_SPEC},
@@ -63,7 +69,10 @@ def call_tool(name, args, *, vm=None) -> dict:
 
     _emit(vm, "tool_call_start", name=name, payload=args)
     try:
-        result = entry["handler"](**args)
+        if entry.get("runs_code"):
+            result = entry["handler"](**args, parent_vm=vm)
+        else:
+            result = entry["handler"](**args)
     except TypeError as err:
         result = _tool_error(str(err), filename, name=name)
     except Exception as err:

@@ -405,10 +405,20 @@ these fall outside:
   `memory_*` builtins are the general-purpose store, isolated per `NodusRuntime`
   since #185 and reaching nothing outside the process, so a runtime narrowed to
   "a general-purpose scripting engine" keeps it.
-- **`tool_invoke`, with `tool_register` and the rest of the guest-side
-  registry.** The `tool` group is the *host's* tool surface: `tool_call` reaches
-  a tool you registered. `tool_invoke` reaches one the guest registered itself,
-  which runs guest code and confers nothing it did not already have.
+- **`tool_invoke` on a tool the guest registered, with `tool_register` and the
+  rest of the guest-side registry.** A guest tool runs guest code and confers
+  nothing the guest did not already have. The `tool` group is the *host's* tool
+  surface: `tool_call` (the runtime's own tools, `nodus_execute` among them) and
+  any tool you registered with `runtime.tool_registry.register(...)`, which the
+  guest reaches with `tool_invoke`. With the `tool` group withheld, `tool_invoke`
+  refuses a host-registered tool with the group's own error, and still runs a
+  guest-registered one.
+
+What `extensions=` withholds, it withholds everywhere the guest's code runs: in
+imported module functions, `std:tools` and `std:agent` included, and in code run
+through `nodus_execute`, which runs with the calling program's authority and
+remaining budget. Before 6.3.0, neither held; see the security advisories
+GHSA-23q4-82vg-4x2v and GHSA-q4rf-c4xg-8hf5.
 
 Both are still governed by a `capability_policy` — `memory.read` / `memory.write`
 and `tool.invoke` respectively — so if you want them gone rather than bounded,
