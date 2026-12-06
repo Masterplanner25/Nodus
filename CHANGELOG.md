@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.3.0] - 2026-12-05
+
 ### Security
 
 - **GHSA-q4rf-c4xg-8hf5: code run through `nodus_execute` carries the calling

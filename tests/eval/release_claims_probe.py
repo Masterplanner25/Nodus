@@ -4902,6 +4902,103 @@ def probe_no_stale_6_1_0_current(repo: Path):
     return "no document still calls 6.1.0 the current release"
 
 
+@probe("6.3.0: code run through nodus_execute is refused what its caller is refused")
+def probe_630_nodus_execute_confined():
+    """GHSA-q4rf-c4xg-8hf5, embedded: an env read, refused directly and through the tool."""
+    import json as _json
+
+    from nodus import NodusRuntime
+
+    inner = 'print(env_has("PATH"))'
+    via = 'print(tool_call("nodus_execute", {"code": %s}))' % _json.dumps(inner)
+    denied = NodusRuntime().run_source(via)
+    granted = NodusRuntime(allow_env=True).run_source(via)
+    assert "true" in (granted.get("stdout") or ""), f"control failed: {granted.get('stdout')}"
+    out = denied.get("stdout") or ""
+    assert "true" not in out, "nodus_execute read the environment for a runtime denied allow_env"
+    assert "allow_env" in out, out
+    return "refused with the caller's allow_env denial; granted on the caller, it runs"
+
+
+@probe("6.3.0: nodus_execute under `nodus run --allow-paths` cannot write outside the jail")
+def probe_630_nodus_execute_cli_jail():
+    """GHSA-q4rf-c4xg-8hf5, CLI mode. Run from `outside`, where an unconfined
+    inner run (confined only to its CWD) would succeed."""
+    import json as _json
+    import tempfile
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as jail, \
+            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as outside:
+        target = os.path.join(outside, "escaped.txt").replace("\\", "/")
+        inner = 'write_file(%s, "escaped")' % _json.dumps(target)
+        script = os.path.join(jail, "t.nd")
+        Path(script).write_text(
+            'print(tool_call("nodus_execute", {"code": %s}))\n' % _json.dumps(inner),
+            encoding="utf-8")
+        run = subprocess.run([sys.executable, "-m", "nodus", "run", script, "--allow-paths", jail],
+                             cwd=outside, capture_output=True, text=True, timeout=120)
+        escaped = os.path.exists(target)
+    assert not escaped, "the inner run wrote outside --allow-paths"
+    assert "blocked" in run.stdout + run.stderr, run.stdout + run.stderr
+    return "the write is blocked by the caller's --allow-paths jail"
+
+
+@probe("6.3.0: extensions= reaches module functions and host-registered tools")
+def probe_630_extensions_inherited():
+    """GHSA-23q4-82vg-4x2v: std:tools (a module) and a host tool via tool_invoke."""
+    from nodus import NodusRuntime
+
+    src = 'import "std:tools" as t\nprint(t.execute("nodus_check", {"code": "print(1)"}))'
+    lean = NodusRuntime(extensions=[]).run_source(src)
+    full = NodusRuntime(extensions=["tool"]).run_source(src)
+    assert full.get("ok"), f"control failed: {full.get('error')}"
+    assert 'extensions=["tool"]' in (lean.get("error") or {}).get("message", ""), lean.get("error")
+
+    calls = []
+
+    def _tool(rt):
+        rt.tool_registry.register({"name": "host.t", "description": "d",
+                                   "handler": lambda a: calls.append(a) or {"ok": True}})
+        return rt
+
+    granted = _tool(NodusRuntime()).run_source('print(tool_invoke("host.t", {}))')
+    assert granted.get("ok") and calls == [{}], f"control failed: {granted.get('error')}"
+    withheld = _tool(NodusRuntime(extensions=[])).run_source('print(tool_invoke("host.t", {}))')
+    assert calls == [{}], "the host tool ran with the tool group withheld"
+    assert (withheld.get("error") or {}).get("kind") == "sandbox", withheld.get("error")
+    return "std:tools and a host tool are refused under extensions=[]; both run when granted"
+
+
+@probe("README names the 6.3.0 surface")
+def probe_readme_names_630_surface(repo: Path):
+    text = _release_prose(repo, "6.3.0")
+    missing = [n for n in ("6.3.0", "nodus_execute", "extensions=") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.3.0 surface appears in the README"
+
+
+@probe("no stale '6.2.0 is current' claim survives")
+def probe_no_stale_6_2_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.2\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.2\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.2.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.2.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5221,6 +5318,11 @@ def main() -> int:
     probe_620_rethrow_and_typeof()
     probe_readme_names_620_surface(args.repo)
     probe_no_stale_6_1_0_current(args.repo)
+    probe_630_nodus_execute_confined()
+    probe_630_nodus_execute_cli_jail()
+    probe_630_extensions_inherited()
+    probe_readme_names_630_surface(args.repo)
+    probe_no_stale_6_2_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:
