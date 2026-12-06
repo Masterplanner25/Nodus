@@ -1,6 +1,6 @@
 # Security Posture
 
-**Last reviewed:** 2026-12-06, against `main` after 6.3.0 (the `extensions=` note in §5, #1164); 2026-12-05 against 6.3.0 (§9b; §9 against 6.2.0; the rest against 6.1.0)
+**Last reviewed:** 2026-12-06, against 6.4.0 (the `extensions=` note in §5, #1164); 2026-12-05 against 6.3.0 (§9b; §9 against 6.2.0; the rest against 6.1.0)
 **Status:** Governing document
 **Maintainer:** Shawn Knight (Masterplanner25)
 

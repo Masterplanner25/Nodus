@@ -219,4 +219,4 @@ language features rather than optional library wiring.
 - `docs/governance/ECOSYSTEM_MATURITY_RUBRIC.md` — the rubric used here
 - `docs/history/ECOSYSTEM_90_DAY_CHECKLIST.md` — what to complete before production
 - `docs/governance/LIBRARY_ECOSYSTEM.md` — ecosystem architecture
-- `docs/evals/v6.3.0/CREATOR_VALIDATION.md` — most recent Gate 10 results (v6.3.0 cycle)
+- `docs/evals/v6.4.0/CREATOR_VALIDATION.md` — most recent Gate 10 results (v6.4.0 cycle)
