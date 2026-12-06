@@ -504,6 +504,13 @@ scripts as a first-class Nodus function. `requires` names the capability a
 `returns_schema` check arguments and return value against Nodus type names.
 `rebuild_safe` is below.
 
+An `int` (JSON Schema `"integer"`) parameter accepts a whole number however the
+script wrote it: `21i` and `21` both pass, and the callable receives the `int`
+`21`, while `21.5` is refused. Every Nodus number literal without the `i` suffix
+is a float, so a schema that demanded an int literal would refuse what scripts
+naturally write. Tool schemas (`runtime.tool_registry.register`, `tool_register`)
+and syscall input schemas follow the same rule (#1160).
+
 ```python
 # test_05_register.py
 from nodus import NodusRuntime

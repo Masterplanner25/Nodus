@@ -67,6 +67,46 @@ def normalize_schema(schema: dict[str, Any] | None) -> tuple[dict[str, Any] | No
     return {"type": "object", "properties": properties, "required": required}, None
 
 
+def is_json_integer(value: Any) -> bool:
+    """Whether *value* satisfies a schema's `"integer"` (`int`) type (#1160).
+
+    A non-bool `int`, or a finite `float` with no fractional part. Every Nodus
+    number literal is a float (`21` is `21.0`; `21i` is the int), and a
+    whole-number float reaches a Python host as an `int` (F31 in
+    `docs/guide/embedding-nodus.md`). Checking `isinstance(value, int)` alone
+    refused every whole number a guest wrote, on the tool and syscall paths,
+    while `register_function`, which checks the converted value, accepted it.
+
+    The one answer to the question, for both validators: this module's
+    `validate_payload` (syscalls, extensions) and
+    `nodus.runtime.schema_contract.check_json_type` (tools, host functions).
+    """
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, float) and value.is_integer()
+
+
+def coerce_integers(schema: dict[str, Any] | None, payload: dict[str, Any]) -> dict[str, Any]:
+    """*payload* with each whole-number float in an `"integer"` field made an `int`.
+
+    For a validated payload, on its way to a Python handler (#1160). Accepting
+    `21.0` as an integer is only half the contract; the handler declared an
+    integer and should receive one, as a tool or host function does after F31's
+    conversion. Returns a new dict; other fields are untouched.
+    """
+    properties = (schema or {}).get("properties") or {}
+    out = dict(payload)
+    for field_name, spec in properties.items():
+        if not isinstance(spec, dict) or spec.get("type") != "integer":
+            continue
+        value = out.get(field_name)
+        if isinstance(value, float) and value.is_integer():
+            out[field_name] = int(value)
+    return out
+
+
 def validate_payload(schema: dict[str, Any], payload: dict[str, Any]) -> list[str]:
     """Validate a payload against a normalized object schema."""
     if not schema:
@@ -93,7 +133,7 @@ def validate_payload(schema: dict[str, Any], payload: dict[str, Any]) -> list[st
             continue
         actual = payload[field_name]
         if expected == "integer":
-            valid = isinstance(actual, int) and not isinstance(actual, bool)
+            valid = is_json_integer(actual)
         elif expected == "number":
             valid = isinstance(actual, (int, float)) and not isinstance(actual, bool)
         else:

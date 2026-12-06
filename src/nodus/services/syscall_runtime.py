@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from nodus.runtime.capability import ALL_CAPABILITIES
 from nodus_lang_schema.syscalls import SyscallSpec, parse_syscall_name, validate_input
-from nodus_lang_schema.validation import normalize_schema
+from nodus_lang_schema.validation import coerce_integers, normalize_schema
 
 # ---------------------------------------------------------------------------
 # Envelope helpers
@@ -169,6 +169,9 @@ def call_syscall(name: str, payload: dict, *, vm=None) -> dict:
     errors = validate_input(normalized_schema or {}, payload)
     if errors:
         return _err("; ".join(errors), trace_id=trace_id)
+    # #1160: an "integer" field accepted `21` (a whole-number float); the
+    # handler receives it as the int it declared.
+    payload = coerce_integers(normalized_schema, payload)
 
     try:
         data = handler(payload, vm=vm)

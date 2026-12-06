@@ -20,6 +20,7 @@ codebase keeps finding, and the reason a second implementation was not written.
 from __future__ import annotations
 
 from nodus.vm.types import Record
+from nodus_lang_schema.validation import is_json_integer
 
 #: Nodus type name -> JSON Schema type. The vocabulary a schema may name.
 NODUS_TO_JSON_TYPE = {
@@ -125,7 +126,8 @@ def check_json_type(val, expected: str, key: str):
         if not isinstance(val, str):
             return f"argument '{key}' must be a string"
     elif expected == "integer":
-        if not isinstance(val, int) or isinstance(val, bool):
+        # #1160: the shared answer, so the tool and syscall paths cannot disagree.
+        if not is_json_integer(val):
             return f"argument '{key}' must be an integer"
     elif expected == "number":
         if not isinstance(val, (int, float)) or isinstance(val, bool):
