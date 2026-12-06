@@ -3201,8 +3201,7 @@ class VM:
 
     def builtin_syscall(self, name, payload):
         from nodus.services.syscall_runtime import call_syscall
-        if not isinstance(payload, dict):
-            payload = {}
+        # The payload goes through as given: call_syscall decides what it is (#1167).
         result = call_syscall(name, payload, vm=self)
         return _dict_to_record(result)
 
