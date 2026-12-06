@@ -36,11 +36,18 @@ class WorkflowDslTests(unittest.TestCase):
         tmp = _tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         tmp.close()
         cls._wf_store_path = tmp.name
+        # A generous budget: nothing here tests the deadline, and the server's
+        # 200 ms default includes compiling the workflow, which a cold PyPy run
+        # overshoots. Until #1132 the overshoot went unseen whenever it fell
+        # after the last deadline check; the check on exit now reports it.
         cls.server, cls.thread = run_in_thread(
             "127.0.0.1", 0, allowed_paths=["."],
             workflow_store_backend="sqlite",
             workflow_store_path=cls._wf_store_path,
         )
+        # `run_in_thread` takes no `timeout_ms`; the service reads its own, per
+        # request (`_budget`, `_apply_runtime_policies`).
+        cls.server.service.timeout_ms = 30_000
         cls.port = cls.server.server_address[1]
         time.sleep(0.05)
 

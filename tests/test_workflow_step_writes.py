@@ -130,8 +130,17 @@ class ExitPathTests(unittest.TestCase):
     """
 
     def _open_records(self, src: str) -> tuple[dict, list]:
+        # Only the graphs this run registered: the registry is process-global,
+        # and a step another test stopped mid-body (a timeout) leaves its record
+        # open there. Read whole, it failed this test for that test's leftovers
+        # on PyPy CI (#1132's PR). Difference against a snapshot, per
+        # tests/CLAUDE.md.
+        before = set(task_graph._GRAPH_REGISTRY)
         result = _run(src)
-        graphs = list(task_graph._GRAPH_REGISTRY.values())
+        graphs = [g for key, g in task_graph._GRAPH_REGISTRY.items() if key not in before]
+        # Guard the filter: a run that registered nothing new would leave the
+        # leftover check below with nothing to look at, and it would pass.
+        self.assertTrue(graphs, "the run registered no graph, so nothing was checked")
         leftover = []
         for graph in graphs:
             state = (graph.metadata or {}).get("workflow_state")
