@@ -27,6 +27,23 @@
   called with `nil` or a list used to run as if given `{}`**; a syscall with no
   required fields called that way now returns an error, so pass `{}`.
 
+- **#1164: with the `tool` group withheld, a guest cannot see host tools, and no
+  tool record carries its `handler`.** Under `NodusRuntime(extensions=[])` a
+  host tool (`runtime.tool_registry.register(...)`) could not be invoked since
+  6.3.0 (GHSA-23q4-82vg-4x2v), but `tool_list`, `tool_lookup` and `tool_has`
+  still returned its name, description, schema and metadata, `tool_unregister`
+  removed it and returned it, and a `tool_register` of its name quoted its
+  description in the conflict. Each verb read the registry itself. Now all six
+  ask one `_hidden_from_guest`: the tool is absent from the list, reported not
+  registered, cannot be removed or shadowed, and `tool_invoke` raises the group's
+  refusal before checking arguments, so a validation message cannot describe it.
+  Separately, the record a guest receives from any of them omitted only
+  `_`-prefixed keys, so a host tool's entry printed the host's Python function
+  (`<function <lambda> at 0x...>`). **`handler` is no longer in that record, for
+  guest tools too**; call a tool with `tool_invoke`. The host's own
+  `runtime.tool_registry` view is unchanged. A host with the `tool` group
+  present sees no difference except the missing `handler`.
+
 - **#1132: the deadline tests no longer fail on a stall, and `nodus serve`'s
   resume and replay routes get a fresh deadline per request.** #1132 recurred on
   PyPy CI after its clock fix, and the clock was not the cause: the deadline is
