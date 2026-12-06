@@ -201,7 +201,7 @@ Unified platform SDK auto-wiring the companion ecosystem.
 - **Key exports:** `NodusSDKRuntime`, `create_runtime(**kwargs)`, `detect_available()`
 - **Required dependencies:** `nodus-lang` and `nodus-retry` only; every bridge's
   package is an extra (`nodus-schema` and `nodus-protocol` were required and never
-  imported until #15, unreleased after 0.3.0)
+  imported until 0.4.0, #15)
 - **9 bridges:** redis, http, llm, observability (wrappers), sql, vector,
   scheduler, webhook, api
 - **Bridge return type: host functions return maps, not Records** — `.nd` must use
