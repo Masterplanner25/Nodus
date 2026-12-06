@@ -27,13 +27,14 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.2.0 confines every form of import path to the project root,
-in the CLI, embedded runtimes, the LSP and the tooling loader alike (a security
-fix). It also makes failures visible that used to exit 0: `nodus run` and
-`nodus test` fail when a spawned coroutine fails with nobody waiting on it, and
-every command refuses an argument it does not read. Read
-[what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md)
-before upgrading a CI pipeline. Every release is in the
+**Recent:** 6.3.0 is a security release. Code run through the built-in
+`nodus_execute` tool ran with none of the calling program's confinement, so a
+guest in `NodusRuntime` or `nodus serve` could escape every capability flag,
+policy and path jail; it now runs with the caller's authority. `extensions=`
+also withholds its surfaces in imported module functions and from host-registered
+tools. Upgrade any runtime or server that runs code you did not write, and read
+[what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
+Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
 about is in
 [the release themes](https://github.com/Masterplanner25/Nodus/blob/main/docs/history/release-notes/RELEASE_THEMES_5.0.0-6.0.2.md).
