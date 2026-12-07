@@ -79,7 +79,7 @@ The tier is the design ordering in `README.md`; neither package declares a depen
 | nodus-mcp-server | nodus-lang, mcp | Standalone MCP server process; 7 tools; stdio (Claude Desktop) + HTTP; `StreamableHTTPSessionManager` at `POST /mcp`; local by default; **OAuth sign-in only with `--public-url`** (0.2.0), none without; shared SQLite memory DB |
 | nodus-jupyter | nodus-lang, ipykernel, jupyter-client | Jupyter kernel for `.nd` files; cross-cell state via source accumulation; `python -m nodus_jupyter install` |
 | nodus-workflow-ai | nodus-lang>=5.8.0 (extra: `agent`) | Runs a generated plan as a Nodus graph: `validate_plan` (before any step runs), `run_plan` under `narrowed_policy` (the plan's declared tools only, since 0.2.0) |
-| nodus-a2a-wire | none (extra: `flask`) | A2A 1.0.0 HTTP+JSON server for a host's tools (`A2AHttpServer`); not nodus-a2a. Tool exception text stays server-side unless `ToolError` / `expose_tool_errors` (0.2.0) |
+| nodus-a2a-wire | none | A2A 1.0.0 HTTP+JSON server for a host's tools (`A2AHttpServer`); not nodus-a2a. Tool exception text stays server-side unless `ToolError` / `expose_tool_errors` (0.2.0). The `[flask]` extra, for a backend that never existed, was removed in 0.3.0 |
 
 ## Group 8 — Non-Python published artifacts
 
