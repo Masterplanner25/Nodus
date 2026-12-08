@@ -433,6 +433,17 @@ Node 22 or later** since 0.1.6 moved `vsce` to 4.x. **Build from merged `main`, 
 changelog entry lands**: the Marketplace shows the `changelog.md` inside the VSIX, and
 0.1.6's first build predated its entry.
 
+**CI and protection (since 2026-12-07):** one `test` job, required on a protected `main`:
+`npm ci`, compile, `npm test` (unit tests in `src/test/`), JSON checks on the grammar,
+snippets and language configuration, and `vsce package` with a check of the VSIX
+contents. Keyword coverage is still checked only here, by `tests/test_keyword_coverage.py`.
+**Nothing is started through a shell** since 0.1.7: every spawn site gets its program and
+argument list from `src/invocation.ts`. Before 0.1.7 a file name containing `'` (Linux,
+macOS) or `$(...)` (Run File in PowerShell) ran as a command. Tags: `v0.1.0`, then
+`v0.1.7` onward. **Try the VSIX in VS Code before uploading** (Run File, Format, a
+diagnostic on save, Debug): nothing in CI drives the editor. Debug's pause at entry is
+nodus-lang's (#1176).
+
 The one Dependabot alert left (`minimatch`, inside `vsce` 4.1.0) is **decided: it stays
 open**. It is packaging-time only, and clearing it means pinning `vsce` back to 3.9.1.
 
