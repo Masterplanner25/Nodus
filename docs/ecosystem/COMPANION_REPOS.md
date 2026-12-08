@@ -491,9 +491,17 @@ object rather than the commit:
 git ls-remote origin 'refs/tags/v1*'
 ```
 
-`tests/` holds two fixtures, `hello.nd` and `basic_test.nd`, and CI runs them through
-the action itself (`nodus test`, `fmt --check`, a run, a version matrix). Locally,
-`nodus test tests/` and `nodus fmt --check tests/*.nd` with a current nodus-lang.
+`tests/` holds three fixtures, `hello.nd`, `basic_test.nd` and `with space/it's.nd`
+(a path `fmt-check` must keep whole, nodus-run-action#5), and CI runs them through the
+action itself. CI is **one job, `test`**, which `main`'s branch protection requires
+(since 2026-12-07), with one step per case: the #4 injection guards (inputs reach bash
+only through `env:`), `nodus run`, `nodus test`, `fmt-check` (including an unformatted
+file that must fail), `args`, and pinned 4.0.5 / 4.0.4. Locally, `nodus test tests/` and
+`nodus fmt --check` on each fixture with a current nodus-lang.
+
+Since `main` is protected, a release starts with a PR that cuts the action's
+`CHANGELOG.md` `[Unreleased]` into a dated section; the tags follow its merge. Every
+release from 1.0.31 has a CHANGELOG entry.
 
 **Check CI on `main` before moving `v1`.** `main` was red from 2026-11-22 to
 2026-12-05: 5.17.0 changed how `fmt` lays out a one-statement `fn` body, the fmt jobs
