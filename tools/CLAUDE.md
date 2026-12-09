@@ -17,7 +17,10 @@
   `--installed <python>` runs them against that interpreter's installed nodus-lang
   (Gate 4): from a copy of the tracked tree whose `src/` is the installed packages,
   without the `nodus.py` shim, with `NODUS_TEST_INSTALLED=1` so `tests/conftest.py`
-  imports the packages first and stops (exit 2) if one is not installed. Running the
+  imports the packages first and stops (exit 2) if one is not installed. **The copy has
+  no `.git`**, so a test that shells out to `git` passes on CI and fails only here: at
+  6.5.0, `issue_1177`'s `git ls-files` did (#1185; it now falls back to a file walk
+  when there is no `.git`). Running the
   tests with the wheel's interpreter from the repo tests `src/`, whatever is installed
 - `--contracts`: verifies `HandlerContract` infrastructure is wired correctly (6 checks)
 - `--consumers`: reports **non-PyPI consumers a release has left behind** —

@@ -461,8 +461,18 @@ contents. Keyword coverage is still checked only here, by `tests/test_keyword_co
 argument list from `src/invocation.ts`. Before 0.1.7 a file name containing `'` (Linux,
 macOS) or `$(...)` (Run File in PowerShell) ran as a command. Tags: `v0.1.0`, then
 `v0.1.7` onward. **Try the VSIX in VS Code before uploading** (Run File, Format, a
-diagnostic on save, Debug): nothing in CI drives the editor. Debug's pause at entry is
-nodus-lang's (#1176).
+diagnostic on save, Debug): nothing in CI drives the editor. **Debug runs to the first
+breakpoint** since 0.1.8 with nodus-lang 6.5.0 (#1176); `"stopOnEntry": true` pauses on
+line 1. With an older nodus-lang every session pauses on line 1.
+
+**Build in the main checkout, not a `git worktree`.** In a detached worktree `vsce
+package` failed with `Extension entrypoint(s) missing` (0.1.8, 2026-12-09); the same
+commit built in `C:\dev\nodus-vscode`. Cause not isolated.
+
+**Testing locally needs the Python VS Code actually runs.** The extension spawns the
+`nodus` on `PATH` (or `nodus.executablePath`). On `MPIW1` that is
+`%LOCALAPPDATA%\Programs\Python\Python311\Scripts\nodus.exe`, not `.venv`;
+upgrade it with that interpreter's `python -m pip install --upgrade nodus-lang`.
 
 The one Dependabot alert left (`minimatch`, inside `vsce` 4.1.0) is **decided: it stays
 open**. It is packaging-time only, and clearing it means pinning `vsce` back to 3.9.1.
@@ -490,8 +500,12 @@ before packaging.
 
 **Verify a publish** without a browser: POST to
 `https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery`,
-`filterType 7` = extension name, value `MasterplanInfiniteWeave.nodus-lang`;
-latest is `versions[0]`.
+`filterType 7` = extension name, value `MasterplanInfiniteWeave.nodus-lang`, `flags 914`;
+latest is `versions[0]`, and it is live when its `flags` reads `validated`.
+
+**After it is live:** tag the release commit (`v0.1.N`), `gh release create v0.1.N
+<vsix> --verify-tag` with the uploaded VSIX attached, and bump nodus-vscode's
+`published` in this repo's `tools/consumers.json` by PR.
 
 **Key settings:** `nodus.executablePath` (default `nodus`), `nodus.lspCommand`
 (array; useful for dev source:

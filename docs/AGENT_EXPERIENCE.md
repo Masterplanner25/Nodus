@@ -353,3 +353,19 @@ in the SQL bridge. The next run, in the same venv and unchanged, passed 144/144.
 - **Status:** Verified.
 - **Applies when:** a wheel check in a fresh venv fails in tests of one native-backed
   dependency, with an import-shaped error that is not "DLL load failed".
+
+## EXP-018: CI's `probes` job fails in under a minute, `ReadTimeoutError` from pip
+
+```
+pip._vendor.urllib3.exceptions.ReadTimeoutError: HTTPSConnectionPool(host='files.pythonhosted.org', port=443): Read timed out.
+```
+
+- **Cause:** PyPI's file host timed out while the job installed its dependencies. No probe
+  ran. The same job passed in the PR's other run (push and pull_request run separately).
+- **Resolution:** re-run only the failed job: `gh run rerun <run-id> --failed`. While any
+  job in that run is still going, this refuses with `cannot be rerun; This workflow is
+  already running`; wait for the run to finish first.
+- **Evidence:** PR #1187, 2026-12-09: the re-run passed, as did every other check.
+- **Status:** Verified.
+- **Applies when:** a job fails during dependency installation, before its own step runs.
+  A failure inside the probes themselves is a real one.
