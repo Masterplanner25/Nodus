@@ -330,8 +330,9 @@ Sandbox error at /abs/path/loop.nd: Execution step limit exceeded
 
 ## 8. Interactive debugger
 
-`nodus debug` starts an interactive session paused before the first
-instruction:
+`nodus debug` starts an interactive session paused before the program's first
+instruction. Its imports are loaded first, so an imported module's top-level code
+(a `print` in it, for example) has already run at that point:
 
 ```
 $ nodus debug script.nd

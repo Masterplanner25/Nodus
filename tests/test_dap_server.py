@@ -318,6 +318,233 @@ class DapServerTests(unittest.TestCase):
             client.request("disconnect")
 
 
+class DapImportsTests(unittest.TestCase):
+    """#1179: a program with an import can be debugged.
+
+    `launch` compiled the program with `ModuleLoader.compile_only`, which does
+    not load imports, so the first use of an imported name failed with
+    `Undefined variable` and the session ended. The program now loads through
+    `load_module_from_source`, as `nodus run` and `nodus debug` load it.
+    """
+
+    HELPER = 'print("helper loaded")\nfn twice(x) {\n    return x * 2\n}\n'
+    PROGRAM = (
+        'import "std:strings" as s\n'      # 1
+        'import "./helper.nd" as h\n'      # 2
+        'let a = s.upper("abc")\n'         # 3
+        "let b = h.twice(21)\n"            # 4
+        "print(a)\n"                       # 5
+        "print(b)\n"                       # 6
+    )
+
+    def _write(self, td: str) -> str:
+        with open(os.path.join(td, "helper.nd"), "w", encoding="utf-8") as handle:
+            handle.write(self.HELPER)
+        path = os.path.join(td, "main.nd")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(self.PROGRAM)
+        return path
+
+    @staticmethod
+    def _outputs(messages: list[dict], category: str) -> str:
+        return "".join(
+            m["body"]["output"]
+            for m in messages
+            if m["type"] == "event" and m["event"] == "output" and m["body"]["category"] == category
+        )
+
+    # closes: #1179
+    def test_program_with_imports_runs_to_completion(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td)
+            client = _Client()
+            client.request("initialize")
+            messages = client.request("launch", {"program": path})
+            launch = next(m for m in messages if m["type"] == "response")
+            self.assertTrue(launch["success"], launch)
+
+            session = client.server.session
+            session.continue_execution()
+            assert session.thread is not None
+            session.thread.join(timeout=10.0)
+            messages += client.drain()
+
+            self.assertEqual(self._outputs(messages, "stderr"), "")
+            self.assertEqual(self._outputs(messages, "stdout"), "helper loaded\nABC\n42.0\n")
+            self.assertTrue(any(m.get("event") == "terminated" for m in messages))
+            client.request("disconnect")
+
+    # closes: #1179
+    def test_breakpoint_after_imports_and_evaluate_sees_them(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td)
+            client = _Client()
+            client.request("initialize")
+            client.request("launch", {"program": path})
+            client.request("setBreakpoints", {"source": {"path": path}, "lines": [5]})
+
+            debugger = client.server.session.debugger
+            assert debugger is not None
+            previous = debugger.stop_count
+            client.request("continue")
+            self.assertTrue(debugger.wait_for_stop(previous, timeout=5.0))
+            stopped = [m for m in client.drain() if m.get("event") == "stopped"]
+            self.assertEqual(stopped[-1]["body"]["reason"], "breakpoint")
+            self.assertEqual(stopped[-1]["body"].get("line"), 5)
+
+            for expression, expected in (("a", '"ABC"'), ("b", "42.0"), ('s.lower("Q")', '"q"'), ("h.twice(5)", "10.0")):
+                messages = client.request("evaluate", {"expression": expression, "frameId": 1, "context": "repl"})
+                response = next(m for m in messages if m["type"] == "response")
+                self.assertTrue(response["success"], (expression, response))
+                self.assertEqual(response["body"]["result"], expected, expression)
+
+            client.request("disconnect")
+
+    # closes: #1179
+    def test_entry_stop_is_in_the_program_not_an_import(self):
+        # Imports run on the debug VM before the program. The entry stop used
+        # to land on the first of them (inside std:strings, no line); it now
+        # lands on the program, after every import's top level has run.
+        with tempfile.TemporaryDirectory() as td:
+            path = self._write(td)
+            client = _Client()
+            client.request("initialize")
+            messages = client.request("launch", {"program": path})
+            self.assertTrue(any(m.get("event") == "stopped" for m in messages))
+
+            session = client.server.session
+            assert session.vm is not None
+            self.assertEqual(os.path.abspath(session.vm.source_path), os.path.abspath(path))
+            self.assertEqual(self._outputs(messages, "stdout"), "helper loaded\n")
+            frames = next(m for m in client.request("stackTrace", {"threadId": 1}) if m["type"] == "response")
+            top = frames["body"]["stackFrames"][0]
+            self.assertEqual(os.path.abspath(top["source"]["path"]), os.path.abspath(path))
+            self.assertEqual(top["line"], 1)
+            client.request("disconnect")
+
+    def test_syntax_error_fails_the_launch(self):
+        # Compiling moved onto the VM thread; a program that cannot compile must
+        # still fail the launch request, as it did when launch compiled it.
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "bad.nd")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write("let x = }\n")
+            client = _Client()
+            client.request("initialize")
+            messages = client.request("launch", {"program": path})
+            launch = next(m for m in messages if m["type"] == "response")
+            self.assertFalse(launch["success"])
+            self.assertIn("Unexpected", launch.get("message", ""))
+            self.assertFalse(any(m.get("event") in ("terminated", "output") for m in messages))
+            client.request("disconnect")
+
+    def test_missing_import_fails_the_launch(self):
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "main.nd")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write('import "./nope.nd" as n\nprint(1)\n')
+            client = _Client()
+            client.request("initialize")
+            messages = client.request("launch", {"program": path})
+            launch = next(m for m in messages if m["type"] == "response")
+            self.assertFalse(launch["success"])
+            self.assertIn("nope.nd", launch.get("message", ""))
+            client.request("disconnect")
+
+
+class EntryStopSkipsImportsTests(unittest.TestCase):
+    """#1179, the sibling in `nodus debug`: its entry stop paused inside the
+    first imported module (shown as `<unknown>`), before the program."""
+
+    # closes: #1179
+    def test_debug_source_entry_stop_is_in_the_program(self):
+        from nodus.runtime.debugger import Debugger
+        from nodus.runtime.module_loader import ModuleLoader
+        from nodus.vm.vm import VM
+
+        pauses: list[tuple[str, str | None]] = []
+
+        class _Recorder(Debugger):
+            def _pause(self, vm, frame, reason):
+                pauses.append((reason, vm.source_path))
+                self.resume_continue(vm)
+
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "main.nd")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write('import "std:strings" as s\nprint(s.upper("x"))\n')
+            debugger = _Recorder(input_fn=lambda _p: "", output_fn=lambda _l: None, start_paused=True)
+            vm = VM([], {}, code_locs=[], source_path=path, debug=True, debugger=debugger)
+            loader = ModuleLoader(project_root=None, vm=vm, debugger=debugger)
+            with open(os.devnull, "w") as sink:
+                import contextlib
+
+                with contextlib.redirect_stdout(sink):
+                    loader.load_module_from_source(
+                        open(path, encoding="utf-8").read(), module_name=path, base_dir=td
+                    )
+
+        starts = [source for reason, source in pauses if reason == "start"]
+        self.assertEqual(len(starts), 1)
+        self.assertEqual(os.path.abspath(starts[0]), os.path.abspath(path))
+
+
+class CompileOnlyCallersTests(unittest.TestCase):
+    """#1179: `ModuleLoader.compile_only` compiles a module without loading its
+    imports. Running its output is the defect, twice now: the workflow rebuild
+    (`vm.py`) and the DAP launch each did it, and each failed with `Undefined
+    variable` on an imported name. Every caller is named here with the reason
+    it is safe, so a new one is a decision, not a default.
+    """
+
+    # (file, enclosing function) -> why running nothing it compiled, or running
+    # it without imports, is correct there.
+    ALLOWED = {
+        ("tooling/runner.py", "run_source"): "--dump-bytecode: disassembles, never runs",
+        ("tooling/runner.py", "disassemble_source"): "disassembles, never runs",
+        ("dap/server.py", "evaluate"): (
+            "one debug-console expression, which cannot contain an import, run "
+            "with the paused program's globals (imported names included) copied in"
+        ),
+    }
+
+    # closes: #1179
+    def test_every_compile_only_caller_is_known(self):
+        import ast
+
+        import nodus.dap.server
+
+        # The package directory, found from a module inside it: `import nodus`
+        # from the repo root resolves to the root's `nodus.py` shim, not the
+        # package, and walking its directory walks the whole checkout.
+        root = os.path.dirname(os.path.dirname(os.path.abspath(nodus.dap.server.__file__)))
+        self.assertTrue(os.path.isfile(os.path.join(root, "runtime", "module_loader.py")), root)
+        found: set[tuple[str, str]] = set()
+        for dirpath, _dirs, files in os.walk(root):
+            for name in files:
+                if not name.endswith(".py"):
+                    continue
+                path = os.path.join(dirpath, name)
+                rel = os.path.relpath(path, root).replace(os.sep, "/")
+                tree = ast.parse(open(path, encoding="utf-8").read())
+                for func in ast.walk(tree):
+                    if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        continue
+                    for node in ast.walk(func):
+                        if (
+                            isinstance(node, ast.Call)
+                            and isinstance(node.func, ast.Attribute)
+                            and node.func.attr == "compile_only"
+                            and func.name != "compile_only"
+                        ):
+                            found.add((rel, func.name))
+        self.assertTrue(found, "scanner found no compile_only callers at all")
+        unknown = {site for site in found if site not in self.ALLOWED}
+        self.assertEqual(unknown, set(), "a new compile_only caller: does it run what it compiles?")
+        self.assertNotIn(("dap/server.py", "launch"), found)
+        self.assertNotIn(("dap/server.py", "_run_vm"), found)
+
+
 class StopIsAnnouncedBeforeItIsCountedTests(unittest.TestCase):
     """#948: `wait_for_stop` returning True must mean the client has been told.
 
