@@ -4,6 +4,20 @@
 
 ### Fixes
 
+- **#1176: a `nodus dap` launch runs to the first breakpoint unless it asks for
+  `stopOnEntry`.** Every launch paused on the program's first line with reason
+  `entry`, and the adapter had no `configurationDone`, so in VS Code a launch with a
+  breakpoint stopped on line 1 and reached the breakpoint only after Continue. The
+  adapter now follows the standard handshake: it reports
+  `supportsConfigurationDoneRequest: true`, `launch` loads the program and holds it at
+  its first line, and `configurationDone` (which VS Code sends after its
+  breakpoints) starts it. `stopOnEntry: true` keeps the old pause. A client that
+  never sends `configurationDone` now leaves the program waiting. `nodus debug` is
+  unchanged: it still starts paused. **That is a row for
+  `docs/migration/what-can-stop-working.md` in the release that ships this**, so that
+  release is a minor: a DAP client that ignores `supportsConfigurationDoneRequest`
+  stops running the program.
+
 - **#1179: `nodus dap` can debug a program that imports anything.** The adapter's
   `launch` compiled the program with `ModuleLoader.compile_only`, which does not load
   imports, so the first use of an imported name failed with `Undefined variable` and the

@@ -162,8 +162,10 @@ class Debugger:
             self.started = True
             if self.start_paused:
                 frame = self._build_frame(vm, module, line, col, event="before")
-                self._pause(vm, frame, "start")
-                return
+                if self._at_entry(vm, frame):
+                    return
+                # Not stopped at entry (#1176): this instruction is checked
+                # like any other, so a breakpoint on the first line still hits.
 
         if self.skip_ip == vm.ip:
             return
@@ -226,6 +228,16 @@ class Debugger:
             depth=depth,
             ip=vm.ip,
         )
+
+    def _at_entry(self, vm, frame: DebuggerFrame) -> bool:
+        """The program is about to run its first instruction (`start_paused`).
+
+        Returns True if it paused here. `nodus debug` always does; the DAP
+        adapter waits here for `configurationDone` and pauses only when the
+        launch asked for `stopOnEntry` (#1176).
+        """
+        self._pause(vm, frame, "start")
+        return True
 
     def _pause(self, vm, frame: DebuggerFrame, reason: str) -> None:
         locals_view = get_locals(vm)

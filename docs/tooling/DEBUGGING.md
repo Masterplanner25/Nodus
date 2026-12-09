@@ -55,6 +55,7 @@ The adapter uses standard DAP `Content-Length` framing on stdin/stdout.
 
 - `initialize`
 - `launch`
+- `configurationDone` — since #1176. Starts the program `launch` prepared.
 - `disconnect`
 - `setBreakpoints`
 - `continue`
@@ -77,11 +78,19 @@ The `launch` request accepts:
 
 - `program`: path to the `.nd` file to debug
 - `projectRoot`: optional project root for runtime import resolution
+- `stopOnEntry`: `true` to pause on the program's first line (reason `entry`).
+  Without it the program runs to the first breakpoint
 
-Execution starts paused at entry so the client can register breakpoints before continuing.
-The program is loaded the way `nodus run` loads it: imports are resolved and bound, and
-each imported module's top level runs, before that entry stop. A program that does not
-compile, or whose import cannot be found, fails the `launch` request with the error.
+The adapter follows the standard handshake: `launch` prepares the program, the client
+sends its breakpoints, and `configurationDone` starts it. `initialize` reports
+`supportsConfigurationDoneRequest: true`, so VS Code sends `configurationDone` itself.
+A client that never sends it leaves the program waiting.
+
+`launch` loads the program the way `nodus run` loads it: imports are resolved and bound,
+and each imported module's top level runs, then the program waits at its first line.
+A program that does not compile, or whose import cannot be found, fails the `launch`
+request with the error. Through 6.4.0 every launch paused at entry, whatever it asked
+for, so VS Code stopped on line 1 before the first breakpoint (#1176).
 Through 6.4.0 the adapter compiled the program alone, so any program with an import
 failed at the first use of an imported name with `Undefined variable` (#1179).
 
@@ -108,7 +117,8 @@ registers the `nodus` debug type and starts `nodus dap` itself, using the
       "type": "nodus",
       "request": "launch",
       "name": "Debug Nodus File",
-      "program": "${file}"
+      "program": "${file}",
+      "stopOnEntry": false
     }
   ]
 }
@@ -129,9 +139,7 @@ For another client that starts a stdio adapter from a command:
 ## Current Limitations
 
 - The adapter is single-session and single-threaded.
-- Any request not listed under Supported Requests, `threads` and
-  `configurationDone` included, gets an error response reading
-  `Unsupported command: <name>`. `initialize` reports
-  `supportsConfigurationDoneRequest: false`.
+- Any request not listed under Supported Requests, `threads` included, gets an error
+  response reading `Unsupported command: <name>`.
 - Variable inspection is shallow; values are rendered to strings and are not yet expandable.
 - Exception stop events and richer launch/attach flows are not implemented yet.

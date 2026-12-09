@@ -49,9 +49,10 @@ def _write_message(stream: BinaryIO, payload: dict) -> None:
     stream.flush()
 
 
-# How long `launch` waits for the entry stop. The program is compiled, and its
-# imports loaded and run, on the VM thread before that stop (#1179); a program
-# whose imports take longer still launches, and stops when it gets there.
+# How long `launch` waits for the program to reach its first instruction, and
+# `configurationDone` for a `stopOnEntry` stop. The program is compiled, and its
+# imports loaded and run, on the VM thread before then (#1179); a program whose
+# imports take longer still launches, and halts when it gets there.
 _LAUNCH_TIMEOUT_S = 30.0
 
 
@@ -105,9 +106,13 @@ class _ProtocolWriter(io.TextIOBase):
 
 
 class ProgrammaticDebugger(Debugger):
-    def __init__(self, session: "DebugSession"):
+    def __init__(self, session: "DebugSession", *, stop_on_entry: bool = False):
+        # start_paused: the program always halts at its first instruction, the
+        # gate `configurationDone` opens (#1176). Whether that halt is a visible
+        # `entry` stop is `stop_on_entry`.
         super().__init__(input_fn=lambda _prompt: "", output_fn=lambda _line: None, start_paused=True)
         self.session = session
+        self.stop_on_entry = stop_on_entry
         self.condition = threading.Condition()
         self.current_vm = None
         self.stop_count = 0
@@ -115,6 +120,34 @@ class ProgrammaticDebugger(Debugger):
         self.last_reason: str | None = None
         self.last_pause_state: PauseState | None = None
         self.waiting = False
+        # #1176: set when the program reaches its first instruction (imports
+        # loaded, nothing of its own run yet), and when the client has sent
+        # `configurationDone`, after which the program may start.
+        self.at_gate = False
+        self.configured = False
+
+    def _at_entry(self, vm, frame) -> bool:
+        with self.condition:
+            self.at_gate = True
+            self.condition.notify_all()
+            while not self.configured and not self.terminated:
+                self.condition.wait()
+            if self.terminated:
+                raise DebuggerQuit()
+        if self.stop_on_entry:
+            self._pause(vm, frame, "start")
+            return True
+        return False
+
+    def open_gate(self) -> None:
+        with self.condition:
+            self.configured = True
+            self.condition.notify_all()
+
+    def wait_for_gate(self, timeout: float) -> bool:
+        """True once the program waits at its first instruction, or has ended."""
+        with self.condition:
+            return self.condition.wait_for(lambda: self.at_gate or self.terminated, timeout)
 
     def _pause(self, vm, frame, reason: str) -> None:
         locals_view = self.session.get_locals(vm)
@@ -225,7 +258,10 @@ class DebugSession:
         project_root = _resolve_project_root(params)
         with open(program, "r", encoding="utf-8") as handle:
             source = handle.read()
-        debugger = ProgrammaticDebugger(self)
+        # #1176: pause at entry only when asked. VS Code sends `stopOnEntry`
+        # from the launch configuration; without it a launch runs to the first
+        # breakpoint, as a launch does in every other adapter.
+        debugger = ProgrammaticDebugger(self, stop_on_entry=params.get("stopOnEntry") is True)
         for path, lines in self.breakpoint_lines.items():
             for line in lines:
                 debugger.set_breakpoint(path, line)
@@ -255,9 +291,11 @@ class DebugSession:
         self._launch_error = None
         self.thread = threading.Thread(target=self._run_vm, name="nodus-dap", daemon=True)
         self.thread.start()
-        # Compiling now happens on the VM thread, so wait for the entry stop (or
-        # for a failure before it) longer than the bare-VM start used to need.
-        debugger.wait_for_stop(0, timeout=_LAUNCH_TIMEOUT_S)
+        # The thread compiles the program and loads its imports, then halts at
+        # the program's first instruction until `configurationDone` (#1176).
+        # Wait for that halt, or for a failure before it, so a program that
+        # cannot start fails this request rather than a later one.
+        debugger.wait_for_gate(timeout=_LAUNCH_TIMEOUT_S)
         with debugger.condition:
             self._launching = False
             error = self._launch_error
@@ -284,7 +322,7 @@ class DebugSession:
             pass
         except Exception as err:
             with self.debugger.condition:
-                if self._launching and self.debugger.stop_count == 0:
+                if self._launching and not self.debugger.at_gate:
                     self._launch_error = err
                     launch_failed = True
             if not launch_failed:
@@ -293,6 +331,18 @@ class DebugSession:
             self.debugger.mark_terminated()
             if not launch_failed:
                 self._send_terminated()
+
+    def configuration_done(self) -> None:
+        """The client has sent its breakpoints: let the program run (#1176).
+
+        With `stopOnEntry`, wait for the entry stop, as `launch` used to.
+        """
+        if self.debugger is None:
+            raise ValueError("configurationDone before launch")
+        previous = self.debugger.stop_count
+        self.debugger.open_gate()
+        if self.debugger.stop_on_entry:
+            self.debugger.wait_for_stop(previous, timeout=_LAUNCH_TIMEOUT_S)
 
     def _send_terminated(self) -> None:
         if self._terminated_sent:
@@ -571,7 +621,8 @@ class DebugAdapterServer:
                     request_seq,
                     command,
                     {
-                        "supportsConfigurationDoneRequest": False,
+                        # #1176: `launch` prepares, `configurationDone` runs.
+                        "supportsConfigurationDoneRequest": True,
                         "supportsPauseRequest": True,
                         "supportsStepInTargetsRequest": False,
                     },
@@ -580,6 +631,10 @@ class DebugAdapterServer:
                 return False
             if command == "launch":
                 self.session.launch(arguments)
+                self.send_response(request_seq, command, {})
+                return False
+            if command == "configurationDone":
+                self.session.configuration_done()
                 self.send_response(request_seq, command, {})
                 return False
             if command == "disconnect":

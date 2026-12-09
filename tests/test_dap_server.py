@@ -76,7 +76,7 @@ class DapServerTests(unittest.TestCase):
             debugger = client.server.session.debugger
             assert debugger is not None
             previous = debugger.stop_count
-            client.request("continue")
+            client.request("configurationDone")
             self.assertTrue(debugger.wait_for_stop(previous, timeout=1.0))
             messages = client.drain()
 
@@ -95,7 +95,8 @@ class DapServerTests(unittest.TestCase):
 
             client = _Client()
             client.request("initialize")
-            client.request("launch", {"program": path})
+            client.request("launch", {"program": path, "stopOnEntry": True})
+            client.request("configurationDone")
 
             debugger = client.server.session.debugger
             assert debugger is not None
@@ -130,7 +131,7 @@ class DapServerTests(unittest.TestCase):
             debugger = client.server.session.debugger
             assert debugger is not None
             previous = debugger.stop_count
-            client.request("continue")
+            client.request("configurationDone")
             self.assertTrue(debugger.wait_for_stop(previous, timeout=1.0))
             client.drain()
 
@@ -173,7 +174,7 @@ class DapServerTests(unittest.TestCase):
             debugger = client.server.session.debugger
             assert debugger is not None
             previous = debugger.stop_count
-            client.request("continue")
+            client.request("configurationDone")
             self.assertTrue(debugger.wait_for_stop(previous, timeout=1.0))
             client.drain()
 
@@ -195,7 +196,8 @@ class DapServerTests(unittest.TestCase):
 
             client = _Client()
             client.request("initialize")
-            client.request("launch", {"program": path})
+            client.request("launch", {"program": path, "stopOnEntry": True})
+            client.request("configurationDone")
 
             debugger = client.server.session.debugger
             assert debugger is not None
@@ -219,7 +221,8 @@ class DapServerTests(unittest.TestCase):
 
             client = _Client()
             client.request("initialize")
-            client.request("launch", {"program": path})
+            client.request("launch", {"program": path, "stopOnEntry": True})
+            client.request("configurationDone")
 
             debugger = client.server.session.debugger
             assert debugger is not None
@@ -259,7 +262,7 @@ class DapServerTests(unittest.TestCase):
             debugger = client.server.session.debugger
             assert debugger is not None
             previous = debugger.stop_count
-            client.request("continue")
+            client.request("configurationDone")
             self.assertTrue(debugger.wait_for_stop(previous, timeout=1.0))
             client.drain()
 
@@ -293,7 +296,7 @@ class DapServerTests(unittest.TestCase):
             debugger = client.server.session.debugger
             assert debugger is not None
             previous = debugger.stop_count
-            client.request("continue")
+            client.request("configurationDone")
             self.assertTrue(debugger.wait_for_stop(previous, timeout=1.0))
             client.drain()
 
@@ -364,7 +367,7 @@ class DapImportsTests(unittest.TestCase):
             self.assertTrue(launch["success"], launch)
 
             session = client.server.session
-            session.continue_execution()
+            messages += client.request("configurationDone")
             assert session.thread is not None
             session.thread.join(timeout=10.0)
             messages += client.drain()
@@ -386,7 +389,7 @@ class DapImportsTests(unittest.TestCase):
             debugger = client.server.session.debugger
             assert debugger is not None
             previous = debugger.stop_count
-            client.request("continue")
+            client.request("configurationDone")
             self.assertTrue(debugger.wait_for_stop(previous, timeout=5.0))
             stopped = [m for m in client.drain() if m.get("event") == "stopped"]
             self.assertEqual(stopped[-1]["body"]["reason"], "breakpoint")
@@ -409,7 +412,8 @@ class DapImportsTests(unittest.TestCase):
             path = self._write(td)
             client = _Client()
             client.request("initialize")
-            messages = client.request("launch", {"program": path})
+            messages = client.request("launch", {"program": path, "stopOnEntry": True})
+            messages += client.request("configurationDone")
             self.assertTrue(any(m.get("event") == "stopped" for m in messages))
 
             session = client.server.session
@@ -487,6 +491,157 @@ class EntryStopSkipsImportsTests(unittest.TestCase):
         starts = [source for reason, source in pauses if reason == "start"]
         self.assertEqual(len(starts), 1)
         self.assertEqual(os.path.abspath(starts[0]), os.path.abspath(path))
+
+
+class StopOnEntryTests(unittest.TestCase):
+    """#1176: a launch runs to the first breakpoint unless it asks for
+    `stopOnEntry`.
+
+    The adapter paused at entry on every launch and had no `configurationDone`,
+    so VS Code (which sends breakpoints after `launch`) stopped on line 1 with
+    reason `entry` and reached the breakpoint only after Continue. Now `launch`
+    prepares the program, `configurationDone` runs it, and the entry stop
+    happens only with `stopOnEntry: true`.
+    """
+
+    PROGRAM = 'print("one")\nlet total = 1 + 2\nprint("total is \\(total)")\n'
+
+    def _launch(self, td: str, **extra) -> tuple["_Client", str, list[dict]]:
+        path = os.path.join(td, "main.nd")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(self.PROGRAM)
+        client = _Client()
+        client.request("initialize")
+        messages = client.request("launch", {"program": path, **extra})
+        self.assertTrue(next(m for m in messages if m["type"] == "response")["success"])
+        return client, path, messages
+
+    @staticmethod
+    def _stops(messages: list[dict]) -> list[dict]:
+        return [m["body"] for m in messages if m.get("event") == "stopped"]
+
+    @staticmethod
+    def _stdout(messages: list[dict]) -> str:
+        return "".join(
+            m["body"]["output"] for m in messages
+            if m.get("event") == "output" and m["body"]["category"] == "stdout"
+        )
+
+    def test_configuration_done_is_supported(self):
+        response = next(m for m in _Client().request("initialize") if m["type"] == "response")
+        self.assertTrue(response["body"]["supportsConfigurationDoneRequest"])
+
+    # closes: #1176
+    def test_launch_runs_to_the_first_breakpoint_without_an_entry_stop(self):
+        with tempfile.TemporaryDirectory() as td:
+            client, path, messages = self._launch(td)
+            messages += client.request("setBreakpoints", {"source": {"path": path}, "lines": [2]})
+            debugger = client.server.session.debugger
+            assert debugger is not None
+            messages += client.request("configurationDone")
+            self.assertTrue(debugger.wait_for_stop(0, timeout=5.0))
+            messages += client.drain()
+
+            stops = self._stops(messages)
+            self.assertEqual([s["reason"] for s in stops], ["breakpoint"])
+            self.assertEqual(stops[0].get("line"), 2)
+            self.assertEqual(self._stdout(messages), "one\n")
+            client.request("disconnect")
+
+    # closes: #1176
+    def test_launch_without_breakpoints_runs_to_the_end(self):
+        with tempfile.TemporaryDirectory() as td:
+            client, _path, messages = self._launch(td)
+            session = client.server.session
+            messages += client.request("configurationDone")
+            assert session.thread is not None
+            session.thread.join(timeout=10.0)
+            messages += client.drain()
+
+            self.assertEqual(self._stops(messages), [])
+            self.assertEqual(self._stdout(messages), "one\ntotal is 3.0\n")
+            self.assertTrue(any(m.get("event") == "terminated" for m in messages))
+            client.request("disconnect")
+
+    # closes: #1176
+    def test_a_breakpoint_on_the_first_line_still_hits(self):
+        # The first instruction is where the entry gate is; without an entry
+        # stop it must still be checked for a breakpoint.
+        with tempfile.TemporaryDirectory() as td:
+            client, path, messages = self._launch(td)
+            client.request("setBreakpoints", {"source": {"path": path}, "lines": [1]})
+            debugger = client.server.session.debugger
+            assert debugger is not None
+            messages += client.request("configurationDone")
+            self.assertTrue(debugger.wait_for_stop(0, timeout=5.0))
+            messages += client.drain()
+
+            stops = self._stops(messages)
+            self.assertEqual([s["reason"] for s in stops], ["breakpoint"])
+            self.assertEqual(stops[0].get("line"), 1)
+            self.assertEqual(self._stdout(messages), "")
+            client.request("disconnect")
+
+    # closes: #1176
+    def test_nothing_of_the_program_runs_before_configuration_done(self):
+        with tempfile.TemporaryDirectory() as td:
+            client, _path, messages = self._launch(td)
+            session = client.server.session
+            assert session.thread is not None and session.debugger is not None
+            self.assertTrue(session.debugger.at_gate)
+            self.assertTrue(session.thread.is_alive())
+            messages += client.drain()
+            self.assertEqual(self._stdout(messages), "")
+            self.assertEqual(self._stops(messages), [])
+            client.request("disconnect")
+            session.thread.join(timeout=5.0)
+            self.assertFalse(session.thread.is_alive(), "disconnect before configurationDone left the VM thread waiting")
+
+    # closes: #1176
+    def test_the_entry_instruction_is_checked_for_a_breakpoint_when_not_stopping(self):
+        # In a compiled program the first instruction carries no line (which is
+        # why the test above stops on line 1's second instruction), so this
+        # drives `Debugger.before_instruction` directly with a first
+        # instruction that has one. Declining the entry stop must fall through
+        # to the breakpoint check rather than return.
+        from types import SimpleNamespace
+
+        from nodus.runtime.debugger import Debugger
+
+        pauses: list[tuple[str, int]] = []
+
+        class _NoEntryStop(Debugger):
+            def _at_entry(self, vm, frame):
+                return False
+
+            def _pause(self, vm, frame, reason):
+                pauses.append((reason, vm.ip))
+
+        vm = SimpleNamespace(
+            ip=0,
+            frames=[],
+            scheduler=SimpleNamespace(running_import=False),
+            current_loc=lambda: ("main.nd", 1, 1),
+            current_locals=lambda: {},
+        )
+        debugger = _NoEntryStop(start_paused=True)
+        debugger.set_breakpoint("main.nd", 1)
+        debugger.before_instruction(vm, ("NOP",))
+        self.assertEqual(pauses, [("breakpoint", 0)])
+
+    def test_stop_on_entry_pauses_on_the_first_line(self):
+        # The behaviour every launch had before #1176, now on request.
+        with tempfile.TemporaryDirectory() as td:
+            client, path, messages = self._launch(td, stopOnEntry=True)
+            messages += client.request("configurationDone")
+            stops = self._stops(messages)
+            self.assertEqual([s["reason"] for s in stops], ["entry"])
+            frames = next(m for m in client.request("stackTrace", {"threadId": 1}) if m["type"] == "response")
+            top = frames["body"]["stackFrames"][0]
+            self.assertEqual(os.path.abspath(top["source"]["path"]), os.path.abspath(path))
+            self.assertEqual(top["line"], 1)
+            self.assertEqual(self._stdout(messages), "")
+            client.request("disconnect")
 
 
 class CompileOnlyCallersTests(unittest.TestCase):
@@ -572,7 +727,8 @@ class StopIsAnnouncedBeforeItIsCountedTests(unittest.TestCase):
                 announce(reason, state)
 
             session.on_paused = recording_on_paused
-            client.request("launch", {"program": path})
+            client.request("launch", {"program": path, "stopOnEntry": True})
+            client.request("configurationDone")
             previous = session.debugger.stop_count
             client.request("stepIn")
             self.assertTrue(session.debugger.wait_for_stop(previous, timeout=5.0))
