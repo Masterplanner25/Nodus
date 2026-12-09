@@ -336,8 +336,8 @@ summary.
   of those breaks the kernel with no public API changed. Gate 10a runs its suite.
 - **Cells load the way `nodus run` loads a file** (nodus-jupyter#7, fixed in 0.1.1).
   Through 0.1.0 the kernel compiled with `ModuleLoader.compile_only`, which never binds
-  imports, so no import worked in a notebook. `nodus dap` still has the same defect
-  (#1179).
+  imports, so no import worked in a notebook. `nodus dap` had the same defect through
+  6.4.0 (#1179).
 - **The kernel sets the call-depth cap itself** (`max_frames = MAX_STACK_DEPTH`,
   nodus-jupyter#1). A `VM` defaults to it since 5.0.3, but the kernel's floor admits
   4.x, where it was uncapped. There is no step limit or deadline, by the maintainer's

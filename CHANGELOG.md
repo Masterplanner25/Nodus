@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1179: `nodus dap` can debug a program that imports anything.** The adapter's
+  `launch` compiled the program with `ModuleLoader.compile_only`, which does not load
+  imports, so the first use of an imported name failed with `Undefined variable` and the
+  session ended; in VS Code, Debug File failed on any file with an import. The program
+  now loads through `load_module_from_source`, as `nodus run` and `nodus debug` load it:
+  imports are bound, breakpoints after them stop, and the debug console can evaluate
+  imported names. A program that does not compile, or whose import is missing, still
+  fails the `launch` request. **The sibling in `nodus debug`:** its entry stop paused on
+  the first imported module's first instruction (shown as `<unknown>`), before the
+  program. The entry stop now waits for the program's own code, using the loader's
+  record of whether an import is running (`running_import`, #1021); an imported
+  module's top-level code has run by then.
+
 ## [6.4.0] - 2026-12-06
 
 ### Fixes

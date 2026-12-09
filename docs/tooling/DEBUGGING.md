@@ -17,8 +17,10 @@ Run:
 nodus debug script.nd
 ```
 
-The interactive debugger starts paused before the first instruction, at a
-`(nodusdb)` prompt.
+The interactive debugger starts paused before the program's first instruction,
+at a `(nodusdb)` prompt. Imports load first, and an imported module's top-level
+code runs before that stop. Through 6.4.0 the stop came on the first imported
+module's first instruction instead (#1179).
 
 Supported commands:
 
@@ -77,6 +79,11 @@ The `launch` request accepts:
 - `projectRoot`: optional project root for runtime import resolution
 
 Execution starts paused at entry so the client can register breakpoints before continuing.
+The program is loaded the way `nodus run` loads it: imports are resolved and bound, and
+each imported module's top level runs, before that entry stop. A program that does not
+compile, or whose import cannot be found, fails the `launch` request with the error.
+Through 6.4.0 the adapter compiled the program alone, so any program with an import
+failed at the first use of an imported name with `Undefined variable` (#1179).
 
 ### Data Exposed To Editors
 

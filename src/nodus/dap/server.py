@@ -49,6 +49,12 @@ def _write_message(stream: BinaryIO, payload: dict) -> None:
     stream.flush()
 
 
+# How long `launch` waits for the entry stop. The program is compiled, and its
+# imports loaded and run, on the VM thread before that stop (#1179); a program
+# whose imports take longer still launches, and stops when it gets there.
+_LAUNCH_TIMEOUT_S = 30.0
+
+
 def _resolve_program_path(params: dict) -> str:
     program = params.get("program")
     if not isinstance(program, str) or not program.strip():
@@ -207,6 +213,10 @@ class DebugSession:
         self.scope_handles: dict[int, _FrameScope] = {}
         self.next_scope_handle = 1
         self._terminated_sent = False
+        self._loader: ModuleLoader | None = None
+        self._source = ""
+        self._launching = False
+        self._launch_error: Exception | None = None
 
     def launch(self, params: dict) -> None:
         program = _resolve_program_path(params)
@@ -227,37 +237,62 @@ class DebugSession:
             debug=True,
             debugger=debugger,
         )
+        # #1179: the program is loaded the way `nodus run` and `nodus debug`
+        # load it, by `load_module_from_source` on the VM thread (`_run_vm`).
+        # That loads each import and binds its names before the program runs.
+        # This used `compile_only` + `reset_program`, which compiles the
+        # program alone: every imported name was undefined, so no program with
+        # an import could be debugged.
         loader = ModuleLoader(project_root=project_root, vm=vm, debugger=debugger)
-        bytecode, functions, code_locs = loader.compile_only(
-            source,
-            module_name=program,
-            base_dir=os.path.dirname(os.path.abspath(program)) if program else os.getcwd(),
-        )
-        vm.reset_program(bytecode, functions, code_locs=code_locs, source_path=program)
         vm.source_code = source
         self.program = program
         self.project_root = project_root
         self.vm = vm
         self.debugger = debugger
+        self._loader = loader
+        self._source = source
+        self._launching = True
+        self._launch_error = None
         self.thread = threading.Thread(target=self._run_vm, name="nodus-dap", daemon=True)
         self.thread.start()
-        debugger.wait_for_stop(0, timeout=1.0)
+        # Compiling now happens on the VM thread, so wait for the entry stop (or
+        # for a failure before it) longer than the bare-VM start used to need.
+        debugger.wait_for_stop(0, timeout=_LAUNCH_TIMEOUT_S)
+        with debugger.condition:
+            self._launching = False
+            error = self._launch_error
+        if error is not None:
+            # A compile error, a missing import or an import that failed at its
+            # top level: the program never started, so the launch fails, as a
+            # compile error in `launch` always made it.
+            raise error
 
     def _run_vm(self) -> None:
-        if self.vm is None or self.debugger is None:
+        if self.vm is None or self.debugger is None or self._loader is None or self.program is None:
             return
         stdout_proxy = _ProtocolWriter(self, "stdout")
         stderr_proxy = _ProtocolWriter(self, "stderr")
+        launch_failed = False
         try:
             with redirect_stdout(stdout_proxy), redirect_stderr(stderr_proxy):
-                self.vm.run()
+                self._loader.load_module_from_source(
+                    self._source,
+                    module_name=self.program,
+                    base_dir=os.path.dirname(self.program),
+                )
         except DebuggerQuit:
             pass
         except Exception as err:
-            self.server.send_event("output", {"category": "stderr", "output": f"{format_error_payload({'message': str(err)})}\n"})
+            with self.debugger.condition:
+                if self._launching and self.debugger.stop_count == 0:
+                    self._launch_error = err
+                    launch_failed = True
+            if not launch_failed:
+                self.server.send_event("output", {"category": "stderr", "output": f"{format_error_payload({'message': str(err)})}\n"})
         finally:
             self.debugger.mark_terminated()
-            self._send_terminated()
+            if not launch_failed:
+                self._send_terminated()
 
     def _send_terminated(self) -> None:
         if self._terminated_sent:

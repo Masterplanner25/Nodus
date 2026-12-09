@@ -153,7 +153,12 @@ class Debugger:
         if self.breakpoint_latch != (module, line):
             self.breakpoint_latch = None
 
-        if not self.started:
+        # #1179: the entry stop belongs on the program's first instruction. An
+        # import's top level runs on this VM first (ModuleLoader executes each
+        # import before the module that imports it), and stopping there paused
+        # inside e.g. std:strings, with no line to show. `running_import` is the
+        # loader's own answer to "is this an import or the program" (#1021).
+        if not self.started and not vm.scheduler.running_import:
             self.started = True
             if self.start_paused:
                 frame = self._build_frame(vm, module, line, col, event="before")
