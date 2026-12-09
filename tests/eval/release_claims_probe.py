@@ -5090,6 +5090,162 @@ def probe_no_stale_6_3_0_current(repo: Path):
     return "no document still calls 6.3.0 the current release"
 
 
+class _DapProbeClient:
+    """Speaks DAP to an in-process `DebugAdapterServer`, the way the tests do."""
+
+    def __init__(self):
+        import io
+
+        from nodus.dap.server import DebugAdapterServer
+
+        self.output = io.BytesIO()
+        self.server = DebugAdapterServer(io.BytesIO(), self.output)
+        self.seq = 1
+        self.offset = 0
+
+    def request(self, command: str, arguments: dict | None = None) -> list[dict]:
+        self.server.handle_message(
+            {"seq": self.seq, "type": "request", "command": command, "arguments": arguments or {}}
+        )
+        self.seq += 1
+        return self.drain()
+
+    def drain(self) -> list[dict]:
+        import json
+
+        data = self.output.getvalue()[self.offset:]
+        self.offset = len(self.output.getvalue())
+        messages = []
+        while data:
+            header, _, rest = data.partition(b"\r\n\r\n")
+            length = int(header.split(b":")[1])
+            messages.append(json.loads(rest[:length]))
+            data = rest[length:]
+        return messages
+
+
+def _dap_stdout(messages: list[dict]) -> str:
+    return "".join(
+        m["body"]["output"] for m in messages
+        if m.get("event") == "output" and m["body"].get("category") == "stdout"
+    )
+
+
+@probe("6.5.0: nodus dap debugs a program with imports (#1179)")
+def probe_650_dap_imports():
+    import os
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        with open(os.path.join(td, "helper.nd"), "w", encoding="utf-8") as fh:
+            fh.write("fn twice(x) {\n    return x * 2\n}\n")
+        path = os.path.join(td, "main.nd")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write('import "std:strings" as s\nimport "./helper.nd" as h\n'
+                     'print(s.upper("abc"))\nprint(h.twice(21))\n')
+        client = _DapProbeClient()
+        client.request("initialize")
+        messages = client.request("launch", {"program": path})
+        launch = next(m for m in messages if m["type"] == "response")
+        assert launch["success"], launch.get("message")
+        messages += client.request("configurationDone")
+        thread = client.server.session.thread
+        assert thread is not None
+        thread.join(timeout=30.0)
+        messages += client.drain()
+        client.request("disconnect")
+    errors = "".join(m["body"]["output"] for m in messages
+                     if m.get("event") == "output" and m["body"].get("category") == "stderr")
+    assert not errors, f"the debugged program failed: {errors.strip()}"
+    assert _dap_stdout(messages) == "ABC\n42.0\n", repr(_dap_stdout(messages))
+    return "a stdlib and a local import are bound; the program prints ABC and 42.0"
+
+
+@probe("6.5.0: a nodus dap launch runs to the first breakpoint; stopOnEntry pauses (#1176)")
+def probe_650_dap_stop_on_entry():
+    import os
+    import tempfile
+
+    init = next(m for m in _DapProbeClient().request("initialize") if m["type"] == "response")
+    assert init["body"].get("supportsConfigurationDoneRequest") is True, init["body"]
+
+    def first_stop(td: str, **launch_args) -> dict:
+        path = os.path.join(td, "p.nd")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write('print("one")\nlet t = 1 + 2\nprint(t)\n')
+        client = _DapProbeClient()
+        client.request("initialize")
+        client.request("launch", {"program": path, **launch_args})
+        client.request("setBreakpoints", {"source": {"path": path}, "lines": [2]})
+        debugger = client.server.session.debugger
+        # The stop can be announced while configurationDone is answered, so
+        # keep that request's messages as well as what arrives after.
+        messages = client.request("configurationDone")
+        assert debugger.wait_for_stop(0, timeout=30.0), "no stop at all"
+        messages += client.drain()
+        stops = [m["body"] for m in messages if m.get("event") == "stopped"]
+        client.request("disconnect")
+        assert stops, "no stopped event"
+        return stops[0]
+
+    with tempfile.TemporaryDirectory() as td:
+        plain = first_stop(td)
+        entry = first_stop(td, stopOnEntry=True)
+    assert plain["reason"] == "breakpoint" and plain.get("line") == 2, f"without stopOnEntry: {plain}"
+    assert entry["reason"] == "entry", f"with stopOnEntry: {entry}"
+    return "configurationDone is supported; first stop is the line-2 breakpoint, or entry when asked"
+
+
+@probe("6.5.0: documented --time-limit values are seconds (#1177)")
+def probe_650_time_limit_seconds(repo: Path):
+    import re
+
+    from nodus.cli.cli import _parse_time_limit
+
+    assert _parse_time_limit({"--time-limit": "5"}) == 5000, "the flag no longer takes seconds"
+    pattern = re.compile(r"--time-limit[ =](\d+)(?![\d.])")
+    offenders = []
+    for base in ("skills", "examples"):
+        for path in sorted((repo / base).rglob("*")):
+            if path.suffix not in {".md", ".nd", ".skill"} or not path.is_file():
+                continue
+            for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if any(int(v) >= 1000 for v in pattern.findall(line)):
+                    offenders.append(f"{path.relative_to(repo).as_posix()}:{i}")
+    assert not offenders, f"millisecond-looking --time-limit: {', '.join(offenders)}"
+    return "the flag takes seconds, and no skill or example gives milliseconds"
+
+
+@probe("README names the 6.5.0 surface")
+def probe_readme_names_650_surface(repo: Path):
+    text = _release_prose(repo, "6.5.0")
+    missing = [n for n in ("6.5.0", "nodus dap", "configurationDone", "stopOnEntry") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.5.0 surface appears in the README"
+
+
+@probe("no stale '6.4.0 is current' claim survives")
+def probe_no_stale_6_4_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.4\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.4\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.4.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.4.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5419,6 +5575,11 @@ def main() -> int:
     probe_640_integer_whole_number()
     probe_readme_names_640_surface(args.repo)
     probe_no_stale_6_3_0_current(args.repo)
+    probe_650_dap_imports()
+    probe_650_dap_stop_on_entry()
+    probe_650_time_limit_seconds(args.repo)
+    probe_readme_names_650_surface(args.repo)
+    probe_no_stale_6_4_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

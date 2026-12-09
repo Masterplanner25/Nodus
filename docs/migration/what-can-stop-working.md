@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2026-12-06, against 6.4.0. Releases append to this file; it
+**Last reviewed:** 2026-12-08, against 6.5.0. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -68,6 +68,8 @@ Newest first. "Intended" means the old behaviour was the defect.
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.5.0 | a `nodus dap` client that never sends `configurationDone` gets no run: the program is held at its first line after `launch` (#1176) | intended: every launch paused at entry whatever it asked for, so VS Code stopped on line 1 before the first breakpoint. The adapter reports `supportsConfigurationDoneRequest: true`; send `configurationDone` after `setBreakpoints`, as VS Code does. Pass `"stopOnEntry": true` in `launch` for the old pause on line 1 |
+| 6.5.0 | `nodus debug` on a program with an import: the first pause is on the program's first line, after each imported module's top-level code has run, so that code can no longer be stepped through from the start (#1179) | intended: the first pause came inside the first imported module, shown as `<unknown>`. Debug the imported file itself to step through its top level |
 | 6.4.0 | a syscall whose payload is neither a map nor a record (`nil`, a list, a string, a number) returns an error envelope, "Syscall payload must be a map or record, got nil" (#1167) | intended: it ran as if given `{}`, so a record payload lost its fields and a wrong one went unnoticed. Pass `{}` to a syscall that takes no fields. A record payload (`{key: "a"}`) now works |
 | 6.4.0 | with `extensions=` leaving out `"tool"`, a tool the host registered with `runtime.tool_registry.register(...)` is absent from the guest's `tool_list`; `tool_has` is `false`, `tool_lookup` and `tool_unregister` report it not registered, and a guest `tool_register` of its name is refused without details (#1164) | intended: the guest could read the host's tool names, descriptions and schemas, and remove the tool for the run. Add `"tool"` to `extensions=` if the guest should see them. The host's own `runtime.tool_registry` view is unchanged |
 | 6.4.0 | a tool record a guest receives (`tool_lookup`, `tool_list`, `tool_register`, `tool_unregister`) has no `handler` field, for guest and host tools alike (#1164) | intended: a host tool's record printed the host's Python function and its address. Call a tool with `tool_invoke(name, args)` |

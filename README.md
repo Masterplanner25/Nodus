@@ -27,12 +27,12 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.4.0 fixes the boundary between Nodus code and its host.
-With `extensions=` leaving out `"tool"`, a guest can no longer list or describe
-the host's tools; a syscall reads a record payload (`{key: "a"}`) instead of
-emptying it; a schema's `"integer"` accepts a whole number written in Nodus; and
-`nodus serve` gives a resumed run a fresh deadline. Three of these change what a
-guest sees, so read
+**Recent:** 6.5.0 fixes the debugger. `nodus dap`, which the VS Code extension
+uses, can debug a program that imports anything (every imported name used to be
+undefined), and a launch runs to the first breakpoint instead of stopping on line 1:
+the adapter now waits for `configurationDone`, and pauses at entry only with
+`stopOnEntry`. A debugger client that never sends `configurationDone` is the one
+setup this changes, so read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
