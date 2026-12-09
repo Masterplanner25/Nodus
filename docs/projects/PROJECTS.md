@@ -55,7 +55,7 @@ synchronous in-step retry via `while + try/catch`. 12 unit tests using `std:test
 ```powershell
 pip install "nodus-lang[retry]" nodus-circuit-breaker
 cd C:\dev\nodus-sentinel
-nodus run --time-limit 30000 src/main.nd
+nodus run --time-limit 30 src/main.nd    # seconds
 nodus test .
 ```
 

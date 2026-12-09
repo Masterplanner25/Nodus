@@ -722,7 +722,7 @@ print(results)   // ["a", "b"]
 **Coroutine statuses:** `"created"`, `"running"`, `"suspended"`, `"finished"`
 
 **Execution deadline:** default 200ms wall-clock including sleep time.
-For long-running tasks: `nodus run --time-limit 5000 script.nd`
+For long-running tasks: `nodus run --time-limit 5 script.nd` (the value is seconds)
 
 ---
 
@@ -1656,7 +1656,7 @@ run_loop()
 **Context:** Long-running coroutine or workflow with cooperative sleep.
 **Meaning:** The default 200ms wall-clock deadline was hit. Cooperative sleep counts
 against the deadline even when the script is not using CPU.
-**Fix class:** TIME-LIMIT — use `nodus run --time-limit 5000 script.nd`.
+**Fix class:** TIME-LIMIT — use `nodus run --time-limit 5 script.nd` (seconds).
 For embedded use: `NodusRuntime(timeout_ms=None)` to disable the deadline entirely.
 
 ### Workflow status is `"retry_scheduled"` — never completes
@@ -2126,8 +2126,8 @@ nodus check my_script.nd
 # Format
 nodus fmt my_script.nd
 
-# With a longer time limit (overrides 200ms default)
-nodus run --time-limit 5000 my_script.nd
+# With a longer time limit, in seconds (overrides the 200ms default)
+nodus run --time-limit 5 my_script.nd
 
 # Sandbox filesystem access
 nodus run --allow-paths /data,/tmp my_script.nd
