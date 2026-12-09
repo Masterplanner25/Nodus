@@ -30,9 +30,14 @@ _MS_LOOKING = 1000
 
 
 def _tracked_docs() -> list[Path]:
-    listed = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
-    ).stdout.splitlines()
+    if (ROOT / ".git").exists():
+        listed = subprocess.run(
+            ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+        ).stdout.splitlines()
+    else:
+        # `nodus_gate --closed-issues --installed` runs this from a copy of the
+        # tracked tree with no `.git` in it, so every file there is tracked.
+        listed = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file()]
     return [
         ROOT / rel
         for rel in listed
