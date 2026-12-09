@@ -324,7 +324,27 @@ notebooks.
 pip install nodus-jupyter && python -m nodus_jupyter install
 ```
 
-Its unit tests require `ipykernel` installed.
+**The repo's own `CLAUDE.md` is the authority for working in it.** This section is the
+summary.
+
+- **CI and protection (2026-12-08).** One `test` job: ruff, the suite on 3.10-3.13 and
+  again at the `nodus-lang==4.0.0` floor, build plus `twine check`, then `live_test.py`
+  driving a real kernel from the built wheel. `master` is protected on that check, and
+  merged branches delete themselves. Its unit tests require `ipykernel`.
+- **It uses nodus-lang internals, not the embedding API**: a `VM` and a `ModuleLoader`
+  that owns it, loading each cell with `load_module_from_source`. A nodus-lang refactor
+  of those breaks the kernel with no public API changed. Gate 10a runs its suite.
+- **Cells load the way `nodus run` loads a file** (nodus-jupyter#7, fixed in 0.1.1).
+  Through 0.1.0 the kernel compiled with `ModuleLoader.compile_only`, which never binds
+  imports, so no import worked in a notebook. `nodus dap` still has the same defect
+  (#1179).
+- **The kernel sets the call-depth cap itself** (`max_frames = MAX_STACK_DEPTH`,
+  nodus-jupyter#1). A `VM` defaults to it since 5.0.3, but the kernel's floor admits
+  4.x, where it was uncapped. There is no step limit or deadline, by the maintainer's
+  choice: long cells are legitimate.
+- **`kernel_info_reply` reports `nodus.support.version`**, the loaded code's version,
+  not package metadata (nodus-jupyter#4). In this repo's `.venv` the editable install's
+  metadata said 6.1.0 while the code was 6.4.0.
 
 ---
 
