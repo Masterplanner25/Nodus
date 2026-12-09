@@ -42,8 +42,8 @@ blocked this file`, and every test needing it **skipped** while pytest reported 
 existing venv's binaries are already allowed. If a fresh venv is unavoidable, check that a
 native import works before trusting a run, and pin to a build the policy already allows.
 
-The same policy blocks some console-script launchers in `.venv` (`pip.exe`, `nodus-mcp.exe`
-seen): use `python -m pip`. And **use PowerShell, not Git Bash, for a path that belongs
+The same policy blocks some console-script launchers in `.venv` (`pip.exe`, `nodus-mcp.exe`,
+`nodus.exe` seen): use `python -m pip` and `python -m nodus`. And **use PowerShell, not Git Bash, for a path that belongs
 inside a container** (`docker exec ... /app/...`): Git Bash can rewrite Unix-style
 arguments to native programs into Windows paths.
 
