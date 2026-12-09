@@ -331,51 +331,47 @@ or skill files.
 ## Framework comparison showcases
 
 **Local:** `C:\codev\nodus-showcase-*`
-**Status:** All four published and runnable.
+**Status:** All four public, runnable and tested in CI.
 
 Four self-contained demonstrations that re-express another framework's headline
-capability in Nodus. Each is small, has no API-key requirement, and writes its
-artifacts to `output/`. Verified 2026-08-06 by running each project's documented
-entry point:
+capability in Nodus. Each is small, needs no API key, installs from PyPI, and writes
+its artifacts to `output/`. Verified 2026-12-09 against nodus-lang 6.5.0:
 
-| Showcase | Re-expresses | Result on run |
-|---|---|---|
-| [nodus-showcase-crewai](https://github.com/Masterplanner25/nodus-showcase-crewai) | CrewAI role delegation | `delegated to [researcher, writer] via A2A coordinator; 1 tool over MCP` |
-| [nodus-showcase-langgraph](https://github.com/Masterplanner25/nodus-showcase-langgraph) | LangGraph graph composition | completes, report written to `output/` |
-| [nodus-showcase-metagpt](https://github.com/Masterplanner25/nodus-showcase-metagpt) | MetaGPT round-loop company | `3 build round(s), 2 concurrent review(s)` |
-| [nodus-showcase-gpt-engineer](https://github.com/Masterplanner25/nodus-showcase-gpt-engineer) | GPT Engineer code generation | `wrote 3 file(s) to output/` |
+| Showcase | Re-expresses | Nodus features it shows | Result on run |
+|---|---|---|---|
+| [nodus-showcase-crewai](https://github.com/Masterplanner25/nodus-showcase-crewai) | CrewAI role delegation | `nodus-a2a`, `nodus-a2a-wire`, `nodus-mcp` and `nodus-memory` across three processes | `delegated to [researcher, writer] via A2A coordinator; 1 tool over MCP` |
+| [nodus-showcase-langgraph](https://github.com/Masterplanner25/nodus-showcase-langgraph) | LangGraph graphs: routing, loops, reducers | `after` edges, `when`, `goal … over`, `merge:` | `graph ran; fan-in at 'merge' waited for both branches` |
+| [nodus-showcase-metagpt](https://github.com/Masterplanner25/nodus-showcase-metagpt) | MetaGPT round-loop company | agents, channels, `agent_call_async` | `3 build round(s), 2 concurrent review(s)` |
+| [nodus-showcase-gpt-engineer](https://github.com/Masterplanner25/nodus-showcase-gpt-engineer) | GPT Engineer code generation | workflow steps, and resuming a crashed run | `wrote 3 file(s) to output/` |
 
 **Run them via `host.py`, not the `.nd` directly.** The `.nd` file is the
 workflow; `host.py` supplies its inputs and host functions. Running
 `nodus run <flow>.nd` standalone fails with `Undefined function: <input var>`,
 which looks like a bug and is not one:
 
-```powershell
-cd C:\codev\nodus-showcase-crewai
+```bash
+git clone https://github.com/Masterplanner25/nodus-showcase-crewai.git
+cd nodus-showcase-crewai
+pip install -r requirements.txt
 python host.py
 ```
 
+Each repo's CI installs the latest nodus-lang from PyPI, so a release that breaks a
+showcase turns its next CI run red. Nothing runs that CI on a schedule, or when
+nodus-lang releases.
+
 ## A2A wire-protocol adapter
 
-**Repo:** [Masterplanner25/nodus-a2a-wire](https://github.com/Masterplanner25/nodus-a2a-wire) · local: `C:\codev\nodus-a2a-wire` (a git worktree of `C:\dev\nodus-a2a`)
-**Status:** 180 tests passing, 8 skipped. Now has its own repo.
+**Repo:** [Masterplanner25/nodus-a2a-wire](https://github.com/Masterplanner25/nodus-a2a-wire) · local: `C:\dev\a2a-wire-pub`
+**Status:** Published on PyPI as `nodus-a2a-wire`.
 
-The original A2A 1.0.0 wire-protocol adapter — agent cards, HTTP+JSON transport,
-handler dispatch, protocol invariants. Distinct from the `nodus-a2a` package
-published on PyPI, which is the **AgentCoordinator** layer (capability routing,
-delegation, dead-letter recovery) that replaced it in the repo's working tree.
+The A2A 1.0.0 wire-protocol adapter: agent cards, HTTP+JSON transport, handler
+dispatch. Distinct from `nodus-a2a`, which is the **AgentCoordinator** layer
+(capability routing, delegation, dead-letter recovery). nodus-showcase-crewai uses
+both: the coordinator picks an agent, and the wire adapter carries the call to it.
 
-It previously existed only as a worktree: its commit is an ancestor of
-`origin/main` on
-[`Masterplanner25/nodus-a2a`](https://github.com/Masterplanner25/nodus-a2a), so
-the code was never lost, but the current tree there is the coordinator — a fresh
-clone gave you that, not this. It now has its own repo, branched from commit
-`10746ce` with the preceding 16 commits of development history intact rather
-than squashed into a single import.
-
-Note for anyone reading `CLAUDE.md`: its statement that the wire adapter is
-"preserved at github.com/Masterplanner25/nodus-a2a" is true only of the history.
-The maintained copy is `nodus-a2a-wire`.
+It began as the first version of `nodus-a2a`, and got its own repo, history intact,
+when the coordinator replaced it there.
 
 ## nodus-ingest — Governed knowledge ingestion (proposed)
 
