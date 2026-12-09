@@ -136,7 +136,7 @@ Shawn Knight — creator of Nodus and architect of the Masterplan Infinite Weave
 
 ## Package
 
-- PyPI: `nodus-lang` (v6.4.0 — current stable, published 2026-12-06)
+- PyPI: `nodus-lang` (v6.5.0 — current stable, published 2026-12-08)
 - Install: `pip install nodus-lang`
 - Full 36-package companion ecosystem live: `pip install nodus-sdk[agent,sql,fastapi]`
 - Requires Python >= 3.10

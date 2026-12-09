@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.5.0] - 2026-12-08
+
 ### Fixes
 
 - **#1177: documented `--time-limit` values are in seconds.** `examples/tiny_vm.nd`
