@@ -37,7 +37,7 @@ Match the error text, then apply the fix class.
 ## Workflow and execution traps
 
 - Script exits early with no obvious language error
-  Fix: raise the time limit with `nodus run --time-limit 5000 script.nd` or disable it in embedding.
+  Fix: raise the time limit, in seconds, with `nodus run --time-limit 5 script.nd`, or disable it in embedding.
 - Workflow result lookup fails for a step name
   Fix: inspect `r["failed"]` and `r["steps"]`; failed steps are not present in `r["steps"]`.
 - Retry with `retry_delay_ms > 0` never completes synchronously

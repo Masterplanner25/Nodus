@@ -25,7 +25,8 @@
 // NOTE ON SPEED: this is Nodus interpreting a VM that interprets bytecode —
 // double interpretation. It is a proof/teaching artifact, not a fast backend.
 // The recursive fib exceeds the default 200ms `nodus run` deadline, so run it
-// with a raised limit:  nodus run --time-limit 15000 examples/tiny_vm.nd
+// with a raised limit, in seconds (it takes about 1 s):
+//   nodus run --time-limit 10 examples/tiny_vm.nd
 // ===========================================================================
 // Lexer
 // ===========================================================================
@@ -747,7 +748,7 @@ let cs = compile_program(ast)
 print("compiler: \(len(cs["code"])) bytecode instructions, \(len(keys(cs["funcs"]))) functions")
 print("--- program output (produced by the Nodus-hosted VM) ---")
 run(cs)
-// Verified output (nodus run --time-limit 15000 examples/tiny_vm.nd):
+// Verified output (nodus run --time-limit 10 examples/tiny_vm.nd):
 //
 //   === Tiny-language compiler + VM, written in Nodus ===
 //   lexer:    119 tokens

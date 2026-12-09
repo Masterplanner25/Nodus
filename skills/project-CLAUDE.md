@@ -19,7 +19,7 @@ redundant rather than required.
 
 ```bash
 nodus run script.nd
-nodus run --time-limit 5000 script.nd    # for workflows or anything with sleep
+nodus run --time-limit 5 script.nd       # seconds; for workflows or anything with sleep
 nodus check script.nd                    # syntax check only
 nodus fmt script.nd                      # format in place
 nodus repl                               # interactive REPL

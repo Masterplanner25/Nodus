@@ -82,5 +82,5 @@ print(r["state"]["processed"])
 ```bash
 nodus check script.nd
 nodus run script.nd
-nodus run --time-limit 5000 script.nd
+nodus run --time-limit 5 script.nd    # seconds; the default is 200 ms
 ```

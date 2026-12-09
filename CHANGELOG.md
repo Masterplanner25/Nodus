@@ -4,6 +4,14 @@
 
 ### Fixes
 
+- **#1177: documented `--time-limit` values are in seconds.** `examples/tiny_vm.nd`
+  (`15000`), `examples/benchmark.nd` (`5000`), `docs/projects/PROJECTS.md` (`30000`) and
+  seven commands in the agent skills under `skills/` (`5000`) gave milliseconds, but the
+  flag takes seconds, so each set a limit of hours. They still ran, and taught the wrong
+  unit: scaling `5000` down to `500` set eight minutes, not half a second. They now read
+  `10`, `5`, `30` and `5`, with the unit beside them. `tests/closed_issues/issue_1177.py`
+  fails on a documented value of 1000 or more.
+
 - **#1176: a `nodus dap` launch runs to the first breakpoint unless it asks for
   `stopOnEntry`.** Every launch paused on the program's first line with reason
   `entry`, and the adapter had no `configurationDone`, so in VS Code a launch with a
