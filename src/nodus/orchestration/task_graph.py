@@ -1006,6 +1006,14 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
                 f"or remove the declaration to run in-process.",
             )
 
+    # #1199: a dispatcher with no worker, and no step asking for one, has nothing to
+    # dispatch. The steps used to go through it all the same, each on a thread of
+    # its own, where a step cannot suspend: under `nodus serve`, which always has a
+    # dispatcher, every `sleep` in a workflow failed.
+    if (dispatcher is not None and not getattr(dispatcher, "force_dispatch", True)
+            and not any(task.worker is not None for task in tasks)):
+        dispatcher = None
+
     vm.event_bus.emit_event("task_graph_start", data={"tasks": float(len(tasks))})
     workflow_name = graph.metadata.get("workflow_name") if isinstance(graph.metadata, dict) else None
     execution_kind = graph.metadata.get("execution_kind") if isinstance(graph.metadata, dict) else None
@@ -2251,9 +2259,24 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
         if dispatcher is not None:
             worker_mode = True
             def _execute():
+                # #1199: as a coroutine, so that the step may sleep or wait.
+                # `run_closure` has nothing to suspend.
+                step = Coroutine(task.function)
                 # #394: the runner is the only caller that grants this.
-                return vm.run_closure(task.function, args, workflow_context=context,
-                                      step_authorized=True)
+                step.step_authorized = True
+                adopt_coroutine(vm, step)  # #1191
+                step.workflow_context = context
+                step.initial_args = args
+                step.name = task.task_id
+                # Its outcome is returned from here, so nobody else reports it.
+                step.waited_on = True
+                vm.scheduler.spawn(step)
+                vm.scheduler.drive_until_settled(step)
+                if step.failure is not None:
+                    raise step.failure
+                if step.state != "finished":
+                    vm.runtime_error("deadlock", f"step '{failed_id(task)}' is blocked and nothing can wake it")
+                return step.last_result
             with worker_lock:
                 active_workers += 1
 

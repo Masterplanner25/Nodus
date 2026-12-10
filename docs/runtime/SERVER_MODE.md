@@ -142,6 +142,12 @@ the same way, and a worker whose server goes away mid-run exits 1 with that mess
 before #1142 each printed a raw `ConnectionRefusedError` traceback. The worker flushes
 its `worker_id=...` line, so a supervisor reading its output sees the id at once.
 
+## Concurrent requests
+
+Each request runs its program on a VM of its own, and gets only its own output. Requests
+for one session share that session's VM, so they take turns. (Through 6.6.1 two clients
+could receive each other's output: GHSA-v7q6-mggc-hf2m.)
+
 ## Worker Mode
 Workers can connect to a server and execute tasks that specify a `worker` capability:
 

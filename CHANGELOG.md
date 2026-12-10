@@ -19,6 +19,24 @@
   still in the result, and so is an agent handler's. A host that wants the rest should
   return it.
 
+  **And clients of `nodus serve` no longer run each other's steps.** A resume, replay or
+  event delivery that named no session ran on whichever VM ran last, so two at once
+  shared one, and a client's steps could run in, and print into, another's request. Each
+  runs on its own VM now. Two requests for the same session take turns. `/graph/run`
+  could also answer with the graph id and tasks of another request's run.
+
+- **#1199: a workflow step can sleep, receive or wait under `nodus serve`.** Any step
+  that suspended failed with `Task yielded during graph execution`, on the first run or
+  on a resume, though `nodus run` ran the same program. It also works on a worker. Without
+  a worker registered, independent steps under `nodus serve` now run concurrently, as they
+  do under `nodus run`.
+
+- **#1200: `nodus check` no longer rejects a variable that starts as `nil`,** or is set to
+  `nil`, or changes between `int` and `float`, unless it is annotated. It took the type
+  from the first value, so `let found = nil` then `found = "x"`, and `let total = 0` then
+  `total = total + 0.5`, were errors. It also took `int / int` to be a float and a `catch`
+  variable to be a string.
+
 ## [6.6.1] - 2026-12-09
 
 ### Fixes

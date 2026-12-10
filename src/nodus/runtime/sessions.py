@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import secrets
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from nodus.support.config import MAX_SESSIONS, SESSION_TIMEOUT_MS
 from nodus.services.memory_runtime import GLOBAL_MEMORY_STORE, MemoryStore
@@ -19,6 +20,8 @@ class Session:
     last_access: float
     execution_count: int = 0
     import_state: dict | None = None
+    # A session is one VM, and a VM runs one thing at a time.
+    lock: threading.RLock = field(default_factory=threading.RLock, repr=False, compare=False)
 
 
 class SessionManager:

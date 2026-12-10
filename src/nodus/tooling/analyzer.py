@@ -71,9 +71,21 @@ def _step_return_type(step) -> NodusType | None:
     return None
 
 
+def _may_change(known, new) -> bool:
+    """May an **unannotated** variable of one type be given a value of the other?
+
+    Its type is a guess from its first value, and two guesses are usually wrong
+    (#1200): `nil` says only that there is no value yet, and a number that starts
+    at `0` is not a promise that it stays whole. Anything else is reported.
+    """
+    return NIL in (known, new) or {known, new} == {INT, FLOAT}
+
+
 class Analyzer(NodeVisitor):
     def __init__(self):
         self.scopes: list[dict[str, object]] = [{}]
+        #: Names in each scope whose type the program wrote down.
+        self.annotated: list[set[str]] = [set()]
         self.current_return: object = ANY
         self.current_module: str | None = None
 
@@ -98,7 +110,10 @@ class Analyzer(NodeVisitor):
             expected = parse_type_name(stmt.type_hint)
             if stmt.type_hint is not None and not is_assignable(expected, value_type):
                 self.type_error(f"expected {expected.name} but got {value_type.name}", stmt)
-            self.bind(stmt.name, expected if stmt.type_hint is not None else value_type)
+            if stmt.type_hint is not None:
+                self.bind(stmt.name, expected, annotated=True)
+            else:
+                self.bind(stmt.name, ANY if value_type == NIL else value_type)
             return
         flow_name = declared_flow_name(stmt)
         if flow_name is not None:
@@ -184,7 +199,8 @@ class Analyzer(NodeVisitor):
             self.current_return = parse_type_name(stmt.return_type)
             self.push_scope()
             for index, param in enumerate(stmt.params):
-                self.bind(param.name, fn_type.params[index] if isinstance(fn_type, FunctionType) else ANY)
+                self.bind(param.name, fn_type.params[index] if isinstance(fn_type, FunctionType) else ANY,
+                          annotated=param.type_hint is not None)
             self.analyze_stmt(stmt.body)
             self.pop_scope()
             self.current_return = previous_return
@@ -198,7 +214,8 @@ class Analyzer(NodeVisitor):
             self.analyze_stmt(stmt.try_block)
             if stmt.catch_block is not None and stmt.catch_var is not None:
                 self.push_scope()
-                self.bind(stmt.catch_var, STRING)
+                # A thrown string arrives as one; an error arrives as a record.
+                self.bind(stmt.catch_var, ANY)
                 self.analyze_stmt(stmt.catch_block)
                 self.pop_scope()
             if stmt.finally_block is not None:
@@ -242,8 +259,6 @@ class Analyzer(NodeVisitor):
             if expr.op == "+" and (left == STRING or right == STRING):
                 return STRING
             if expr.op in {"+", "-", "*", "/"}:
-                if expr.op == "/" and left in {INT, FLOAT} and right in {INT, FLOAT}:
-                    return FLOAT
                 return combine_types(left, right)
             return ANY
         if isinstance(expr, ListLit):
@@ -274,9 +289,11 @@ class Analyzer(NodeVisitor):
         if isinstance(expr, Assign):
             value_type = self.infer_expr(expr.expr)
             existing = self.lookup(expr.name)
-            if existing != ANY and not is_assignable(existing, value_type):
+            if (existing != ANY and not is_assignable(existing, value_type)
+                    and (self.is_annotated(expr.name) or not _may_change(existing, value_type))):
                 self.type_error(f"expected {existing.name} but got {value_type.name}", expr)
-            self.bind(expr.name, existing if existing != ANY else value_type)
+            if not any(expr.name in scope for scope in self.scopes):
+                self.bind(expr.name, ANY if value_type == NIL else value_type)
             return value_type
         if isinstance(expr, FnExpr):
             params = [parse_type_name(param.type_hint) for param in expr.params]
@@ -294,12 +311,24 @@ class Analyzer(NodeVisitor):
 
     def push_scope(self) -> None:
         self.scopes.append({})
+        self.annotated.append(set())
 
     def pop_scope(self) -> None:
         self.scopes.pop()
+        self.annotated.pop()
 
-    def bind(self, name: str, type_value) -> None:
+    def bind(self, name: str, type_value, *, annotated: bool = False) -> None:
         self.scopes[-1][name] = type_value
+        if annotated:
+            self.annotated[-1].add(name)
+        else:
+            self.annotated[-1].discard(name)
+
+    def is_annotated(self, name: str) -> bool:
+        for scope, annotated in zip(reversed(self.scopes), reversed(self.annotated)):
+            if name in scope:
+                return name in annotated
+        return False
 
     def lookup(self, name: str):
         for scope in reversed(self.scopes):

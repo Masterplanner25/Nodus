@@ -8,6 +8,7 @@ import contextlib
 import io
 import json
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -19,11 +20,13 @@ SRC = Path(__file__).parents[1] / "src"
 sys.path.insert(0, str(SRC))  # noqa: E402
 
 from nodus import NodusRuntime  # noqa: E402
+from nodus.orchestration.task_graph import set_default_dispatcher  # noqa: E402
 from nodus.services.agent_runtime import register_agent, unregister_agent  # noqa: E402
 from nodus.services.server import RuntimeService, start_http_server  # noqa: E402
 from nodus.support.run_output import _Switch  # noqa: E402
 from nodus.tooling.runner import run_workflow_code  # noqa: E402
 from nodus.vm.vm import VM  # noqa: E402
+from nodus_lang_workflow.runner import reset_default_workflow_runner  # noqa: E402
 
 
 def _busy(tag):
@@ -124,7 +127,9 @@ class EachRunGetsItsOwnTests(_Case):
 class ServeTests(_Case):
 
     def test_each_client_gets_its_own_programs_output(self):
-        service = RuntimeService()
+        # Not the default budget of 200 ms, which a busy machine can use up.
+        service = RuntimeService(timeout_ms=60_000)
+        self.addCleanup(service.close)
         # The built-in server, which answers on threads; FastAPI may be installed here.
         with mock.patch.dict(sys.modules, {"fastapi": None, "uvicorn": None}):
             server = start_http_server(service, "127.0.0.1", 0)
@@ -140,7 +145,8 @@ class ServeTests(_Case):
                         headers={"Content-Type": "application/json"},
                     )
                     with urllib.request.urlopen(request, timeout=60) as response:
-                        out.append(json.loads(response.read())["stdout"].strip())
+                        reply = json.loads(response.read())
+                    out.append(reply["stdout"].strip() if reply["ok"] else reply["error"]["message"])
                 return out
 
             self.assertEqual(_together(6, work), [[f"{n}.{k}" for k in range(4)] for n in range(6)])
@@ -148,6 +154,76 @@ class ServeTests(_Case):
             server.shutdown()
             server.server_close()
             thread.join()
+
+
+class ServeResumeTests(_Case):
+    """Resumes ran on whichever VM ran last, so two at once ran each other's steps."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = mock.patch.dict("os.environ", {"NODUS_RUN_STATE_ROOT": tmp.name})
+        env.start()
+        self.addCleanup(env.stop)
+        reset_default_workflow_runner()
+        self.addCleanup(reset_default_workflow_runner)
+        self.addCleanup(set_default_dispatcher, None)
+        self.service = RuntimeService(timeout_ms=60_000)
+        self.addCleanup(self.service.close)
+
+    def _start(self, tag):
+        return self.service.workflow_run({"workflow": "w", "code": (
+            f'workflow w {{\n    state who = "{tag}"\n'
+            f'    step a {{ return workflow_wait("go", "{tag}", {{}}) }}\n'
+            '    step b after a {\n        let i = 0i\n        while (i < 300i) { i = i + 1i }\n'
+            f'        print("{tag}")\n        return who\n    }}\n}}\n')})["graph_id"]
+
+    def _resume(self, route, graph_id, **more):
+        reply = getattr(self.service, route)({"graph_id": graph_id, "resume_payload": {}, **more})
+        return reply["result"]["steps"]["b"], reply["stdout"]
+
+    def test_runs_resumed_at_once(self):
+        for route in ("workflow_resume", "workflow_replay"):
+            with self.subTest(route):
+                ids = [self._start(f"c{n}") for n in range(5)]
+                self.assertEqual(_together(5, lambda n: self._resume(route, ids[n])),
+                                 [(f"c{n}", f"c{n}\n") for n in range(5)])
+
+    def test_a_resume_does_not_use_the_vm_that_ran_last(self):
+        graph_id = self._start("mine")
+        self.service.execute({"code": 'let i = 1i\n'})
+        theirs = self.service.last_vm
+        with mock.patch.object(theirs, "run_closure", side_effect=AssertionError("their VM")):
+            self.assertEqual(self._resume("workflow_resume", graph_id), ("mine", "mine\n"))
+        self.assertIsNot(self.service.last_vm, theirs)
+
+    def test_requests_for_one_session_take_turns(self):
+        session = self.service.create_session()["session"]
+        self.service.execute({"session": session, "code": "let n = {\"v\": 0i}\n"})
+
+        def work(k):
+            return [self.service.execute({"session": session, "code": _busy(f"{k}.{j}")})["stdout"] for j in range(4)]
+
+        self.assertEqual(_together(4, work), [
+            [f"{k}.{j} start\n{k}.{j} end\n" for j in range(4)] for k in range(4)])
+
+    def test_a_refused_request_is_not_told_about_another(self):
+        graph_id = self._start("theirs")
+        for bad in ({"session": "nobody"}, {"timeout_ms": -1}):
+            reply = self.service.graph_run({"code": "print(1i)", **bad})
+            self.assertFalse(reply["ok"])
+            self.assertNotIn(graph_id, json.dumps(reply))
+            self.assertEqual(reply["tasks"], {})
+
+    def test_nothing_resumes_on_the_vm_that_ran_last(self):
+        # The source, because a new route would be the same mistake.
+        tree = ast.parse((SRC / "nodus" / "services" / "server.py").read_text(encoding="utf-8"))
+        service = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RuntimeService")
+        readers = {f.name for f in service.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
+                   if isinstance(n, ast.Attribute) and n.attr == "last_vm" and isinstance(n.ctx, ast.Load)}
+        self.assertEqual(readers, {"tool_call", "agent_call", "memory_get", "memory_put", "memory_delete",
+                                   "runtime_info", "runtime_events"})
 
 
 class TheProcessKeepsItsOwnTests(_Case):
