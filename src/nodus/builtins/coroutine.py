@@ -8,7 +8,7 @@ from nodus.runtime.channel import (
     TaskWaitRequest,
 )
 from nodus.runtime.diagnostics import LangRuntimeError
-from nodus.runtime.module import mark_coroutine_owner
+from nodus.runtime.module import adopt_coroutine
 from nodus.runtime.scheduler import SleepRequest
 from nodus.vm.types import Closure
 from nodus.vm.vm_chain import root_vm
@@ -235,28 +235,7 @@ def register(vm, registry) -> None:
         coro_timeout = getattr(vm, "coroutine_timeout_ms", None)
         if coro_timeout is not None:
             coroutine.task_timeout_ms = coro_timeout
-        # ASYNC-MOD-003: a coroutine built in the caller and handed to a module
-        # function (async.parallel([c1, c2])) carries no context, and the
-        # spawning VM's context is the *module's* — resuming against it
-        # corrupts execution. Pin the caller's context when the closure is
-        # foreign to this VM (#691: whichever way this VM came to be running
-        # someone else's chunk).
-        if coroutine.module_ctx is None:
-            coroutine.module_ctx = vm._foreign_closure_origin(coroutine.closure)
-        # ASYNC-MOD-001: capture the spawning module context so the coroutine's
-        # first resume restores it (not a context another coroutine left behind).
-        if coroutine.module_ctx is None and hasattr(vm, "_capture_module_ctx"):
-            coroutine.module_ctx = vm._capture_module_ctx()
-        # ASYNC-MOD-003 (#339): a coroutine is resumed on the VM that spawned it.
-        # For an ordinary spawn that is the scheduler's own VM and nothing
-        # changes; for one spawned inside a module it is the module's VM, which
-        # is what keeps its builtins, its `functions` table (so a caller closure
-        # nested in a container is still recognised as foreign) and its
-        # `current_coroutine` consistent while the caller's scheduler drives it.
-        coroutine.owner_vm = vm
-        # #987: a VM that owns a coroutine must stay with it; a pooled module
-        # VM is not reused once it has spawned one.
-        mark_coroutine_owner(vm)
+        adopt_coroutine(vm, coroutine)
         vm.scheduler.spawn(coroutine)
         # #395/#157 (D2): return the handle. It used to return nil, and that was
         # the whole mechanical cause of #157 -- the value channel a program needs

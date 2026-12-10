@@ -274,10 +274,13 @@ def register(vm, registry) -> None:
             "tags": tags,
             "deprecated": bool(d.get("deprecated", False)),
             "metadata": meta_raw,
-            "_handler_code": rvm.code,
-            "_handler_functions": rvm.functions,
-            "_handler_code_locs": rvm.code_locs,
-            "_handler_globals": rvm.globals,
+            # #1191: the code the handler was compiled into, asked of the VM that
+            # is registering it. This recorded the *root* VM's code for every
+            # handler, so one from an imported file ran some other function.
+            "_handler_origin": (
+                vm._foreign_closure_origin(handler) or vm._capture_module_ctx()
+                if isinstance(handler, Closure) else None
+            ),
         }
         with rvm._tool_registry_lock:
             if name in rvm.tool_registry:
@@ -366,35 +369,9 @@ def register(vm, registry) -> None:
             )
         handler = entry["handler"]
         if isinstance(handler, Closure):
-            handler_code = entry.get("_handler_code")
-            if handler_code is not None and handler_code is not rvm.code:
-                from nodus.vm.vm import VM
-                child_vm = VM(
-                    handler_code,
-                    entry["_handler_functions"],
-                    code_locs=entry.get("_handler_code_locs"),
-                    module_globals=entry.get("_handler_globals"),
-                    allowed_paths=rvm.allowed_paths,
-                    writable_paths=getattr(rvm, "writable_paths", None),
-                    fs_root=rvm.fs_root,
-                    allow_subprocess=getattr(rvm, "allow_subprocess", True),
-                    allow_network=getattr(rvm, "allow_network", True),
-                    allow_env=getattr(rvm, "allow_env", True),
-                    allowed_commands=getattr(rvm, "allowed_commands", None),
-                    allowed_hosts=getattr(rvm, "allowed_hosts", None),
-                )
-                # #405, #868: see module.py. A tool handler is not a way out of
-                # the caller's authority, its host wiring or its bounds.
-                from nodus.runtime.capability import charge_run_bounds, derive_child_vm  # noqa: E402
-
-                derive_child_vm(child_vm, rvm)
-                setattr(child_vm, "_caller_vm", rvm)
-                try:
-                    result = child_vm.run_closure_for(vm, handler, [args])
-                finally:
-                    charge_run_bounds(child_vm, rvm)
-            else:
-                result = rvm.run_closure_for(vm, handler, [args])
+            # On the root VM, whose authority and bounds the handler runs under
+            # (#405, #868), in the handler's own code (#1191).
+            result = rvm.run_closure_for(vm, handler, [args], origin=entry.get("_handler_origin"))
         elif callable(handler):
             # A host tool. Withheld ones were refused above (`_hidden_from_guest`).
             host_args = _to_host_value(args)

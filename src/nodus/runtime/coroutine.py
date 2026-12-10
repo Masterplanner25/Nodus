@@ -133,6 +133,11 @@ class Coroutine:
     # It rides on the coroutine for the same reason `workflow_context` does --
     # the runner creates it here and the scheduler enters the closure later.
     step_authorized: bool = False
+    # #1190: the graph whose step this is (`task_graph.GraphLoop`), set by the
+    # graph runner. Whichever loop resumes the step reports how it settled to
+    # this, not to callbacks of its own: the scheduler is shared, so the loop
+    # running may be another graph's, or the program's `run_loop()`.
+    graph: object | None = None
     # #180 stage 4b: the run record this coroutine is durable against
     # (`nodus.runtime.durable.DurableBinding`), set by `durable_spawn` and by
     # nothing else. None for every ordinary coroutine.

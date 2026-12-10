@@ -21,6 +21,7 @@ import uuid
 from nodus.runtime.runtime_stats import runtime_time_ms, store_time_ms
 from nodus.runtime.state_paths import InvalidStateId, graph_root, safe_state_id
 from nodus.runtime.coroutine import Coroutine
+from nodus.runtime.module import adopt_coroutine
 from nodus.runtime.diagnostics import RuntimeLimitExceeded
 from nodus.orchestration.workflow_state import (
     TrackedState,
@@ -888,6 +889,20 @@ def _link_nested_run(vm, graph: TaskGraph) -> None:
             children.append(graph.graph_id)
 
 
+class GraphLoop:
+    """What a graph's step coroutines report to when they settle (#1190).
+
+    Set on each step as `coroutine.graph`, and handed to the scheduler loop the
+    graph is driven by. See `Scheduler._settled`.
+    """
+
+    def __init__(self) -> None:
+        self.on_complete: Any = None
+        self.on_error: Any = None
+        #: A callback asked for the graph's loop to stop (a wait, a swept retry).
+        self.stop_requested = False
+
+
 def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> dict:
     tasks = list(graph.tasks)
     graph = register_graph(graph)
@@ -933,6 +948,7 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
     attempts: dict[str, float] = {}
     task_values: dict[str, object] = {}
     running: dict[int, TaskNode] = {}
+    graph_loop = GraphLoop()
     failed: dict | None = None
     waiting: dict | None = None
     retry_scheduled: dict | None = None
@@ -2337,6 +2353,8 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
         # declared dependency completed, so the grant *is* the ordering
         # guarantee rather than a restatement of it.
         coroutine.step_authorized = True
+        coroutine.graph = graph_loop
+        adopt_coroutine(vm, coroutine)  # #1191
         coroutine.workflow_context = context
         coroutine.initial_args = args
         coroutine.name = task.task_id
@@ -2601,10 +2619,14 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
         return False
 
     def on_error(coroutine: Coroutine, err: Exception):
+        # #1190: called only for this graph's own steps (`Scheduler._settled`).
+        # It used to be called for whatever the loop resumed, and answered True,
+        # "stop the loop", for anything that was not one of them.
         task = running.pop(id(coroutine), None)
-        if task is None:
-            return True
-        return _fail_task(task, err)
+        return _fail_task(task, err) if task is not None else False
+
+    graph_loop.on_complete = on_complete
+    graph_loop.on_error = on_error
 
     if resume_state and resume_state.get("tasks"):
         for task in tasks:
@@ -2672,7 +2694,7 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
         if limit_breach is not None:
             raise limit_breach  # #862: propagate, as the scheduler path does
     else:
-        vm.scheduler.run_loop(on_complete=on_complete, on_error=on_error)
+        vm.scheduler.run_loop(graph=graph_loop)
 
     if failed is not None:
         failed.update(workflow_result_payload())
@@ -2683,6 +2705,21 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
 
     if retry_scheduled is not None:
         return retry_scheduled
+
+    # #1190: a step still running has nothing to show for it, and a run that says
+    # nothing about one reads as a success. Nothing is known to get here; it is
+    # what hid the bugs that did.
+    unfinished = [task for task in tasks if task.status == "running"]
+    if unfinished:
+        names = sorted({failed_id(task) for task in unfinished})
+        what = (f"goal '{goal_name}'" if execution_kind == EXECUTION_KIND_GOAL and goal_name
+                else f"workflow '{workflow_name}'" if workflow_name else "the graph")
+        unit = "steps" if workflow_name or goal_name else "tasks"
+        return vm.make_err(
+            "workflow_error",
+            f"{what} ended with {unit} that did not finish: {', '.join(names)}",
+            payload={"category": "unfinished_tasks", "tasks": names, "workflow_name": workflow_name},
+        )
 
     # A task left pending because its declared join condition was not met is a
     # reported outcome, not a broken graph. Only tasks with no explanation at all

@@ -3850,7 +3850,7 @@ class VM:
         # `Coroutine` (the opcode specs install a minimal stand-in).
         return coroutine is None or bool(getattr(coroutine, "top_level", False))
 
-    def run_closure_for(self, asker, closure, args: list):
+    def run_closure_for(self, asker, closure, args: list, *, origin=None):
         """`run_closure` for a call made by code running on *asker* (#1112).
 
         The temporary coroutine stands in for top level exactly when the code
@@ -3865,10 +3865,12 @@ class VM:
         return self.run_closure(
             closure, args,
             as_top_level=asker is not None and asker.outside_coroutine(),
+            origin=origin,
         )
 
     def run_closure(self, closure, args: list, workflow_context: dict | None = None,
-                    step_authorized: bool = False, as_top_level: bool = False):
+                    step_authorized: bool = False, as_top_level: bool = False,
+                    origin=None):
         """Run *closure* to completion on this VM, in a nested `execute()`.
 
         It runs inside a temporary coroutine (#1050), where nothing can
@@ -3881,6 +3883,10 @@ class VM:
         calling `main()` at the end of the file. Running with no coroutine at
         all is not an option: the frame has no return address, and a coroutine
         is what ends `execute()` when the function returns.
+
+        `origin` is the context the closure was compiled in, for a caller that
+        recorded it (a tool's handler, #1191) and a closure nothing here could
+        otherwise place.
         """
         if not isinstance(closure, Closure):
             self.runtime_error("call", "Task expects a function")
@@ -3893,7 +3899,10 @@ class VM:
         # because that is where the answer is written down. A builtin handed a
         # callback -- `retry_call`, a tool handler, the iterator protocol --
         # reaches this with whatever chunk the VM happens to be running.
-        origin = self._foreign_closure_origin(closure)
+        if origin is not None:
+            origin = self._adopt_foreign_ctx(origin) if self._is_foreign_closure(closure) else None
+        else:
+            origin = self._foreign_closure_origin(closure)
         saved_module_ctx = None
         if origin is not None:
             saved_module_ctx = self._capture_module_ctx()
@@ -4788,11 +4797,20 @@ class VM:
             # Executing it here would run the module's instructions at that
             # address (Stack underflow / NoneType errors). Dispatch it back
             # through the caller VM, exactly as a proxy would.
-            if self._try_enter_foreign_closure(self._caller_module_ctx(), callee, args):
+            #
+            # #1191: if it *is* the caller's. A module VM also runs its own steps
+            # and spawned coroutines, and one of those calling `col.filter(xs, f)`
+            # meets a closure of its own here, foreign to `col`'s code and not
+            # the caller's at all. `call_closure` below places that one.
+            origin, owner = self._caller_origin(callee.function)
+            if origin is None and self._foreign_closure_origin(callee) is None:
+                origin, owner = self._caller_module_ctx(), self._caller_vm
+            if owner is not None:
+                if self._try_enter_foreign_closure(origin, callee, args):
+                    return None
+                self.stack.append(owner.run_closure_for(self._caller_vm, callee, args))
+                self.ip += 1
                 return None
-            self.stack.append(self._caller_vm.run_closure_for(self._caller_vm, callee, args))
-            self.ip += 1
-            return None
         pycompile_state = self._pycompile
         if pycompile_state is not None and type(callee) is Closure:
             # #173 phase 3: a local closure whose function is compiled.
@@ -4803,6 +4821,25 @@ class VM:
             self.stack.append(arg)
         self.call_closure(callee, arg_count)
         return None
+
+    def _caller_origin(self, fn_info) -> tuple:
+        """`(context, VM)` of the caller `fn_info` was compiled for, or `(None, None)`.
+
+        Along the whole chain of callers: a closure may have been passed through
+        several modules to get here. By ownership, as everywhere this question
+        is asked. Taking the nearest caller ran a closure in the wrong code (#1191).
+        """
+        caller: Any = self._caller_vm
+        while caller is not None:
+            ctx = caller._capture_module_ctx()
+            if self._ctx_functions(ctx).get(fn_info.name) is fn_info:
+                return ctx, caller
+            for frame in reversed(caller.frames):
+                saved = getattr(frame, "cross_module_ctx", None)
+                if saved is not None and self._ctx_functions(saved).get(fn_info.name) is fn_info:
+                    return saved, caller
+            caller = caller._caller_vm
+        return None, None
 
     def _caller_module_ctx(self):
         """The calling VM's module context, or None when there is no caller."""
@@ -4978,8 +5015,11 @@ class VM:
             saved = getattr(frame, "cross_module_ctx", None)
             if saved is not None and self._ctx_functions(saved).get(fn_info.name) is fn_info:
                 return saved
-        if self._caller_vm is not None:
-            return self._adopt_foreign_ctx(self._caller_module_ctx())
+        # #1191: the caller only if it *owns* the closure. Assuming it did ran a
+        # closure that had crossed two modules in the wrong one's code.
+        caller_origin, _owner = self._caller_origin(fn_info)
+        if caller_origin is not None:
+            return self._adopt_foreign_ctx(caller_origin)
         module = self._module_owning(fn_info)
         if module is not None:
             return self.module_ctx(module)
@@ -5000,6 +5040,8 @@ class VM:
         # so is better than leaving a caution nobody can act on.
         if self._base_program_owns(fn_info):
             return self.base_ctx()
+        if self._caller_vm is not None:
+            return self._adopt_foreign_ctx(self._caller_module_ctx())
         return None
 
     def _module_owning(self, fn_info):
@@ -5035,6 +5077,10 @@ class VM:
 
         def enqueue(namespace) -> None:
             for value in namespace.values():
+                # #1191: `import { f } from "m"` binds the function or the live
+                # binding, not the module, and the module is just as reachable.
+                if isinstance(value, (ModuleFunction, LiveBinding)):
+                    value = value.module
                 if isinstance(value, NodusModule) and id(value) not in seen:
                     seen.add(id(value))
                     queue.append(value)

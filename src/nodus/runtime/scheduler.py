@@ -481,13 +481,37 @@ class Scheduler:
             elif not ch.waiting_receivers:
                 self._recv_channels.discard(ch)
 
-    def run_loop(self, on_complete=None, on_error=None, until=None) -> None:
+    @staticmethod
+    def _settled(coroutine, on_settle: str, loop_callback, graph, *args) -> bool:
+        """Tell whoever owns `coroutine` that it settled; True to stop this loop.
+
+        A step belongs to its graph, whichever loop resumed it (#1190). The
+        scheduler is shared, so an inner `run_graph` resumes an outer workflow's
+        steps. Asking the *loop's* graph dropped those steps, and asking it
+        about a coroutine that is nobody's step stopped the run.
+
+        A failure can ask for the graph's loop to stop. One that is not running
+        here is only marked, and stops when its own loop next looks.
+        """
+        owner = getattr(coroutine, "graph", None)
+        if owner is not None:
+            stop = bool(getattr(owner, on_settle)(coroutine, *args))
+            if stop and on_settle == "on_error":
+                owner.stop_requested = True
+            return stop and owner is graph
+        return bool(loop_callback(coroutine, *args)) if loop_callback is not None else False
+
+    def run_loop(self, on_complete=None, on_error=None, until=None, graph=None) -> None:
         """Drive coroutines until there is no work, or until `until()` holds.
 
         `until` is the top-level `wait`'s stopping condition (#157/#395 D8).
         It is a parameter rather than a second loop so there is exactly one
         place that resumes a coroutine, applies its timeout, restores its
         module context and routes its failure.
+
+        `graph` is the task graph this loop was started for, if any. Its steps
+        report to it through `_settled`, as any other graph's do; the loop also
+        stops once it asks to.
         """
         self._run_loop_called = True
         self._spawned_without_loop = 0
@@ -499,6 +523,8 @@ class Scheduler:
                or self._recv_channels or self._send_channels
                or self.has_parked_waiters()):
             if until is not None and until():
+                break
+            if graph is not None and graph.stop_requested:
                 break
             self._drain_timers()
             self._drain_io_channels()
@@ -593,8 +619,7 @@ class Scheduler:
                     self._mark_completed(coroutine)
                     if coroutine.id is not None:
                         self.sleeping_tasks.discard(coroutine.id)
-                    if on_error is not None:
-                        stop = bool(on_error(coroutine, err))
+                    stop = self._settled(coroutine, "on_error", on_error, graph, err)
                     if stop:
                         break
                     continue
@@ -633,8 +658,7 @@ class Scheduler:
                 self._mark_completed(coroutine)
                 if coroutine.id is not None:
                     self.sleeping_tasks.discard(coroutine.id)
-                if on_error is not None:
-                    stop = bool(on_error(coroutine, _e))
+                stop = self._settled(coroutine, "on_error", on_error, graph, _e)
                 # D6: reported once. A joined failure belongs to the code that
                 # asked for the outcome; duplicating it to stderr and the error
                 # list would make one failure look like two. #1117: recorded
@@ -664,8 +688,7 @@ class Scheduler:
                     self._mark_completed(coroutine)
                     self._emit_event("coroutine_complete", coroutine)
                     self._trace(f"complete coroutine #{coroutine.id}")
-                    if on_complete is not None:
-                        stop = bool(on_complete(coroutine)) or stop
+                    stop = self._settled(coroutine, "on_complete", on_complete, graph) or stop
                 continue
 
             if isinstance(result, dict) and CHECKPOINT_KEY in result:

@@ -295,7 +295,7 @@ class NoAttributeOnAnyVM(unittest.TestCase):
             else:
                 # Patched where it is called: both sites import it by name.
                 with mock.patch.object(ChildVMPool, "of", _off), \
-                        mock.patch("nodus.builtins.coroutine.mark_coroutine_owner", lambda vm: None), \
+                        mock.patch("nodus.runtime.module.mark_coroutine_owner", lambda vm: None), \
                         mock.patch("nodus.runtime.continuation.mark_coroutine_owner", lambda vm: None):
                     result = rt.run_source(src)
             self.assertTrue(result["ok"], result)

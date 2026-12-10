@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1190: a coroutine that fails inside a workflow step no longer ends the run.** If a
+  coroutine a step had spawned failed, the whole workflow stopped there: the steps after
+  it were left `abandoned`, `failed` was `[]`, and nothing said why. A step waiting on
+  that coroutine was never resumed, so its `catch` did not run and the program exited 0.
+  The same happened to a step that failed or retried while another step was inside a
+  nested `run_graph`. The run now carries on; the failure is reported in
+  `spawned_errors`, or raised where it is waited on, and there it fails the step.
+
+- **#1190: a workflow or graph that ends with a step unfinished is an error.** It was
+  reported as a success with that step `abandoned`, which is what hid #1190 and #1191.
+  `run_workflow`, `run_goal` and `run_graph` now return a `workflow_error` naming the
+  steps.
+
+- **#1191: a workflow, goal or graph declared in an imported file runs.** Its steps never
+  ran, and it reported success, whoever started it. A task graph a module built and ran
+  itself failed the same way when called from top level.
+
+- **#1191: a tool whose handler is in an imported file runs its own code.** Registered
+  from that file and invoked from a workflow step, it ran whatever function the entry file
+  had at that address: `tool.invoke` could reach `tool.unregister`. A handler now runs on
+  the program's VM instead of one made for the call.
+
+  **#1190 and #1191 together need a row in `docs/migration/what-can-stop-working.md` in
+  the release that ships them**, so that release is a minor: an imported workflow that
+  silently did nothing now does its work, and a run that silently lost a step now reports
+  an error.
+
 ## [6.5.0] - 2026-12-08
 
 ### Fixes
