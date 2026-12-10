@@ -2,7 +2,7 @@
 
 ## Language
 
-This project uses **Nodus** (`nodus-lang 6.6.1`).
+This project uses **Nodus** (`nodus-lang 6.7.0`).
 
 Install: `pip install nodus-lang`
 

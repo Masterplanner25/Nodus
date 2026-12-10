@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.7.0] - 2026-12-10
+
 ### Fixes
 
 - **GHSA-v7q6-mggc-hf2m (security): programs running at once no longer get each other's
