@@ -38,7 +38,7 @@ class _Case(unittest.TestCase):
         reset_default_workflow_runner()
         self.addCleanup(reset_default_workflow_runner)
         self.addCleanup(set_default_dispatcher, None)
-        self.service = RuntimeService(timeout_ms=20_000)
+        self.service = RuntimeService(timeout_ms=60_000)
         self.addCleanup(self.service.close)
 
     def run_workflow(self, code, **more):

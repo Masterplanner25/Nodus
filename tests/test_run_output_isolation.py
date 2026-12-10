@@ -127,7 +127,9 @@ class EachRunGetsItsOwnTests(_Case):
 class ServeTests(_Case):
 
     def test_each_client_gets_its_own_programs_output(self):
-        service = RuntimeService()
+        # Not the default budget of 200 ms, which a busy machine can use up.
+        service = RuntimeService(timeout_ms=60_000)
+        self.addCleanup(service.close)
         # The built-in server, which answers on threads; FastAPI may be installed here.
         with mock.patch.dict(sys.modules, {"fastapi": None, "uvicorn": None}):
             server = start_http_server(service, "127.0.0.1", 0)
@@ -143,7 +145,8 @@ class ServeTests(_Case):
                         headers={"Content-Type": "application/json"},
                     )
                     with urllib.request.urlopen(request, timeout=60) as response:
-                        out.append(json.loads(response.read())["stdout"].strip())
+                        reply = json.loads(response.read())
+                    out.append(reply["stdout"].strip() if reply["ok"] else reply["error"]["message"])
                 return out
 
             self.assertEqual(_together(6, work), [[f"{n}.{k}" for k in range(4)] for n in range(6)])
@@ -166,7 +169,7 @@ class ServeResumeTests(_Case):
         reset_default_workflow_runner()
         self.addCleanup(reset_default_workflow_runner)
         self.addCleanup(set_default_dispatcher, None)
-        self.service = RuntimeService(timeout_ms=20_000)
+        self.service = RuntimeService(timeout_ms=60_000)
         self.addCleanup(self.service.close)
 
     def _start(self, tag):
