@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **GHSA-v7q6-mggc-hf2m (security): programs running at once no longer get each other's
+  output.** A run collected what its program printed by replacing `sys.stdout`, which is
+  one per process. So with two runs on different threads, a program's output was returned
+  in the other's result, or in neither, and one program's output counted against the
+  other's `max_stdout_chars`. When they ended out of order, `sys.stdout` was left
+  replaced, and everything the process printed afterwards was lost. Affected: `nodus
+  serve` when FastAPI is not installed, where one client could be sent another's output,
+  and a host that runs `NodusRuntime` on more than one thread. Each run has its own now.
+
+  **Not additive: a thread a host starts itself no longer prints into the result.** If a
+  tool handler starts a thread and that thread prints, the text goes to the process's own
+  stdout and not into `result["stdout"]`. What the handler prints on its own thread is
+  still in the result, and so is an agent handler's. A host that wants the rest should
+  return it.
+
 ## [6.6.1] - 2026-12-09
 
 ### Fixes

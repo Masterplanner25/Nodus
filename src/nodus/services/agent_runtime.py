@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 
 from nodus.result import Result, normalize_filename
+from nodus.support.run_output import in_this_run
 from nodus.vm.runtime_values import clone_json_value, is_json_safe, payload_keys
 
 
@@ -175,7 +176,7 @@ def _invoke_handler_bounded(handler, payload, timeout_ms: float | None, *, name:
             done.set()
 
     worker = threading.Thread(
-        target=_run, name=f"nodus-agent:{name}", daemon=True
+        target=in_this_run(_run), name=f"nodus-agent:{name}", daemon=True
     )
     worker.start()
     if not done.wait(timeout_ms / 1000.0):

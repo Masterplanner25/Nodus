@@ -275,8 +275,8 @@ def run_source(
     compile_functions: bool = True,
     parent_vm: VM | None = None,
 ):
-    import sys as _sys
-    _import_stderr = _sys.stderr
+    from nodus.support.run_output import current_stream
+    _import_stderr = current_stream("stderr")
 
     def _import_trace_fn(msg: str) -> None:
         print(msg, file=_import_stderr)

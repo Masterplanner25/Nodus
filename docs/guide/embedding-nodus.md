@@ -80,6 +80,12 @@ The `ok` field is the primary success indicator. Always check `result["ok"]`
 before accessing `result["stdout"]` — on failure, `stdout` captures whatever
 the script printed before it died.
 
+`stdout` and `stderr` hold what this run printed, and what a host function printed while
+the run was calling it. Runs on different threads each get their own. A thread that a host
+function starts is not part of the run, so what it prints goes to your process's stdout.
+(Through 6.6.1, runs on different threads could receive each other's output:
+GHSA-v7q6-mggc-hf2m.)
+
 ### Passing a filename
 
 The `filename` keyword argument labels errors with a useful path instead of
