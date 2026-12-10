@@ -5246,6 +5246,90 @@ def probe_no_stale_6_4_0_current(repo: Path):
     return "no document still calls 6.4.0 the current release"
 
 
+@probe("6.6.0: a workflow declared in an imported file runs (#1191)")
+def probe_660_imported_workflow():
+    import tempfile
+
+    from nodus import NodusRuntime
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "flow.nd").write_text(
+            'import "std:tool" as tool\n'
+            'fn shout(args) { return "shout " + args["m"] }\n'
+            'fn register() { tool.register({name: "p.shout", description: "d", handler: shout, '
+            'schema: {"m": "string"}}) }\n'
+            'workflow w {\n    step a { return 1i }\n    step b after a { return a + 1i }\n}\n'
+            'fn go() { return run_workflow(w) }\n', encoding="utf-8")
+        main = root / "main.nd"
+        main.write_text(
+            'import "flow" as f\nimport "std:tool" as tool\n'
+            'f.register()\n'
+            'workflow mine { step a { return tool.invoke("p.shout", {"m": "hi"}) } }\n'
+            'print(f.go()["steps"])\nprint(run_workflow(f.w)["steps"])\n'
+            'print(run_workflow(mine)["steps"])\n', encoding="utf-8")
+        rt = NodusRuntime(timeout_ms=None, project_root=td)
+        result = rt.run_file(str(main))
+        rt.shutdown()
+    assert result["ok"], result["error"]
+    lines = result["stdout"].strip().splitlines()
+    assert lines == ['{"a": 1, "b": 2}', '{"a": 1, "b": 2}', '{"a": "shout hi"}'], lines
+    return "run by the module or the entry file; its tool handler runs its own code in a step"
+
+
+@probe("6.6.0: a failing coroutine does not end the workflow (#1190)")
+def probe_660_failing_coroutine():
+    from nodus import NodusRuntime
+
+    rt = NodusRuntime(timeout_ms=None)
+    result = rt.run_source(
+        'workflow w {\n'
+        '    step spawns { spawn(coroutine(fn() { throw "lost" }))\n        return 1i }\n'
+        '    step waits after spawns {\n'
+        '        try { wait(spawn(coroutine(fn() { throw "boom" }))) } catch e { return e.message }\n'
+        '    }\n'
+        '    step fails after waits { wait(spawn(coroutine(fn() { throw "bang" }))) }\n'
+        '}\n'
+        'let r = run_workflow(w)\nprint(r["steps"])\nprint(r["failed"])\nprint(r["error"])\n')
+    rt.shutdown()
+    assert result["ok"], result["error"]
+    lines = result["stdout"].strip().splitlines()
+    assert lines == ['{"spawns": 1, "waits": "boom"}', '["fails"]', "bang"], lines
+    errors = [e["message"] for e in result.get("spawned_errors", [])]
+    assert "lost" in errors and "boom" not in errors, errors
+    return "later steps run, a waited-on failure is catchable, an uncaught one fails its step"
+
+
+@probe("README names the 6.6.0 surface")
+def probe_readme_names_660_surface(repo: Path):
+    text = _release_prose(repo, "6.6.0")
+    missing = [n for n in ("6.6.0", "imported file", "coroutine") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.6.0 surface appears in the README"
+
+
+@probe("no stale '6.5.0 is current' claim survives")
+def probe_no_stale_6_5_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.5\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.5\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.5.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.5.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5580,6 +5664,10 @@ def main() -> int:
     probe_650_time_limit_seconds(args.repo)
     probe_readme_names_650_surface(args.repo)
     probe_no_stale_6_4_0_current(args.repo)
+    probe_660_imported_workflow()
+    probe_660_failing_coroutine()
+    probe_readme_names_660_surface(args.repo)
+    probe_no_stale_6_5_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:
