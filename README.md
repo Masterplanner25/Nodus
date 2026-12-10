@@ -27,11 +27,11 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.6.1 and 6.6.0 fix workflows that lost work and reported success. A workflow
-declared in an imported file now runs (its steps never did), a tool handler from one no
-longer runs the wrong function, and a spawned coroutine that fails no longer ends the
-whole run. A run that leaves a step unfinished is now an error. 6.6.1 also fixes 6.6.0,
-where a long-running tool called from a step failed. If you run workflows, upgrade, and read
+**Recent:** 6.7.0 is a security release. When several programs ran at once in one process,
+one could be given another's output, and on `nodus serve` a client could read or change the
+memory of a session it did not name. If you run `nodus serve`, or `NodusRuntime` on more
+than one thread, upgrade. A workflow step can also `sleep` under `nodus serve`, and
+`nodus check` accepts a variable that starts as `nil`. Read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was

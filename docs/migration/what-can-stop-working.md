@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2026-12-09, against 6.6.1. Releases append to this file; it
+**Last reviewed:** 2026-12-10, against 6.7.0. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -28,6 +28,9 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 ## Read these before upgrading
 
+- **Running `nodus serve`, or `NodusRuntime` on more than one thread: do not stay below
+  6.7.0.** Before it, programs running at once could receive each other's output, and a
+  client of the server could reach another's session memory (GHSA-v7q6-mggc-hf2m).
 - **Running workflows: use 6.6.1 or later.** Before 6.6.0, a workflow could drop
   steps and report success: one declared in an imported file never ran at all (#1191),
   and a failing spawned coroutine ended the run (#1190).
@@ -74,6 +77,9 @@ Newest first. "Intended" means the old behaviour was the defect.
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.7.0 | `nodus serve`: `/memory`, `/tool/call`, `/agent/call`, `/runtime` and `/runtime/events` no longer reach a session's memory or events unless the request names the session. A resume, replay or event delivery that does not name one no longer runs in it either. There is no error: they use the server's shared memory (GHSA-v7q6-mggc-hf2m) | intended: they used whatever ran last, so any client reached any session. Add `"session": "<id>"` to the JSON body, or `?session=<id>` to the URL |
+| 6.7.0 | what a thread started by a tool handler or host function prints is no longer in `result["stdout"]`: it goes to the process's own stdout (GHSA-v7q6-mggc-hf2m) | intended: it could land in another run's result. Return the text instead, or print it on the handler's own thread |
+| 6.7.0 | `nodus serve` with no worker registered: steps that do not depend on each other overlap, where each used to finish before the next began (#1199) | intended: it is how `nodus run` runs them. A step that relied on another going first should say so with `after` |
 | 6.6.0 | a workflow, goal or graph declared in an imported file runs, side effects included (#1191) | intended: its steps never ran and the run reported success. If you had worked around it by running the steps some other way, they now happen twice |
 | 6.6.0 | a workflow whose step spawned a coroutine that fails carries on: the steps after it run, and a step that `wait`s on that coroutine fails unless it catches the error (#1190) | intended: the run stopped there with `failed` empty and the remaining steps `abandoned`. Catch the failure inside the coroutine, or around `wait(t)` |
 | 6.6.0 | `run_workflow`, `run_goal` and `run_graph` return an error, "ended with steps that did not finish", instead of a result map with an `abandoned` step (#1190) | intended: it read as a success. Nothing is known to cause it now, so one is worth reporting. Check `type(r) == "error"` before indexing the result, as for any refused run |

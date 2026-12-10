@@ -5379,6 +5379,155 @@ def probe_no_stale_6_6_0_current(repo: Path):
     return "no document still calls 6.6.0 the current release"
 
 
+@contextlib.contextmanager
+def _serve_670():
+    """A `nodus serve` service with run state of its own."""
+    import tempfile
+    from unittest import mock
+
+    from nodus.orchestration.task_graph import set_default_dispatcher
+    from nodus.services.server import RuntimeService
+    from nodus_lang_workflow.runner import reset_default_workflow_runner
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td, \
+            mock.patch.dict("os.environ", {"NODUS_RUN_STATE_ROOT": td}):
+        reset_default_workflow_runner()
+        service = RuntimeService(timeout_ms=60_000)
+        try:
+            yield service
+        finally:
+            service.close()
+            set_default_dispatcher(None)
+            reset_default_workflow_runner()
+
+
+@probe("6.7.0: programs running at once get their own output (GHSA-v7q6-mggc-hf2m)")
+def probe_670_own_output():
+    import threading
+
+    from nodus import NodusRuntime
+
+    results, gate = {}, threading.Barrier(4)
+
+    def work(n):
+        rt = NodusRuntime(timeout_ms=None, max_steps=None)
+        # Every program is inside its run when the first one prints.
+        rt.register_function("meet", lambda: gate.wait(30) and None, arity=0)
+        results[n] = rt.run_source(f'meet()\nprint("{n} a")\nmeet()\nprint("{n} b")\n')
+        rt.shutdown()
+
+    before = sys.stdout
+    threads = [threading.Thread(target=work, args=(n,)) for n in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(60)
+    after = sys.stdout
+    sys.stdout = before
+    assert after is before, "sys.stdout was left replaced"
+    got = {n: r["stdout"] for n, r in results.items()}
+    assert got == {n: f"{n} a\n{n} b\n" for n in range(4)}, got
+    return "four at once; each result holds its own lines and stdout is restored"
+
+
+@probe("6.7.0: a host-started thread prints to the process, not the result (row)")
+def probe_670_host_thread():
+    import threading
+
+    from nodus import NodusRuntime
+
+    def say():
+        print("handler")
+        t = threading.Thread(target=print, args=("thread",))
+        t.start()
+        t.join()
+
+    outside = io.StringIO()
+    with contextlib.redirect_stdout(outside):
+        rt = NodusRuntime(timeout_ms=None)
+        rt.register_function("say", say, arity=0)
+        result = rt.run_source("say()\n")
+        rt.shutdown()
+    assert result["stdout"] == "handler\n", result["stdout"]
+    assert outside.getvalue() == "thread\n", outside.getvalue()
+    return "the handler's own print is in the result; its thread's is not"
+
+
+@probe("6.7.0: a session's memory needs the session named (GHSA-v7q6-mggc-hf2m)")
+def probe_670_session_memory():
+    with _serve_670() as service:
+        session = service.create_session()["session"]
+        reply = service.execute({"code": 'memory_put("k670", "secret")\n', "session": session})
+        assert reply["ok"], reply["error"]
+        unnamed = json.dumps([service.memory_get("k670"), service.memory_get(), service.runtime_events()])
+        assert "secret" not in unnamed, unnamed
+        service.memory_delete("k670")
+        named = service.memory_get("k670", session)
+        assert named["result"] == "secret", named
+    return "unnamed: neither read nor deleted; named: read"
+
+
+@probe("6.7.0: a step can sleep under nodus serve, and steps overlap (#1199)")
+def probe_670_serve_sleep():
+    with _serve_670() as service:
+        reply = service.workflow_run({"workflow": "w", "code": (
+            'workflow w {\n'
+            '    step a { print("a1")\n        sleep(50i)\n        print("a2")\n        return 1i }\n'
+            '    step b { print("b1")\n        return 2i }\n'
+            '    step c after a { sleep(5i)\n        return workflow_wait("go", "x", {}) }\n'
+            '    step d after c { sleep(5i)\n        return 3i }\n'
+            '}\n')})
+        assert reply["ok"], reply["error"]
+        # A run prints its trace beside the program's lines; these are the program's.
+        lines = [x for x in reply["stdout"].split() if x in ("a1", "a2", "b1")]
+        assert lines == ["a1", "b1", "a2"], lines
+        done = service.workflow_resume({"graph_id": reply["graph_id"], "resume_payload": {}})
+        assert done["ok"], done["error"]
+        assert done["result"]["steps"]["d"] == 3, done["result"]
+    return "on a run and on a resume; an independent step ran while the other slept"
+
+
+@probe("6.7.0: nodus check accepts a variable that starts as nil (#1200)")
+def probe_670_check_nil():
+    from nodus.tooling.runner import check_source
+
+    for source in ('let a = nil\na = "x"\n', "let a = 0\na = a + 0.5\n"):
+        result = check_source(source, "x.nd")
+        assert result["ok"], (source, result.get("error"))
+    assert not check_source('let a: string = "x"\na = nil\n', "x.nd")["ok"], "an annotation no longer binds"
+    return "nil and a float counter pass; an annotated variable is still held to it"
+
+
+@probe("README names the 6.7.0 surface")
+def probe_readme_names_670_surface(repo: Path):
+    text = _release_prose(repo, "6.7.0")
+    missing = [n for n in ("6.7.0", "security", "nodus serve") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.7.0 surface appears in the README"
+
+
+@probe("no stale '6.6.1 is current' claim survives")
+def probe_no_stale_6_6_1_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.6\.1[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.6\.1"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.6.1 current: {', '.join(offenders)}"
+    return "no document still calls 6.6.1 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5720,6 +5869,13 @@ def main() -> int:
     probe_661_long_tool()
     probe_readme_names_661_surface(args.repo)
     probe_no_stale_6_6_0_current(args.repo)
+    probe_670_own_output()
+    probe_670_host_thread()
+    probe_670_session_memory()
+    probe_670_serve_sleep()
+    probe_670_check_nil()
+    probe_readme_names_670_surface(args.repo)
+    probe_no_stale_6_6_1_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

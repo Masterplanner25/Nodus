@@ -11,7 +11,7 @@
 ## Summary
 
 The Nodus ecosystem is **published, real, and awaiting real-world validation.**
-nodus-lang is at **v6.6.1** (current stable on PyPI). The standalone companion packages are
+nodus-lang is at **v6.7.0** (current stable on PyPI). The standalone companion packages are
 published on PyPI under Masterplanner25; the roster and the project count are
 `docs/ecosystem/README.md`, which says how to re-derive the count (it is not restated here: this
 paragraph and the ecosystem-level section below disagreed, 36 against 33). The coordinated launch is
@@ -31,7 +31,7 @@ findings in any eval cycle.
 
 ## Assessment: nodus-lang (core)
 
-**Current version:** 6.6.1 (published to PyPI 2026-12-09)
+**Current version:** 6.7.0 (published to PyPI 2026-12-10)
 **Release history:** `CHANGELOG.md`
 
 | Dimension | Level |
@@ -40,7 +40,7 @@ findings in any eval cycle.
 | Implementation completeness | **Complete for v4.0 scope** — core language, VM, embedding API, coroutine scheduler, goals/workflows DSL, AI-native stdlib, full security sandbox all shipped |
 | Operational readiness | **Published and gate-validated** — CLI, embedding API, the test suite (CI runs both `unittest` and `pytest`; coverage last measured at 76.8% on 2026-08-07, so a floor rather than a current reading), lint gate, doc-vs-code gate, Gate 10 creator validation all pass. Not yet proven under real production traffic. |
 | Stability commitment | **Beta classifier (PyPI)** — stable surfaces documented in LANGUAGE_STABILITY_INDEX.md; classifier upgrade to Production/Stable deferred until two consecutive minor releases with clean evals |
-| Publication status | **Published** — v6.6.1 live on PyPI |
+| Publication status | **Published** — v6.7.0 live on PyPI |
 
 **Composite label:** Published / Stable baseline
 
