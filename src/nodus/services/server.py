@@ -13,6 +13,7 @@ import sqlite3
 import sys
 import warnings
 import threading
+from functools import wraps
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 from nodus.support.version import VERSION
@@ -51,7 +52,7 @@ from nodus.runtime.sessions import SessionManager
 from nodus.runtime.snapshots import SnapshotManager
 from nodus.vm.vm import VM
 import time
-from nodus.orchestration.task_graph import set_default_dispatcher
+from nodus.orchestration.task_graph import get_registered_vm, set_default_dispatcher
 from nodus_lang_workflow.runner import (
     configure_default_workflow_runner,
     get_default_workflow_runner,
@@ -343,6 +344,22 @@ def _parse_optional_bool(value) -> bool | None:
 SWEEPER_JOIN_TIMEOUT_S = 10.0
 
 
+def _one_at_a_time(route):
+    """A route that uses the session's VM, if the request names a session.
+
+    Two requests for one session would otherwise run on its VM at once.
+    """
+    @wraps(route)
+    def locked(self, payload: dict):
+        session = self.sessions.get(payload["session"]) if payload.get("session") else None
+        if session is None:
+            return route(self, payload)
+        with session.lock:
+            return route(self, payload)
+
+    return locked
+
+
 class RuntimeService:
     def __init__(
         self,
@@ -451,7 +468,17 @@ class RuntimeService:
         # factory means the service cannot hand out an unconfined VM at all;
         # routes still call it for *session* VMs, which this does not build.
         self._apply_runtime_policies(vm)
+        vm.worker_dispatcher = self.workers
         return vm
+
+    def _resume_vm(self):
+        """A VM to resume a run on: its own (GHSA-v7q6-mggc-hf2m).
+
+        It used to be whichever VM ran last, so two clients resuming at once shared
+        one, and each ran the other's steps. The run is rebuilt from what is stored,
+        so it needs nothing from that VM.
+        """
+        return self._new_vm()
 
     def _worker_sweeper_loop(self):
         while not self._stop_event.is_set():
@@ -654,6 +681,7 @@ class RuntimeService:
         expected = f"Bearer {self.auth_token}"
         return auth_header.strip() == expected
 
+    @_one_at_a_time
     def execute(self, payload: dict):
         code = payload.get("code", "")
         filename = payload.get("filename")
@@ -705,17 +733,29 @@ class RuntimeService:
         return self.dis(payload)
 
     def graph(self, payload: dict):
+        return self._graph(payload)[0]
+
+    def _graph(self, payload: dict):
+        """The result, and the VM it ran on, or None if it did not run."""
+        session_id = payload.get("session")
+        session = self.sessions.get(session_id) if session_id else None
+        if session is None:
+            return self._graph_locked(payload)
+        with session.lock:
+            return self._graph_locked(payload)
+
+    def _graph_locked(self, payload: dict):
         code = payload.get("code", "")
         filename = payload.get("filename")
         session_id = payload.get("session")
         set_default_dispatcher(self.workers)
         budget = self._budget(payload)
         if isinstance(budget, dict):
-            return budget
+            return budget, None
         if session_id:
             session = self.sessions.get(session_id)
             if session is None:
-                return self._session_error("Unknown session", stage="execute")
+                return self._session_error("Unknown session", stage="execute"), None
             session.vm.worker_dispatcher = self.workers
             self._apply_runtime_policies(session.vm)
             result, vm = run_graph_code(
@@ -729,7 +769,7 @@ class RuntimeService:
             session.vm = vm
             self.sessions.record_execution(session)
             self.last_vm = vm
-            return result
+            return result, vm
         # #754: was `run_source(...)` with `allowed_paths`, `writable_paths` and
         # `input_fn` passed by hand -- a second implementation of "how is a VM
         # for this service confined", which by construction could never learn a
@@ -746,14 +786,16 @@ class RuntimeService:
         if vm is not None:
             vm.worker_dispatcher = self.workers
             self.last_vm = vm
-        return result
+        return result, vm
 
     def graph_run(self, payload: dict):
-        result = self.graph(payload)
-        vm = self.last_vm
+        # This request's VM. `last_vm` may be another's: one that ran since, or the
+        # previous one's when this request was refused before it ran.
+        result, vm = self._graph(payload)
         result.update(self._graph_metadata(vm))
         return result
 
+    @_one_at_a_time
     def graph_plan(self, payload: dict):
         code = payload.get("code", "")
         filename = payload.get("filename")
@@ -785,6 +827,7 @@ class RuntimeService:
             result.update(self._graph_metadata(vm, result.get("plan", {}).get("graph_id")))
         return result
 
+    @_one_at_a_time
     def resume_graph(self, payload: dict):
         graph_id = payload.get("graph_id")
         if not graph_id:
@@ -811,7 +854,9 @@ class RuntimeService:
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
-        vm = self.last_vm or self._new_vm()
+        # A plain task graph is not stored as source, so only the VM that built it
+        # can carry on with it.
+        vm = (get_registered_vm(graph_id) if isinstance(graph_id, str) else None) or self._resume_vm()
         self._apply_runtime_policies(vm)
         result, vm = resume_graph_in_vm(vm, graph_id)
         if vm is not None:
@@ -889,6 +934,7 @@ class RuntimeService:
             result.update(self._graph_metadata(vm, result.get("plan", {}).get("graph_id")))
         return result
 
+    @_one_at_a_time
     def workflow_resume(self, payload: dict):
         graph_id = payload.get("graph_id")
         checkpoint = payload.get("checkpoint")
@@ -926,7 +972,7 @@ class RuntimeService:
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
-        vm = self.last_vm or self._new_vm()
+        vm = self._resume_vm()
         self._apply_runtime_policies(vm)
         result, vm = resume_workflow_in_vm(
             vm,
@@ -965,21 +1011,13 @@ class RuntimeService:
                 error=legacy,
             ).to_dict()
 
-        vm = self.last_vm or self._new_vm()
-        self._apply_runtime_policies(vm)
-
-        def _vm_factory(_record):
-            return vm
-
-        report = self.workflow_runner.deliver_event(
-            _vm_factory,
+        return self.workflow_runner.deliver_event(
+            self._workflow_vm_factory,
             event_type,
             payload=payload.get("resume_payload"),
             correlation_key=payload.get("correlation_key"),
             all_matching=bool(payload.get("all_matching")),
         )
-        self.last_vm = vm
-        return report
 
     def workflow_dead_letters(self):
         runs = [record.to_dict() for record in self.workflow_runner.list_dead_lettered_runs()]
@@ -1025,6 +1063,7 @@ class RuntimeService:
             return {"ok": False, "error": f"Workflow run '{graph_id}' not found"}
         return {"ok": True, "run": record.to_dict()}
 
+    @_one_at_a_time
     def workflow_replay(self, payload: dict):
         graph_id = payload.get("graph_id")
         checkpoint = payload.get("checkpoint")
@@ -1064,7 +1103,7 @@ class RuntimeService:
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
-        vm = self.last_vm or self._new_vm()
+        vm = self._resume_vm()
         self._apply_runtime_policies(vm)
         result, vm = replay_workflow_in_vm(
             vm,
@@ -1081,6 +1120,7 @@ class RuntimeService:
             result.update(self._graph_metadata(vm, graph_id))
         return result
 
+    @_one_at_a_time
     def goal_resume(self, payload: dict):
         graph_id = payload.get("graph_id")
         checkpoint = payload.get("checkpoint")
@@ -1108,7 +1148,7 @@ class RuntimeService:
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
-        vm = self.last_vm or self._new_vm()
+        vm = self._resume_vm()
         self._apply_runtime_policies(vm)
         result, vm = resume_goal_in_vm(vm, graph_id, checkpoint)
         if vm is not None:
@@ -1169,6 +1209,7 @@ class RuntimeService:
     def list_sessions(self):
         return {"sessions": self.sessions.list_sessions()}
 
+    @_one_at_a_time
     def create_snapshot(self, payload: dict):
         session_id = payload.get("session")
         if not session_id:

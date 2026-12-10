@@ -260,7 +260,9 @@ Checking is tooling-layer, the same model as TypeScript or Python `mypy`.
   (`f("x")` for `fn f(a: int)`);
 - an assignment of a different type to a variable whose type it knows, which
   includes an **unannotated** one inferred from its initializer:
-  `let a = 1i` then `a = "s"` is reported, though `nodus run` accepts it.
+  `let a = 1i` then `a = "s"` is reported, though `nodus run` accepts it. An
+  unannotated variable may be given `nil`, start as `nil`, or change between
+  `int` and `float` (#1200).
 
 Where a type cannot be inferred it is `any`, and nothing is reported. There is
 no `--strict` flag. The LSP uses annotations for hover and completion hints.
