@@ -52,7 +52,7 @@ from nodus.runtime.sessions import SessionManager
 from nodus.runtime.snapshots import SnapshotManager
 from nodus.vm.vm import VM
 import time
-from nodus.orchestration.task_graph import get_registered_vm, set_default_dispatcher
+from nodus.orchestration.task_graph import get_registered_vm, register_graph_vm, set_default_dispatcher
 from nodus_lang_workflow.runner import (
     configure_default_workflow_runner,
     get_default_workflow_runner,
@@ -817,6 +817,8 @@ class RuntimeService:
             self.last_vm = vm
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, result.get("plan", {}).get("graph_id")))
+                # `/graph/resume` of it has to run on the VM holding its functions.
+                register_graph_vm(result.get("graph_id"), vm)
             return result
         plan_vm = self._new_vm()
         self._apply_runtime_policies(plan_vm)
@@ -825,6 +827,8 @@ class RuntimeService:
             self.last_vm = vm
         if result.get("ok"):
             result.update(self._graph_metadata(vm, result.get("plan", {}).get("graph_id")))
+            # `/graph/resume` of it has to run on the VM holding its functions.
+            register_graph_vm(result.get("graph_id"), vm)
         return result
 
     @_one_at_a_time
