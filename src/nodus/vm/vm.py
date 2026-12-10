@@ -3908,7 +3908,12 @@ class VM:
             saved_module_ctx = self._capture_module_ctx()
             self._restore_module_ctx(origin)
         ctx = self.save_execution_context()
+        # #1194: nothing can suspend in here, so the running coroutine's slice of
+        # the scheduler must not run out in here either: that yields.
+        slice_left, slice_spent = self.task_step_budget, self._budget_exceeded
         try:
+            self.task_step_budget = None
+            self._budget_exceeded = False
             self.stack = []
             self.frames = []
             self.handler_stack = []
@@ -3962,6 +3967,8 @@ class VM:
             return result
         finally:
             self.restore_execution_context(ctx)
+            self.task_step_budget = slice_left
+            self._budget_exceeded = slice_spent
             if saved_module_ctx is not None:
                 self._restore_module_ctx(saved_module_ctx)
 
