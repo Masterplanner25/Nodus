@@ -95,6 +95,10 @@ Release order — the whole sequence, not just the publish half:
       --section X.Y.Z --installed .venv-validation/Scripts/python.exe` (Gate 4). Not
       `.venv-validation/Scripts/python -m pytest` from the repo: that imports `src/`.
 
+      **And a real project against the wheel.** Run nodus-sentinel (`C:\dev\nodus-sentinel`,
+      `tests/pipeline.sh`, with the wheel installed). 6.6.0 passed every gate and 226 probes
+      with a regression that Sentinel hit on every run, tried only after the upload (#1194).
+
       **Write the probes before step 6, not here.** They are the only check that reads
       the release's *claims* rather than its code, and at 5.1.0 writing them early caught
       four artifacts describing a task-status vocabulary the release did not have — one
