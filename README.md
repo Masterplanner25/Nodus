@@ -27,12 +27,11 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.5.0 fixes the debugger. `nodus dap`, which the VS Code extension
-uses, can debug a program that imports anything (every imported name used to be
-undefined), and a launch runs to the first breakpoint instead of stopping on line 1:
-the adapter now waits for `configurationDone`, and pauses at entry only with
-`stopOnEntry`. A debugger client that never sends `configurationDone` is the one
-setup this changes, so read
+**Recent:** 6.6.0 fixes workflows that lost work and reported success. A workflow
+declared in an imported file now runs (its steps never did), a tool handler from one no
+longer runs the wrong function, and a spawned coroutine that fails no longer ends the
+whole run. A run that leaves a step unfinished is now an error. If you run workflows,
+upgrade, and read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.6.0] - 2026-12-09
+
 ### Fixes
 
 - **#1190: a coroutine that fails inside a workflow step no longer ends the run.** If a
@@ -25,11 +27,6 @@
   from that file and invoked from a workflow step, it ran whatever function the entry file
   had at that address: `tool.invoke` could reach `tool.unregister`. A handler now runs on
   the program's VM instead of one made for the call.
-
-  **#1190 and #1191 together need a row in `docs/migration/what-can-stop-working.md` in
-  the release that ships them**, so that release is a minor: an imported workflow that
-  silently did nothing now does its work, and a run that silently lost a step now reports
-  an error.
 
 ## [6.5.0] - 2026-12-08
 

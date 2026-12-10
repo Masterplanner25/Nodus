@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2026-12-08, against 6.5.0. Releases append to this file; it
+**Last reviewed:** 2026-12-09, against 6.6.0. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -28,6 +28,9 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 ## Read these before upgrading
 
+- **Running workflows: do not stay below 6.6.0.** Before it, a workflow could drop
+  steps and report success: one declared in an imported file never ran at all (#1191),
+  and a failing spawned coroutine ended the run (#1190).
 - **Running untrusted code in `NodusRuntime` or `nodus serve`: do not stay below
   6.3.0.** Before it, `tool_call("nodus_execute", ...)` ran code with none of the
   runtime's confinement (GHSA-q4rf-c4xg-8hf5), and `extensions=` did not reach
@@ -68,6 +71,9 @@ Newest first. "Intended" means the old behaviour was the defect.
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.6.0 | a workflow, goal or graph declared in an imported file runs, side effects included (#1191) | intended: its steps never ran and the run reported success. If you had worked around it by running the steps some other way, they now happen twice |
+| 6.6.0 | a workflow whose step spawned a coroutine that fails carries on: the steps after it run, and a step that `wait`s on that coroutine fails unless it catches the error (#1190) | intended: the run stopped there with `failed` empty and the remaining steps `abandoned`. Catch the failure inside the coroutine, or around `wait(t)` |
+| 6.6.0 | `run_workflow`, `run_goal` and `run_graph` return an error, "ended with steps that did not finish", instead of a result map with an `abandoned` step (#1190) | intended: it read as a success. Nothing is known to cause it now, so one is worth reporting. Check `type(r) == "error"` before indexing the result, as for any refused run |
 | 6.5.0 | a `nodus dap` client that never sends `configurationDone` gets no run: the program is held at its first line after `launch` (#1176) | intended: every launch paused at entry whatever it asked for, so VS Code stopped on line 1 before the first breakpoint. The adapter reports `supportsConfigurationDoneRequest: true`; send `configurationDone` after `setBreakpoints`, as VS Code does. Pass `"stopOnEntry": true` in `launch` for the old pause on line 1 |
 | 6.5.0 | `nodus debug` on a program with an import: the first pause is on the program's first line, after each imported module's top-level code has run, so that code can no longer be stepped through from the start (#1179) | intended: the first pause came inside the first imported module, shown as `<unknown>`. Debug the imported file itself to step through its top level |
 | 6.4.0 | a syscall whose payload is neither a map nor a record (`nil`, a list, a string, a number) returns an error envelope, "Syscall payload must be a map or record, got nil" (#1167) | intended: it ran as if given `{}`, so a record payload lost its fields and a wrong one went unnoticed. Pass `{}` to a syscall that takes no fields. A record payload (`{key: "a"}`) now works |
