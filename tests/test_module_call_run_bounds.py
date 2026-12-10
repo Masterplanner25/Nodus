@@ -213,7 +213,6 @@ class EveryChildVmSiteUsesTheSharedHelper(unittest.TestCase):
     SITES = (
         "src/nodus/vm/vm.py",
         "src/nodus/runtime/module.py",
-        "src/nodus/builtins/tool_module.py",
         "src/nodus/dap/server.py",
     )
     PARTS = ("inherit_authority(", "inherit_host_state(", "inherit_run_bounds(")

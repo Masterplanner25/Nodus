@@ -161,7 +161,6 @@ class EveryDerivationSiteCarriesBoth(unittest.TestCase):
     SITES = (
         "src/nodus/vm/vm.py",
         "src/nodus/runtime/module.py",
-        "src/nodus/builtins/tool_module.py",
         "src/nodus/dap/server.py",
     )
 
@@ -185,8 +184,8 @@ class EveryDerivationSiteCarriesBoth(unittest.TestCase):
             )
 
     def test_no_site_hand_copies_an_attribute_the_shared_list_owns(self):
-        # The drift this replaces: `tool_module.py` copied six of `module.py`'s
-        # seven. A site that goes back to assigning one by hand is how the lists
+        # The drift this replaces: `tool_module.py`, which built a VM for a
+        # tool's handler until #1191, copied six of `module.py`'s seven. A site that goes back to assigning one by hand is how the lists
         # diverge again.
         owned = ("effect_store", "memory_store", "circuit_breakers", "agent_registry")
         for relative in self.SITES:

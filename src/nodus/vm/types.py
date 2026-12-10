@@ -52,8 +52,13 @@ class _ClosureProxy(Closure):
         # hand, a VM already inside a coroutine can instead push a frame and keep
         # running in the same loop, so the closure can suspend like any other
         # code. See `VM._try_enter_foreign_closure`.
+        #
+        # #1191: what the *closure* was compiled in, which is the caller's own
+        # code only when the caller wrote it rather than passing it on.
         capture = getattr(caller_vm, "_capture_module_ctx", None)
-        self.origin_ctx = capture() if capture is not None else None
+        self.origin_ctx = None
+        if capture is not None:
+            self.origin_ctx = caller_vm._foreign_closure_origin(closure) or capture()
 
     def __call__(self, *args):
         return self.caller_vm.run_closure_for(self.caller_vm, self._proxied_closure, list(args))

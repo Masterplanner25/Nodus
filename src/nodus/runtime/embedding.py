@@ -204,7 +204,8 @@ class ToolRegistry:
                 # Convert Python dict → Nodus Record so handler can use dot access
                 raw = args or {}
                 nodus_args = Record({str(k): self._runtime._to_runtime_value(v) for k, v in raw.items()})
-                nodus_result = vm.run_closure(handler, [nodus_args])
+                nodus_result = vm.run_closure(handler, [nodus_args],
+                                              origin=entry.get("_handler_origin"))
                 return self._runtime._to_host_value(nodus_result)
             if callable(handler):
                 return handler(args or {})
