@@ -5330,6 +5330,55 @@ def probe_no_stale_6_5_0_current(repo: Path):
     return "no document still calls 6.5.0 the current release"
 
 
+@probe("6.6.1: a long-running tool works from a step and a coroutine (#1194)")
+def probe_661_long_tool():
+    from nodus import NodusRuntime
+
+    rt = NodusRuntime(timeout_ms=None)
+    result = rt.run_source(
+        'import "std:tool" as tool\n'
+        'fn work(args) {\n    let i = 0i\n    while (i < 5000i) { i = i + 1i }\n    return i\n}\n'
+        'tool.register({name: "x.work", description: "d", handler: work, schema: {}})\n'
+        'workflow w { step a { return tool.invoke("x.work", {}) } }\n'
+        'print(run_workflow(w)["steps"])\n'
+        'spawn(coroutine(fn() { print(tool.invoke("x.work", {})) }))\nrun_loop()\n')
+    rt.shutdown()
+    assert result["ok"], result["error"]
+    lines = result["stdout"].strip().splitlines()
+    assert lines == ['{"a": 5000}', "5000"], lines
+    return "5,000 iterations in a step and in a spawned coroutine"
+
+
+@probe("README names the 6.6.1 fix")
+def probe_readme_names_661_surface(repo: Path):
+    text = _release_prose(repo, "6.6.1")
+    missing = [n for n in ("6.6.1", "tool") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.6.1 fix appears in the README"
+
+
+@probe("no stale '6.6.0 is current' claim survives")
+def probe_no_stale_6_6_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.6\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.6\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.6.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.6.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5668,6 +5717,9 @@ def main() -> int:
     probe_660_failing_coroutine()
     probe_readme_names_660_surface(args.repo)
     probe_no_stale_6_5_0_current(args.repo)
+    probe_661_long_tool()
+    probe_readme_names_661_surface(args.repo)
+    probe_no_stale_6_6_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

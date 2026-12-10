@@ -194,7 +194,9 @@ class TheCliDeadlineHoldsToo(unittest.TestCase):
             env = dict(os.environ)
             env["PYTHONPATH"] = os.path.join(_REPO, "src")
             proc = subprocess.run(
-                [sys.executable, os.path.join(_REPO, "nodus.py"), "run", script],
+                [sys.executable, os.path.join(_REPO, "nodus.py"), "run",
+                 # The CLI's other bound, 10M steps, which PyPy can reach first.
+                 "--step-limit", "1000000000", script],
                 cwd=directory, env=env, capture_output=True, text=True, timeout=120,
             )
         output = proc.stdout + proc.stderr

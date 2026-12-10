@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2026-12-09, against 6.6.0. Releases append to this file; it
+**Last reviewed:** 2026-12-09, against 6.6.1. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -28,7 +28,7 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 ## Read these before upgrading
 
-- **Running workflows: do not stay below 6.6.0.** Before it, a workflow could drop
+- **Running workflows: use 6.6.1 or later.** Before 6.6.0, a workflow could drop
   steps and report success: one declared in an imported file never ran at all (#1191),
   and a failing spawned coroutine ended the run (#1190).
 - **Running untrusted code in `NodusRuntime` or `nodus serve`: do not stay below
@@ -56,12 +56,15 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 ## Superseded releases
 
-Do not pin either of these. Both are on PyPI and cannot be withdrawn.
+Do not pin any of these. Each is on PyPI for good.
 
 - **5.0.3** breaks `nodus-sdk`: it assigns a `memory_store` attribute that
   `NodusSDKRuntime` defines as a read-only property, so every construction of
   that subclass raises. Fixed in 5.0.4.
 - **5.7.0**: `nodus check` rejects correct code (#662). Fixed in 5.7.1.
+- **6.6.0**: a tool written in Nodus and called with `tool.invoke` from a workflow step
+  or a coroutine fails with `Task yielded during graph execution` if it runs past about
+  1,000 instructions (#1194). Fixed in 6.6.1.
 
 ---
 
@@ -159,6 +162,7 @@ work.
 | 5.7.1 | the fix for 5.7.0's `nodus check` regression |
 | 5.9.0 | additive only |
 | 5.15.1 | a run-state id that traverses out of its directory is treated as not found (#891), and the declared Python 3.10 floor works (#893) |
+| 6.6.1 | the fix for 6.6.0's tool-handler regression (#1194) |
 
 ---
 
