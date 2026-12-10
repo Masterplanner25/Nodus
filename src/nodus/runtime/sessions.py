@@ -68,6 +68,10 @@ class SessionManager:
         self.cleanup()
         return self.sessions.get(session_id)
 
+    def owner_of(self, vm: VM) -> Session | None:
+        self.cleanup()
+        return next((session for session in list(self.sessions.values()) if session.vm is vm), None)
+
     def touch(self, session: Session) -> None:
         session.last_access = time.monotonic()
 

@@ -406,6 +406,8 @@ class RuntimeService:
         timeout_ms: int = EXECUTION_TIMEOUT_MS,
     ):
         self.trace = trace
+        # What ran last and named no session. A session's own is not here: its memory
+        # and events are for requests that name it (GHSA-v7q6-mggc-hf2m).
         self.last_vm = None
         self.timeout_ms = timeout_ms
         self.sessions = SessionManager(timeout_ms=session_timeout_ms, max_sessions=max_sessions)
@@ -704,7 +706,6 @@ class RuntimeService:
             )
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             return result
         vm = self._new_vm()
         self._apply_runtime_policies(vm)
@@ -768,7 +769,6 @@ class RuntimeService:
             )
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             return result, vm
         # #754: was `run_source(...)` with `allowed_paths`, `writable_paths` and
         # `input_fn` passed by hand -- a second implementation of "how is a VM
@@ -814,7 +814,6 @@ class RuntimeService:
             )
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, result.get("plan", {}).get("graph_id")))
                 # `/graph/resume` of it has to run on the VM holding its functions.
@@ -854,16 +853,18 @@ class RuntimeService:
             result, vm = resume_graph_in_vm(session.vm, graph_id)
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
         # A plain task graph is not stored as source, so only the VM that built it
         # can carry on with it.
         vm = (get_registered_vm(graph_id) if isinstance(graph_id, str) else None) or self._resume_vm()
+        owner = self.sessions.owner_of(vm)
+        if owner is not None:
+            return self.resume_graph({**payload, "session": owner.id})
         self._apply_runtime_policies(vm)
         result, vm = resume_graph_in_vm(vm, graph_id)
-        if vm is not None:
+        if vm is not None and vm.session_id is None:  # an expired session's is still its own
             self.last_vm = vm
         if result.get("ok"):
             result.update(self._graph_metadata(vm, graph_id))
@@ -972,7 +973,6 @@ class RuntimeService:
             )
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
@@ -1103,7 +1103,6 @@ class RuntimeService:
             )
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
@@ -1148,7 +1147,6 @@ class RuntimeService:
             result, vm = resume_goal_in_vm(session.vm, graph_id, checkpoint)
             session.vm = vm
             self.sessions.record_execution(session)
-            self.last_vm = vm
             if result.get("ok"):
                 result.update(self._graph_metadata(vm, graph_id))
             return result
@@ -1187,22 +1185,37 @@ class RuntimeService:
         result = payload.get("result")
         return self.workers.result(worker_id, job_id, status, result)
 
+    def _on_vm(self, session_id: str | None, stage: str, use):
+        """`use(vm)`, on the session's VM, or on the one that ran last outside any."""
+        if not session_id:
+            return use(self.last_vm)
+        session = self.sessions.get(session_id) if isinstance(session_id, str) else None
+        if session is None:
+            return self._session_error("Unknown session", stage=stage)
+        with session.lock:
+            self._apply_runtime_policies(session.vm)
+            self.sessions.touch(session)
+            return use(session.vm)
+
     def tool_call(self, payload: dict[str, Any]):
-        return tool_call_result(str(payload.get("name", "")), payload.get("args", {}), vm=self.last_vm)
+        return self._on_vm(payload.get("session"), "tool_call", lambda vm: tool_call_result(
+            str(payload.get("name", "")), payload.get("args", {}), vm=vm))
 
     def agent_call(self, payload: dict[str, Any]):
-        return agent_call_result(str(payload.get("name", "")), payload.get("payload"), vm=self.last_vm)
+        return self._on_vm(payload.get("session"), "agent_call", lambda vm: agent_call_result(
+            str(payload.get("name", "")), payload.get("payload"), vm=vm))
 
-    def memory_get(self, key: str | None = None):
+    def memory_get(self, key: str | None = None, session: str | None = None):
         if key is None:
-            return memory_keys_result(vm=self.last_vm)
-        return memory_get_result(key, vm=self.last_vm)
+            return self._on_vm(session, "memory_keys", lambda vm: memory_keys_result(vm=vm))
+        return self._on_vm(session, "memory_get", lambda vm: memory_get_result(key, vm=vm))
 
     def memory_put(self, payload: dict[str, Any]):
-        return memory_put_result(str(payload.get("key", "")), payload.get("value"), vm=self.last_vm)
+        return self._on_vm(payload.get("session"), "memory_put", lambda vm: memory_put_result(
+            str(payload.get("key", "")), payload.get("value"), vm=vm))
 
-    def memory_delete(self, key: str):
-        return memory_delete_result(key, vm=self.last_vm)
+    def memory_delete(self, key: str, session: str | None = None):
+        return self._on_vm(session, "memory_delete", lambda vm: memory_delete_result(key, vm=vm))
 
     def create_session(self):
         vm = self._new_vm()
@@ -1254,8 +1267,10 @@ class RuntimeService:
         ok = self.snapshots.delete(snapshot_id)
         return {"ok": ok}
 
-    def runtime_info(self):
-        vm = self.last_vm
+    def runtime_info(self, session: str | None = None):
+        return self._on_vm(session, "runtime", self._runtime_info)
+
+    def _runtime_info(self, vm):
         if vm is None:
             return {
                 "scheduler": {
@@ -1281,10 +1296,11 @@ class RuntimeService:
             "workflow_store": self.workflow_runner.store_info(),
         }
 
-    def runtime_events(self):
-        vm = self.last_vm
-        events = [event.to_dict() for event in vm.event_bus.events()] if vm is not None else []
-        return {"ok": True, "events": events}
+    def runtime_events(self, session: str | None = None):
+        return self._on_vm(session, "runtime_events", lambda vm: {
+            "ok": True,
+            "events": [event.to_dict() for event in vm.event_bus.events()] if vm is not None else [],
+        })
 
 
 def _read_json(handler: BaseHTTPRequestHandler) -> dict:
@@ -1371,6 +1387,7 @@ def start_http_server(service: RuntimeService, host: str, port: int) -> Threadin
                 return
             parsed = urlparse(self.path)
             query = parse_qs(parsed.query)
+            session = query.get("session", [None])[0]
             if parsed.path == "/health":
                 _write_json(self, service.health())
                 return
@@ -1381,14 +1398,14 @@ def start_http_server(service: RuntimeService, host: str, port: int) -> Threadin
                 _write_json(self, service.list_snapshots())
                 return
             if parsed.path == "/runtime":
-                _write_json(self, service.runtime_info())
+                _write_json(self, service.runtime_info(session))
                 return
             if parsed.path == "/runtime/events":
-                _write_json(self, service.runtime_events())
+                _write_json(self, service.runtime_events(session))
                 return
             if parsed.path == "/memory":
                 key = query.get("key", [None])[0]
-                _write_json(self, service.memory_get(key))
+                _write_json(self, service.memory_get(key, session))
                 return
             if parsed.path.startswith("/workflow/checkpoints/"):
                 graph_id = parsed.path.split("/", 3)[3]
@@ -1574,8 +1591,10 @@ def start_http_server(service: RuntimeService, host: str, port: int) -> Threadin
             if self.path.startswith("/memory/"):
                 # Decoded, as FastAPI's `{key}` is: a key with a space arrives
                 # as `%20` (#1141's `nodus memory-delete` quotes it).
-                key = unquote(self.path.split("/", 2)[2])
-                _write_json(self, service.memory_delete(key))
+                parsed = urlparse(self.path)
+                key = unquote(parsed.path.split("/", 2)[2])
+                session = parse_qs(parsed.query).get("session", [None])[0]
+                _write_json(self, service.memory_delete(key, session))
                 return
             _write_json(self, {"error": "not found"}, status=404)
 
@@ -1608,16 +1627,16 @@ def create_fastapi_app(service: RuntimeService):
         return service.health()
 
     @app.get("/runtime")
-    def runtime():
-        return service.runtime_info()
+    def runtime(session: str | None = None):
+        return service.runtime_info(session)
 
     @app.get("/runtime/events")
-    def runtime_events():
-        return service.runtime_events()
+    def runtime_events(session: str | None = None):
+        return service.runtime_events(session)
 
     @app.get("/memory")
-    def memory(key: str | None = None):
-        return JSONResponse(service.memory_get(key))
+    def memory(key: str | None = None, session: str | None = None):
+        return JSONResponse(service.memory_get(key, session))
 
     @app.get("/workflow/checkpoints/{graph_id}")
     def workflow_checkpoints(graph_id: str):
@@ -1813,8 +1832,8 @@ def create_fastapi_app(service: RuntimeService):
         return JSONResponse(service.memory_put(payload))
 
     @app.delete("/memory/{key}")
-    async def memory_delete(key: str):
-        return JSONResponse(service.memory_delete(key))
+    async def memory_delete(key: str, session: str | None = None):
+        return JSONResponse(service.memory_delete(key, session))
 
     @app.post("/check")
     async def check(request: Request):

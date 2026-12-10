@@ -25,6 +25,15 @@
   runs on its own VM now. Two requests for the same session take turns. `/graph/run`
   could also answer with the graph id and tasks of another request's run.
 
+  **And a session's memory on `nodus serve` is no longer open to requests that do not name
+  it.** `/memory`, `/tool/call`, `/agent/call`, `/runtime` and `/runtime/events` used
+  whichever VM ran last, a session's included, so any client could read, change or delete
+  its memory and read its events. They take a `session` now.
+
+  **Not additive: a client that uses a session has to name it on those requests too.**
+  Running code in a session and then calling `/memory` without naming it used to reach
+  that session's memory. It now reaches the server's shared memory instead, with no error.
+
 - **#1199: a workflow step can sleep, receive or wait under `nodus serve`.** Any step
   that suspended failed with `Task yielded during graph execution`, on the first run or
   on a resume, though `nodus run` ran the same program. It also works on a worker. Without
