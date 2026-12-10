@@ -51,6 +51,7 @@ from nodus.runtime.channel import Channel, ChannelRecvRequest
 from nodus.orchestration.task_graph import TaskNode, TaskGraph, WorkflowRebuildError, run_task_graph, plan_graph, resume_graph, load_graph_state, step_name_metadata
 from nodus.builtins.nodus_builtins import BUILTIN_CALL_PREFIX, BuiltinInfo
 from nodus.support.config import MAX_STACK_DEPTH
+from nodus.support.run_output import in_this_run
 from nodus.builtins import BuiltinRegistry
 from nodus.compiler.compiler import FunctionInfo, normalize_bytecode
 from nodus.runtime.diagnostics import LangRuntimeError, RuntimeLimitExceeded, HostFunctionError
@@ -3298,7 +3299,7 @@ class VM:
             result_ch.queue.append(result)
             result_ch.closed = True
 
-        threading.Thread(target=_worker, daemon=True).start()
+        threading.Thread(target=in_this_run(_worker), daemon=True).start()
         scheduler._io_channels.append(result_ch)
 
         coroutine.state = "suspended"

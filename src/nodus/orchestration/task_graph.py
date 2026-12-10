@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from nodus.support.run_output import in_this_run
 from nodus.orchestration.workflow_state import (
     EXECUTION_KIND_GOAL,
     GRAPH_EXECUTION_KINDS,
@@ -2345,7 +2346,7 @@ def run_task_graph(vm, graph: TaskGraph, resume_state: dict | None = None) -> di
                         active_workers -= 1
                         worker_cond.notify_all()
 
-            threading.Thread(target=_run_worker, daemon=True).start()
+            threading.Thread(target=in_this_run(_run_worker), daemon=True).start()
             return
         coroutine = Coroutine(task.function)
         # #394: authorization for exactly this step's body, granted here and

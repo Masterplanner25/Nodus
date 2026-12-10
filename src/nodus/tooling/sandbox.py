@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import io
-import sys
 import time
-from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from contextlib import contextmanager
 from typing import Any
 
 from nodus.support.config import EXECUTION_TIMEOUT_MS, MAX_STEPS, MAX_STDOUT_CHARS, MAX_STACK_DEPTH
 from nodus.runtime.diagnostics import RuntimeLimitExceeded
 from nodus.support.console import write_stdout
+from nodus.support.run_output import collect_output, current_stream
 
 
 class LimitedBuffer(io.StringIO):
@@ -89,16 +89,18 @@ def capture_output(*, max_stdout_chars: int | None = MAX_STDOUT_CHARS, stream: b
     embedded `NodusRuntime`, `nodus serve`). With `stream=True` it goes straight
     to the stdout and stderr that were current on entry (#907). The limit
     applies either way.
+
+    Only for this run: one on another thread keeps its own (`run_output`).
     """
     stdout: Any
     stderr: Any
     if stream:
-        stdout = StreamingLimitedWriter(sys.stdout, max_stdout_chars)
-        stderr = StreamingLimitedWriter(sys.stderr)
+        stdout = StreamingLimitedWriter(current_stream("stdout"), max_stdout_chars)
+        stderr = StreamingLimitedWriter(current_stream("stderr"))
     else:
         stdout = LimitedBuffer(max_stdout_chars)
         stderr = io.StringIO()
-    with redirect_stdout(stdout), redirect_stderr(stderr):
+    with collect_output(stdout, stderr):
         try:
             yield stdout, stderr
         finally:
