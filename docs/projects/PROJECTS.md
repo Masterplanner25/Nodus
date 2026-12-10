@@ -18,9 +18,9 @@ issues and fixed in subsequent releases.
 ## Sentinel — Incident Triage & Digest Orchestrator
 
 **Repo:** [Masterplanner25/nodus-sentinel](https://github.com/Masterplanner25/nodus-sentinel) · local: `C:\dev\nodus-sentinel`
-**Status:** Complete and runnable
+**Status:** Complete, runnable, and tested in CI. Needs nodus-lang 6.6.1 or newer.
 
-~430 lines of Nodus, zero application Python. Built as an independent evaluation
+No application Python. Built as an independent evaluation
 of Nodus v4.0.2 by Claude Fable 5 (code name: the "Sentinel eval"). Bugs found
 during construction drove the fixes in v4.0.3–4.0.6.
 
@@ -48,28 +48,31 @@ write. Every event is audit-logged with `std:identity.execution_unit_id()`.
 `@retry` with backoff, `@exactly_once`, `std:effects` exactly-once protocol,
 `std:circuit_breaker`, `std:memory` cross-workflow namespace handoff, `std:identity`
 audit trail, `std:hash` fingerprinting, dynamic `task()` / `run_graph()`, checkpoints,
-synchronous in-step retry via `while + try/catch`. 12 unit tests using `std:test`.
+step retries. Unit tests using `std:test`, and a check that runs the whole pipeline.
 
 ### Run it
 
-```powershell
-pip install "nodus-lang[retry]" nodus-circuit-breaker
-cd C:\dev\nodus-sentinel
+```bash
+git clone https://github.com/Masterplanner25/nodus-sentinel.git
+cd nodus-sentinel
+pip install -r requirements.txt
 nodus run --time-limit 30 src/main.nd    # seconds
-nodus test .
+nodus test
 ```
 
 ### Key files
 
 | File | Role |
 |---|---|
-| `src/main.nd` | workflow + goal, tool registration, entry point |
-| `lib/tools.nd` | classify/geo/notify handlers, `@retry` wrapper |
+| `src/main.nd` | workflow + goal, entry point |
+| `lib/tools.nd` | classify/geo/notify handlers and their registration, `@retry` wrapper |
+| `lib/pager.nd` | paging through the circuit breaker |
 | `lib/stream.nd` | channel producer/consumer fan-out |
 | `lib/publish.nd` | `std:effects` publish + `@exactly_once` paging |
-| `lib/remediate.nd` | runtime task graph, closure-factory workaround |
+| `lib/remediate.nd` | runtime task graph |
 | `lib/audit.nd` | identity-stamped audit trail |
-| `sentinel_test.nd` | std:test suite |
+| `tests/sentinel_test.nd` | std:test suite |
+| `tests/pipeline.sh` | runs the pipeline and checks what it did |
 | `history/EVALUATION.md` | full language evaluation report (scored 1–10 per axis) |
 | `history/BUGS.md` | 18-bug inventory with repros; most fixed in v4.0.3+ |
 
