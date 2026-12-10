@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1194: a tool called from a workflow step or a coroutine can run for as long as it
+  needs.** In 6.6.0, a tool whose handler is a Nodus function failed with `Task yielded
+  during graph execution` once the running slice reached 1,000 instructions. #1191 had
+  moved handlers onto the program's VM, where the scheduler's time slice applied to code
+  that cannot be interrupted. `cb.call` and the `tool_invoke` builtin had the same fault
+  before 6.6.0.
+
 ## [6.6.0] - 2026-12-09
 
 ### Fixes
