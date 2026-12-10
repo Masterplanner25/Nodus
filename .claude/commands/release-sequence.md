@@ -349,8 +349,12 @@ guest code can still shadow a builtin name with its own `fn`, so a new global
 cannot collide with an existing program. Verified by running it at 5.9.0 (#170)
 and again at 5.11.0 (`sleep_until`, `spawn_after`).
 
-### Two releases to treat as superseded
+### Three releases to treat as superseded
 
+- **6.6.0** — a Nodus tool handler called from a step or coroutine fails past about
+  1,000 instructions (#1194), a regression its own fix for #1191 introduced and Sentinel,
+  an example project, found the same day. Fixed in 6.6.1. Not yanked, by the maintainer's
+  decision: it still fixes worse, silent bugs.
 - **5.7.0** — `nodus check` rejects correct code (#662). Fixed in 5.7.1.
 - **5.0.3** — assigns a `memory_store` attribute that `nodus_sdk.NodusSDKRuntime`
   defines as a read-only property, so every construction of that subclass raises.

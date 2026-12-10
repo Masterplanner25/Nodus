@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.6.1] - 2026-12-09
+
 ### Fixes
 
 - **#1194: a tool called from a workflow step or a coroutine can run for as long as it
