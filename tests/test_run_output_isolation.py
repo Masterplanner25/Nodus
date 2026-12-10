@@ -222,8 +222,7 @@ class ServeResumeTests(_Case):
         service = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "RuntimeService")
         readers = {f.name for f in service.body if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
                    if isinstance(n, ast.Attribute) and n.attr == "last_vm" and isinstance(n.ctx, ast.Load)}
-        self.assertEqual(readers, {"tool_call", "agent_call", "memory_get", "memory_put", "memory_delete",
-                                   "runtime_info", "runtime_events"})
+        self.assertEqual(readers, {"_on_vm"})
 
 
 class TheProcessKeepsItsOwnTests(_Case):

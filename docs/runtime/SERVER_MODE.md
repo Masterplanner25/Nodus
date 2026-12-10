@@ -123,6 +123,16 @@ CLI helpers:
 - `nodus snapshots`
 - `nodus restore <snapshot>`
 
+A session's memory and events are its own. `/memory`, `/tool/call`, `/agent/call`,
+`/runtime` and `/runtime/events` take the session's id, as `session` in the JSON body or
+`?session=` in the URL. Without one they answer for whatever ran last outside any session.
+(Through 6.6.1 they answered for whatever ran last, another client's session included:
+GHSA-v7q6-mggc-hf2m.)
+
+This keeps clients from reading each other's state by accident. It does not keep one out:
+`GET /sessions` lists every session's id, so any client the server accepts can name any
+session. Run a server per client where they must not trust each other.
+
 Snapshots are stored under the configured snapshot directory (see `config.py`).
 
 The memory store, tools and agents have CLI clients too. Each talks to the
