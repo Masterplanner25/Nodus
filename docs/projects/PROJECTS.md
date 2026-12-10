@@ -81,13 +81,13 @@ nodus test
 ## claudecodenodus — Autonomous Research Agent
 
 **Repo:** [Masterplanner25/claudecodenodus](https://github.com/Masterplanner25/claudecodenodus) · local: `C:\dev\claudecodenodus`
-**Status:** Implementation under way — **68 tests passing** (verified 2026-08-06). 15 Python modules and 5 `.nd` probes. Two runtime questions remain open before the design is complete; see *Open questions before implementation* below.
+**Status:** Runs, tested in CI. Needs nodus-lang 6.6.1 or newer. Not a product: it tests whether Claude Code can work in Nodus, and reports what it finds.
 
 Designed by Claude Sonnet during an independent evaluation session where the full
 Nodus ecosystem was installed and the skills were the primary reference. Design
 docs live at `docs/plan.md`.
 
-### What it will do
+### What it does
 
 An agent that takes a research question, fans out across web/code/data sources in
 parallel, synthesizes findings with an LLM, and gates every write action on human
@@ -129,28 +129,12 @@ research/{session_id}/revisions/{n}/draft
 research/{session_id}/final
 ```
 
-### Open questions before implementation
-
-1. **`yield` return value** — does `yield` inside a goal step return the
-   `resume_workflow()` payload as its expression value? The draft-review feedback
-   loop depends on this. Needs a targeted runtime test.
-2. **Goal loop termination** — exact mechanism for a goal to exit when its success
-   condition is met. Not confirmed from source reading alone.
-
-### Next steps
-
-1. Answer the two open questions with targeted `.nd` tests against the live runtime.
-2. Add `require_for_effects()` to `nodus-approvals` (straightforward extension of
-   `require_for()`).
-3. Implement: `src/runtime.py` → `extensions/` (manifests + handlers) →
-   `workflows/research_task.nd` → `tests/research_task.test.nd`.
-
 ---
 
 ## codexnodus — Workflow-Native Agent Service
 
-**Repo:** [Masterplanner25/codexnodus](https://github.com/Masterplanner25/codexnodus) · local: `C:\dev\codexnodus`
-**Status:** Runs — **35 tests passing** (2026-08-06), up from 11 passing / 24 failing. Two fixes got it there: a missing `pyproject.toml`, without which the `src/` layout was not importable and pytest could not collect at all; and a validation-policy bug that denied every Python-based command when the interpreter path contained a space (`shlex.split(cmd, posix=False)` split `C:\Program Files\...\python.exe` on its spaces, resolving the executable name to `program`). The denial path is unchanged — `powershell -Command …` is still rejected.
+**Repo:** [Masterplanner25/Nodus_Codex_Lab](https://github.com/Masterplanner25/Nodus_Codex_Lab) · local: `C:\dev\codexnodus`
+**Status:** Runs, tested in CI. Needs nodus-lang 6.6.1 or newer. The workflow plans a change, waits for approval and shapes the result; its `apply_change` and `validate_change` steps are placeholders, and the host writes the files and runs the checks afterwards. The service has no login and answers on loopback only.
 
 Designed by OpenAI Codex during an independent planning session with the Nodus
 ecosystem installed and the Codex skill as the primary reference. Design docs live
@@ -207,18 +191,10 @@ finalize result → persist outcome and memory
   approval waits never auto-retry; irreversible effects need stronger replay
   protection.
 
-### Control plane API (designed, not implemented)
+### Control plane API
 
 `POST /tasks` · `GET /runs/{run_id}` · `GET /runs` · `GET /runs/{run_id}/events` ·
 `POST /runs/{run_id}/approve` · `POST /runs/{run_id}/reject` · `POST /runs/{run_id}/resume`
-
-### Next steps
-
-1. Pick the first concrete use case (candidate: change-request preparation with
-   approval before execution — a natural fit for the run lifecycle).
-2. Write the workflow spec: step graph, step inputs/outputs, tool calls, approval
-   trigger points, memory reads/writes, failure and retry behavior.
-3. Draft the full API contract around that specific workflow.
 
 ---
 
