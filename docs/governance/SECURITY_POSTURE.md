@@ -463,6 +463,15 @@ can choose. `tests/test_derived_execution_authority.py` covers `NodusRuntime`,
 `tests/test_vm_authority_inheritance.py` now gives its jailed parent a narrowed
 `extensions`, so every derivation site is checked for it.
 
+**One run's output and one session's memory are not another's, since 6.7.0**
+([GHSA-v7q6-mggc-hf2m](https://github.com/Masterplanner25/Nodus/security/advisories/GHSA-v7q6-mggc-hf2m),
+medium, affected 0.3.0 to 6.6.1). A run collected its output by replacing `sys.stdout`, which
+is one per process, so programs running at once on different threads could receive each
+other's. And `nodus serve` requests that named no session used whichever VM ran last, so they
+reached that session's memory and events. Sessions are still not access control: `GET
+/sessions` lists every id, so run one server per client where clients must not trust each
+other. `tests/test_run_output_isolation.py` and `tests/test_serve_session_state.py`.
+
 **Workaround on affected versions:** `capability_policy=DenyList("tool.invoke")`. A
 policy is inherited on every path, which is why it held where `extensions=` did not.
 
