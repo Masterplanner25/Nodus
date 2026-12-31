@@ -16,6 +16,7 @@ import hashlib
 import marshal
 import os
 import struct
+import uuid
 
 from nodus.runtime.module import ModuleBytecode, NODUS_BYTECODE_VERSION
 from nodus.support.version import __version__
@@ -38,6 +39,35 @@ def ensure_cache_dir(project_root: str) -> str:
     root = cache_dir(project_root)
     os.makedirs(root, exist_ok=True)
     return root
+
+
+def publish_cache_file(path: str, data: bytes) -> bool:
+    """Put `data` at `path` atomically. False, never an error, if it cannot.
+
+    The one way a file under `.nodus/` that only saves work gets written: the
+    bytecode entries here and `deps.json`. Two runs of one project write the same
+    paths at once. They used to share one `.tmp` name, so each could truncate,
+    rename or lock the other's, and the `OSError` became the *program's* failure:
+    a third of processes started together on a cold project never ran.
+
+    The temp name is unique, so writers cannot touch each other's. That is not
+    enough on Windows, where renaming over a file another process has open also
+    fails, so an `OSError` means "not cached" and the caller recompiles next
+    time. That covers a read-only project and a full disk as well.
+    """
+    temp_path = f"{path}.{uuid.uuid4().hex}.tmp"
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(temp_path, "wb") as handle:
+            handle.write(data)
+        os.replace(temp_path, path)
+        return True
+    except OSError:
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
+        return False
 
 
 def source_mtime_ns(module_path: str) -> int:
@@ -108,11 +138,11 @@ def write_cached_bytecode(
     *,
     optimized: bool = True,
 ) -> str | None:
+    """Store a compile. Returns the entry's path, or None if nothing was stored."""
     if project_root is None or not os.path.isfile(module_path):
         return None
     mtime_ns = source_mtime_ns(module_path)
     final_path = cache_path(project_root, module_path, mtime_ns)
-    ensure_cache_dir(project_root)
     payload = {
         "cache_version": NODUS_BYTECODE_VERSION,
         "compiler_version": __version__,
@@ -125,11 +155,7 @@ def write_cached_bytecode(
         "optimized": optimized,
         "module_bytecode": module_bytecode.to_cache_payload(),
     }
-    temp_path = final_path + ".tmp"
-    with open(temp_path, "wb") as handle:
-        handle.write(_encode_cache_file(payload))
-    os.replace(temp_path, final_path)
-    return final_path
+    return final_path if publish_cache_file(final_path, _encode_cache_file(payload)) else None
 
 
 def clear_bytecode_cache(project_root: str) -> int:

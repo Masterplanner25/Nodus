@@ -18,9 +18,10 @@ renewed atomically before every write and periodically while the coroutine
 runs. A holder whose renewal fails has lost the run to another process; its
 copy stops at once and never writes to the record again.
 
-What is not here yet, and lands before this ships (stage 4c, same release):
-clock continuity for deadlines held in locals (D6), and resuming runs from a
-long-lived host (`rehydrate_runs`).
+Two parts came in stage 4c. `_continue_clock` keeps a deadline held in a local
+meaningful across a restart (D6), and `resume_durable_run` lets a long-lived host
+carry on a run whose program is not started again; `WorkflowFrameworkRunner.sweep`
+calls it.
 """
 
 from __future__ import annotations

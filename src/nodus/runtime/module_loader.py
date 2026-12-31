@@ -98,6 +98,11 @@ class ModuleMetadata:
     # the field above: read from the AST, and a cached module has none. `None`
     # means "not yet determined" -- the AST is still available.
     declared_externs: set[str] | None = None
+    # The cache entry this was read from, when it was; then `parsed` is None and
+    # this is the only code the load has. Kept because the entry was once read a
+    # second time for its code, and a run that lost it in between -- to another
+    # run replacing it, or `nodus cache clear` -- had nothing to compile.
+    cached_unit: ModuleBytecode | None = None
 
 
 class ModuleLoader:
@@ -368,6 +373,8 @@ class ModuleLoader:
         source_path: str | None,
         source: str | None = None,
     ) -> ModuleBytecode:
+        if metadata.cached_unit is not None and self._source_is_the_file(source_path, source):
+            return metadata.cached_unit
         can_reuse_cache = self._cache_is_authoritative(source_path, source)
         if can_reuse_cache and source_path is not None:
             cached = load_cached_bytecode(self.project_root, source_path, optimized=self.optimize)
@@ -396,8 +403,12 @@ class ModuleLoader:
         # Only optimized compiles are stored: they are what every ordinary run
         # reads, and a `--no-opt` or debugged run must not displace them (#964).
         if source_path is not None and self.optimize and self._source_is_the_file(source_path, source):
-            write_cached_bytecode(self.project_root, source_path, bytecode_unit)
-            self._record_dependency_graph(metadata, source_path)
+            if write_cached_bytecode(self.project_root, source_path, bytecode_unit) is not None:
+                self._record_dependency_graph(metadata, source_path)
+            else:
+                # An older entry may still be there under this key. The graph
+                # must not call it fresh.
+                self._forget_in_dependency_graph(source_path)
             self._recompiled_modules.add(os.path.abspath(source_path))
         return bytecode_unit
 
@@ -528,6 +539,12 @@ class ModuleLoader:
             import_specs=specs,
         )
         graph.save()
+
+    def _forget_in_dependency_graph(self, source_path: str) -> None:
+        graph = self._ensure_dependency_graph()
+        if graph is not None:
+            graph.forget_module(source_path)
+            graph.save()
 
     def _can_skip_reprocessing(self, source_path: str) -> bool:
         graph = self._ensure_dependency_graph()
@@ -736,6 +753,7 @@ class ModuleLoader:
                 if cached is not None:
                     cached_metadata = self._build_metadata_from_cached_bytecode(module_id, cached)
                     if cached_metadata is not None:
+                        cached_metadata.cached_unit = cached
                         self._metadata[module_id] = cached_metadata
                         # #348: this return skips the loop below, and
                         # `resolve_import` is the only place the import trace is

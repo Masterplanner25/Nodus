@@ -32,7 +32,6 @@ from nodus.orchestration.workflow_state import checkpoints_public
 from nodus.services.tool_runtime import call_tool
 from nodus.services.agent_runtime import call_agent
 from nodus.services.memory_runtime import delete_value, export_memory, get_value, list_keys, put_value
-from nodus_lang_workflow.runner import get_default_workflow_runner
 from nodus.support.console import stdout_print
 
 
@@ -1099,7 +1098,7 @@ def resume_workflow_in_vm(
             if checkpoint is None and resume_payload is None:
                 result = vm.builtin_resume_workflow(graph_id)
             elif checkpoint is None:
-                result = get_default_workflow_runner().resume_workflow(
+                result = vm.resolve_workflow_runner().resume_workflow(
                     vm,
                     graph_id,
                     None,
@@ -1111,7 +1110,7 @@ def resume_workflow_in_vm(
             elif resume_payload is None:
                 result = vm.builtin_resume_workflow(graph_id, checkpoint)
             else:
-                result = get_default_workflow_runner().resume_workflow(
+                result = vm.resolve_workflow_runner().resume_workflow(
                     vm,
                     graph_id,
                     checkpoint,
@@ -1156,7 +1155,7 @@ def replay_workflow_in_vm(
 ):
     with capture_output(max_stdout_chars=max_stdout_chars) as (stdout, stderr):
         try:
-            result = get_default_workflow_runner().replay_workflow(
+            result = vm.resolve_workflow_runner().replay_workflow(
                 vm,
                 graph_id,
                 checkpoint,

@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **#1205: a program no longer fails because its bytecode cache could not be written.**
+  Runs of one project at the same time wrote each cache entry through one shared temp
+  file, and the resulting `PermissionError` or `FileNotFoundError` was reported as the
+  program's own failure. On Windows, 12 of 36 `nodus run` processes started together on
+  a project with no cache yet failed that way, and 41 of 60 `NodusRuntime` runs on
+  threads. Each writer has its own temp file now, `deps.json` is replaced whole rather
+  than rewritten in place, and a write that still fails means the module is compiled
+  again next time. A project whose `.nodus/` cannot be written runs too.
+
+- **#1206: a load no longer fails when its cache entry goes away part-way through.**
+  Each entry was read twice, and a load failed with "not available for compilation" if
+  another run replaced it, or `nodus cache clear` removed it, in between. It is read
+  once.
+
+- **#1207: resuming with a payload, and any replay, use the workflow runner the VM
+  belongs to.** Both used the process's default runner instead. With two services in one
+  process, the first answered "not found" for its own runs once the second had started,
+  because it looked in the second one's store. A resume without a payload was already
+  right.
+
 ## [6.7.0] - 2026-12-10
 
 ### Fixes
