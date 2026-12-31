@@ -6,6 +6,7 @@ import json
 import os
 from dataclasses import dataclass
 
+from nodus.runtime.bytecode_cache import publish_cache_file
 from nodus.tooling.project import NODUS_DIRNAME
 
 
@@ -70,12 +71,14 @@ class DependencyGraph:
             }
         }
 
-    def save(self) -> None:
-        nodus_dir = os.path.join(self.project_root, NODUS_DIRNAME)
-        os.makedirs(nodus_dir, exist_ok=True)
-        with open(self.path, "w", encoding="utf-8") as handle:
-            json.dump(self.to_dict(), handle, indent=2, sort_keys=True)
-            handle.write("\n")
+    def forget_module(self, module_path: str) -> None:
+        self.modules.pop(os.path.abspath(module_path), None)
+
+    def save(self) -> bool:
+        """Write the graph. False if it could not be: a module it does not name
+        is recompiled, so losing a write costs time and not correctness."""
+        text = json.dumps(self.to_dict(), indent=2, sort_keys=True) + "\n"
+        return publish_cache_file(self.path, text.encode("utf-8"))
 
     @classmethod
     def load(cls, project_root: str | None) -> "DependencyGraph | None":
