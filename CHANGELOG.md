@@ -13,7 +13,9 @@
   a project with no cache yet failed that way, and 41 of 60 `NodusRuntime` runs on
   threads. Each writer has its own temp file now, `deps.json` is replaced whole rather
   than rewritten in place, and a write that still fails means the module is compiled
-  again next time. A project whose `.nodus/` cannot be written runs too.
+  again next time. A program with no workflow also runs when `.nodus/` cannot be written;
+  a workflow still saves its run state there, unless `NODUS_RUN_STATE_ROOT` names another
+  directory.
 
 - **#1206: a load no longer fails when its cache entry goes away part-way through.**
   Each entry was read twice, and a load failed with "not available for compilation" if

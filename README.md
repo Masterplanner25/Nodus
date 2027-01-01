@@ -29,8 +29,7 @@ and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run
 
 **Recent:** 6.7.1 fixes runs that failed because of Nodus's own bytecode cache. Starting
 several at once in a project that had not been run before could fail some of them with
-`PermissionError` or `FileNotFoundError`, most often on Windows, and a project whose
-`.nodus/` folder cannot be written now runs too. 6.7.0 was a security release: if you run
+`PermissionError` or `FileNotFoundError`, most often on Windows. 6.7.0 was a security release: if you run
 `nodus serve`, or `NodusRuntime` on more than one thread, do not stay below it. Read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
