@@ -1,0 +1,13 @@
+{
+  "command": [
+    "C:\\Users\\shawn\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "-I",
+    "-S",
+    "-B",
+    "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\probes.py",
+    "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable"
+  ],
+  "exit": 0,
+  "stdout": "{\r\n  \"version\": \"6.7.0\",\r\n  \"python\": \"3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]\",\r\n  \"platform\": \"Windows-10-10.0.26100-SP0\",\r\n  \"source_copy\": \"C:\\\\dev\\\\Coding Language\\\\docs\\\\audits\\\\Codex audit\\\\artifacts\\\\disposable\",\r\n  \"results\": [\r\n    {\r\n      \"id\": \"arithmetic\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"undefined\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"type_error\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"closure\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"missing_dependency\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"cycle\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"environment_denial\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"engine_matrix\",\r\n      \"error\": \"ZoneInfoNotFoundError: 'No time zone found with key UTC'\"\r\n    },\r\n    {\r\n      \"id\": \"cache_invalidation\",\r\n      \"result\": {\r\n        \"initial_hit\": true,\r\n        \"same_mtime_edit_miss\": true,\r\n        \"corrupt_miss\": true\r\n      }\r\n    },\r\n    {\r\n      \"id\": \"cache_concurrent_writers\",\r\n      \"result\": {\r\n        \"outcomes\": [\r\n          \"ok\",\r\n          \"ok\"\r\n        ],\r\n        \"forced_interleaving\": \"Both writers reach replace after writing their shared .tmp file; stdlib replace otherwise unchanged\"\r\n      }\r\n    }\r\n  ]\r\n}\r\n",
+  "stderr": ""
+}

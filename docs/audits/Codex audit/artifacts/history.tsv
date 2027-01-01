@@ -1,0 +1,1017 @@
+6bcedc61b1f5b2afee54c45205fc6b6adfc0e61c 2026-12-10T20:47:04-07:00 2026-12-10T20:47:04-07:00 Post-release 6.7.0: eval records, consumers, project docs (#1204)
+67954b5822976710cb00a55d8f23b3ca756ebf65 2026-12-10T06:58:19-07:00 2026-12-10T06:58:19-07:00 Release 6.7.0 (#1203)
+bdb89947e6eb18c84114accd6fec971225906937 2026-12-10T06:17:17-07:00 2026-12-10T06:17:17-07:00 nodus serve: a session's memory is for requests that name the session (#1202)
+f41243909974962349dde8e24d0ca0d3e7f0a18f 2026-12-09T22:47:56-07:00 2026-12-09T22:47:56-07:00 nodus serve: a run resumes on its own VM, and a step may sleep; nodus check accepts nil (#1201)
+e1e1fc8ab33088b7796df77a42ebfad24ca008f2 2026-12-09T21:20:06-07:00 2026-12-09T21:20:06-07:00 Programs running at once no longer get each other's output (GHSA-v7q6-mggc-hf2m) (#1198)
+dca8fdcd0b6fdcb7097ec3b839c297135d1f1f14 2026-12-09T19:43:23-07:00 2026-12-09T19:43:23-07:00 Post-release 6.6.0 and 6.6.1: eval records, consumers, Sentinel (#1197)
+e45282f3999fdc77336902b2a5acbefc60026306 2026-12-09T19:10:58-07:00 2026-12-09T19:10:58-07:00 Release 6.6.1 (#1196)
+abf037494547073de361ac974273f64a711b658c 2026-12-09T18:33:42-07:00 2026-12-09T18:33:42-07:00 A tool called from a step or a coroutine can run as long as it needs (#1194) (#1195)
+c2333fc09940170b586862338f2440d7800aba05 2026-12-09T17:59:01-07:00 2026-12-09T17:59:01-07:00 Release 6.6.0 (#1193)
+a817dbd9ae5e44781cf0faf233efae90f5bc89a9 2026-12-09T17:28:37-07:00 2026-12-09T17:28:37-07:00 Workflows no longer lose work silently (#1192)
+0b91c6f5ab83aecfd4988803ef543d02a06c8c8b 2026-12-09T16:17:46-07:00 2026-12-09T16:17:46-07:00 Docs: the four showcases and the A2A wire adapter as they are now (#1189)
+14e29a83ab966d02dea100858299d664afa9d356 2026-12-09T13:48:10-07:00 2026-12-09T13:48:10-07:00 Docs: durable facts from the 6.5.0 / nodus-vscode 0.1.8 session (#1188)
+d3346a9835245b7e3ef26597251e42952ea6a889 2026-12-09T13:09:45-07:00 2026-12-09T13:09:45-07:00 consumers.json: nodus-vscode published 0.1.8 (#1187)
+92e02c8f1adb3211cf258878d7fae38c92d7fc4c 2026-12-09T09:26:25-07:00 2026-12-09T09:26:25-07:00 Post-release 6.5.0: eval records, consumers (#1186)
+91d3b63bfd17891aa99579d0903d43da59930ad4 2026-12-08T23:52:51-07:00 2026-12-08T23:52:51-07:00 issue_1177 test: list files without git in --installed mode (#1185)
+ffad69c40d71d86275222b049c924eaf48f9ebef 2026-12-08T23:25:50-07:00 2026-12-08T23:25:50-07:00 Release 6.5.0 (#1184)
+9605fb1569dd297fc8fd5c69d3a08e0ebba9ef29 2026-12-08T22:53:50-07:00 2026-12-08T22:53:50-07:00 #1177: documented --time-limit values are in seconds (#1183)
+82bf44abb06f22611bb99e0501c6bd0dbc50c5a8 2026-12-08T22:24:31-07:00 2026-12-08T22:24:31-07:00 #1176: nodus dap runs to the first breakpoint unless asked to stop on entry (#1182)
+b028446a59c4b8208bd3b169343b5f7bb8df17e6 2026-12-08T21:54:13-07:00 2026-12-08T21:54:13-07:00 #1179: nodus dap loads the program with its imports (#1181)
+6c7d4ed360778dfae1b64a30758cad21db140f68 2026-12-08T21:15:44-07:00 2026-12-08T21:15:44-07:00 Docs: nodus-jupyter 0.1.1 released; its CI, protection and cell loading (#1180)
+316f9791107f925a6c957127c6d514c6b417e599 2026-12-08T06:21:45-07:00 2026-12-08T06:21:45-07:00 Docs: nodus-vscode 0.1.7 published; its CI, protection and no-shell rule (#1178)
+51addd969661419c4e611b89f34215ae94443af6 2026-12-07T22:34:38-07:00 2026-12-07T22:34:38-07:00 Docs: nodus-run-action v1.0.31 published; its CI and protection (#1175)
+f38985c87e6fe4585da0073834e7208115dc30a8 2026-12-06T21:49:20-07:00 2026-12-06T21:49:20-07:00 Docs: nodus-a2a-wire 0.3.0 has no [flask] extra (#1174)
+4a6c39364dfe3390bf960afdd96e4c1aa5274c36 2026-12-06T11:51:12-07:00 2026-12-06T11:51:12-07:00 Docs: nodus-sdk 0.4.0 released; EXP-017 one-time Code Integrity block (#1173)
+82e36d0e2909d82a69e8b26466b34ce05782ad2d 2026-12-06T11:21:30-07:00 2026-12-06T11:21:30-07:00 Post-release 6.4.0: eval records, consumers (#1172)
+a7848a7db756a144aa52ca054c3c606d852955e6 2026-12-06T10:38:12-07:00 2026-12-06T10:38:12-07:00 Release 6.4.0 (#1171)
+d00be0f6391aeef59ea577801dab1d5ee4d3f797 2026-12-06T10:05:15-07:00 2026-12-06T10:05:15-07:00 A withheld tool group hides host tools from every tool_* verb (#1164) (#1170)
+39ccfbea4982ccfdb4011e05ba7e11b6b3acb0d6 2026-12-06T09:28:46-07:00 2026-12-06T09:28:46-07:00 A syscall reads a record payload by its fields (#1167) (#1169)
+30e8407d169151031765423bc2ae6a3a3035ae98 2026-12-06T08:55:59-07:00 2026-12-06T08:55:59-07:00 A schema's "integer" accepts a whole number written in Nodus (#1160) (#1168)
+f1ec8bfc5d98ea7514c371b3b3747042ef5bb1ff 2026-12-05T22:53:46-07:00 2026-12-05T22:53:46-07:00 #1132: the deadline stops work, not finished work; serve resumes get a fresh deadline (#1166)
+222404a8c82063e6a7fa4a4b22452edc244a9a65 2026-12-05T21:26:32-07:00 2026-12-05T21:26:32-07:00 check_publish_drift: line endings are not drift (#1165)
+380417c22695053f9e0e58fe137f2a9bf7b39933 2026-12-05T20:56:34-07:00 2026-12-05T20:56:34-07:00 Post-release 6.3.0: eval records, consumers, SECURITY_POSTURE §9b (#1163)
+001f9bb4022676c3b35fb2af848a26a2426e2cd1 2026-12-05T20:22:44-07:00 2026-12-05T20:22:44-07:00 Release 6.3.0 (#1162)
+97498630c6034070805cba13562085691307be05 2026-12-05T19:52:32-07:00 2026-12-05T19:52:32-07:00 Code run on a guest's behalf carries the guest's authority (#1161)
+81681090a57ebb138ff531935a1490a037e42e80 2026-12-05T17:36:13-07:00 2026-12-05T17:36:13-07:00 Ecosystem docs match the companions as of 2026-12-05 (#1159)
+0759bc9a4cddb62f59f77156efde4a3341853e9b 2026-12-04T23:00:40-07:00 2026-12-04T23:00:40-07:00 Move V6_0_PLAN.md to docs/history/plans/; record that G6 was done (#1158)
+afe671d13117200e05287b599a5bf82d7636e201 2026-12-04T22:29:11-07:00 2026-12-04T22:29:11-07:00 Post-release 6.2.0: eval records, consumers, SECURITY_POSTURE §9, --installed path fix (#1157)
+a2c820e0e03764172a87b5ade98f6db5b7613531 2026-12-04T21:53:33-07:00 2026-12-04T21:53:33-07:00 Release 6.2.0 (#1156)
+207ebd24c1a782aef8932e3a825a0e1dcec22c31 2026-12-04T20:52:25-07:00 2026-12-04T20:52:25-07:00 Scaffolds in packages/ are named -spec / _spec, so none shadows a published package (#1154) (#1155)
+c8b10076b4aee1702c565eed093a1edf45b802eb 2026-12-04T20:23:08-07:00 2026-12-04T20:23:08-07:00 Review docs/ecosystem against 6.1.0 and what PyPI ships (#1153)
+5589c2724ab26c819cb19c1ee748d1d19fb4ec36 2026-12-04T07:36:15-07:00 2026-12-04T07:36:15-07:00 issue_632 tests sweep a store of their own and wait for the stuck sweep (#1073) (#1152)
+3fa6b5527b13ad64893e041e397789568f41212f 2026-12-04T07:05:44-07:00 2026-12-04T07:05:44-07:00 Every hidden command is an alias of a visible one (#1145) (#1151)
+038dc1a10a30946d1d08163ac25736c9e179f16c 2026-12-03T22:14:29-07:00 2026-12-03T22:14:29-07:00 A command's usage line names its arguments (#1144) (#1150)
+9fb9b5e9552173fc29abf171386370def6845c67 2026-12-03T21:26:37-07:00 2026-12-03T21:26:37-07:00 Stability tiers are stated in the index only; help, spec and EMBEDDING point there (#1143) (#1149)
+013b33b0d471edc4cb55a304fe07a2d0463ad893 2026-12-03T20:53:47-07:00 2026-12-03T20:53:47-07:00 nodus worker, snapshot, snapshots and restore report a missing server in one line (#1142) (#1148)
+f4c50210e163edb318540469895394f06ff6dd76 2026-12-03T19:52:31-07:00 2026-12-03T19:52:31-07:00 nodus memory-*, tool-call and agent-call talk to a running server (#1141) (#1147)
+d9f98fc63529755b4efd1a5cf2a6f74b87802a21 2026-12-03T19:05:40-07:00 2026-12-03T19:05:40-07:00 Give a stability tier to the 46 surfaces that had none (#1146)
+f9f3fc7832fa285492d06489f91bb634ff2f88d0 2026-12-03T18:41:50-07:00 2026-12-03T18:41:50-07:00 nodus_gate --closed-issues --installed: regression tests against the wheel (#1140)
+b3b0760c2e3804ce4e3bdbf1beccd63cd2132b9d 2026-12-03T17:59:50-07:00 2026-12-03T17:59:50-07:00 Re-date loader.run_source()'s removal to 7.0.0 and register it (#1139)
+3ba53c5ecc73eb65c281c0700a324576877a453d 2026-12-03T17:30:20-07:00 2026-12-03T17:30:20-07:00 Correct three stale passages outside docs/governance (#1137)
+c50bcd8fd11f1ec66df59d6477914eb3f7856209 2026-12-03T16:47:27-07:00 2026-12-03T16:47:27-07:00 Confine every import path form to the project root (#1136)
+3e0d5661ef2b0ca869f32380f79faf4f03cf6066 2026-12-03T15:34:04-07:00 2026-12-03T15:34:04-07:00 Review docs/governance against 6.1.0 (#1135)
+04d6735e5e4b0a3947a36ea1a980105e022d3379 2026-12-03T07:07:11-07:00 2026-12-03T07:07:11-07:00 Deadline and timing tests measure with a clock that cannot jump (#1132) (#1134)
+5f8212c0ab5418caaa1f40a3772560291255c111 2026-12-02T23:32:32-07:00 2026-12-02T23:32:32-07:00 --help lists every option a command accepts (#1116) (#1133)
+2fa17311649e1bacdc40a280a556392ef9125446 2026-12-02T23:05:01-07:00 2026-12-02T23:05:01-07:00 A module's exports enumerate in sorted order (#1115) (#1131)
+5206f4c8bdf95e8961e3869c23848ffd9fd352dd 2026-12-02T22:30:03-07:00 2026-12-02T22:30:03-07:00 std:fs reports a directory as a directory on Windows too (#1114) (#1130)
+1ee1af986cfe31779aea82c20d2a066ef4c455bc 2026-12-02T22:00:47-07:00 2026-12-02T22:00:47-07:00 Import and re-export errors name the file that asked (#1113) (#1129)
+40b7f261eae79daeef151f39c05df8fc5ec8d999 2026-12-02T21:34:12-07:00 2026-12-02T21:34:12-07:00 sleep/recv/yield via a call from top level give their own refusal (#1112) (#1128)
+0417ab81ed5b88f755ee4fa52d6bff8986775cb1 2026-12-02T20:38:31-07:00 2026-12-02T20:38:31-07:00 A named retry policy resolves to nodus-retry's policy of that name (#1111) (#1127)
+ecac8b8835ac051cd3102427481624ccf6c255ab 2026-12-02T20:08:55-07:00 2026-12-02T20:08:55-07:00 Re-throwing a caught error raises that error again (#1109) (#1126)
+98942e4649a86fcdac1e18f9ad406f0d7732231a 2026-12-02T19:25:57-07:00 2026-12-02T19:25:57-07:00 shutdown() and reset() kill every run's spawned processes (#1107) (#1125)
+8f7988e600941184fec53bb479c13c77d15643af 2026-12-02T18:46:33-07:00 2026-12-02T18:46:33-07:00 std:tools.has asks the same registry as execute (#1108) (#1124)
+f92c1efc79b849b3f7c8788406f5ecc5a8b14610 2026-12-02T18:00:58-07:00 2026-12-02T18:00:58-07:00 A refused resume, replay or goal/graph resume is a failed result (#1110) (#1123)
+d5035c932f59220f115d8105f7d88c8f3049ab5f 2026-12-02T17:21:55-07:00 2026-12-02T17:21:55-07:00 A cached run checks where each import resolves (#1106) (#1122)
+9c129e48e9a572ea5a53899f62db214495dbe017 2026-12-02T16:39:08-07:00 2026-12-02T16:39:08-07:00 nodus test fails a case whose spawned coroutine failed (#1119) (#1121)
+b1478ce6eb05223c181c94189dd11265234e63aa 2026-12-02T16:03:16-07:00 2026-12-02T16:03:16-07:00 nodus run exits 1 when a spawned coroutine fails unjoined (#1117) (#1120)
+0a997f4b32b46d156cb919ff1e231f9c6f988e8d 2026-12-02T15:00:05-07:00 2026-12-02T15:00:05-07:00 docs/guide verified against 6.1.0 by running its claims (#1118)
+70bf8f8ef3278b919accf1cdd5a01df76d6d110c 2026-12-02T13:30:50-07:00 2026-12-02T13:30:50-07:00 rt.typeof returns "float" for a whole-number float, as type() does (#1102) (#1105)
+97e0e0fa72f9cddb3fb1345c02d4597622f92209 2026-12-02T12:54:19-07:00 2026-12-02T12:54:19-07:00 A top-level block's let shadows a global instead of overwriting it (#1101) (#1104)
+72e52bfcf55943e7956620da04bf62b769f0eecb 2026-12-02T12:17:34-07:00 2026-12-02T12:17:34-07:00 docs/language verified against 6.1.0 by running its claims (#1103)
+dedb2583120122d256d387b67fe561f63a7a7086 2026-12-02T10:51:10-07:00 2026-12-02T10:51:10-07:00 docs/migration: what can stop working, every release since 5.0.0 (#1100)
+4d5ed46d16cac5551374f8edfe32811da01f95ec 2026-12-02T10:23:35-07:00 2026-12-02T10:23:35-07:00 nodus stability is a summary of the stability index, checked against it (#1099)
+585d31965f71f0f2f4ff08215aaceed9bc17f76a 2026-12-02T09:45:37-07:00 2026-12-02T09:45:37-07:00 Claude Code skill install path: README, project-CLAUDE.md, getting-started guide (#1097)
+375b18e634a8c9d240829235c40217984ffabed4 2026-12-02T09:07:32-07:00 2026-12-02T09:07:32-07:00 docs/onboarding verified against 6.1.0; the doc gate scans it (#1096)
+ec06c0dc0d025ea32f54e13003e18626a5b6fcfa 2026-12-02T08:40:40-07:00 2026-12-02T08:40:40-07:00 error-surfaces: the #1092 exception is fixed (#1095)
+31be6151f4ad09fcb4accfbfa8fdab55bf41481a 2026-12-02T08:06:12-07:00 2026-12-02T08:06:12-07:00 math.pow and math.idiv errors are in Nodus's words (#1094)
+05322a61b268b358008bbc42b2c80f7aece982e8 2026-12-02T00:47:18-07:00 2026-12-02T00:47:18-07:00 docs/policy: check error-surfaces.md against 6.1.0 by running each claim (#1093)
+d7085cec87d3e13b262ceb78caed27ec377b5127 2026-12-02T00:16:45-07:00 2026-12-02T00:16:45-07:00 nodus dis prints a listing that matches the bytecode (#1091)
+4a0f3741677d119f51fa100b847bc003ae48b86e 2026-12-01T23:47:15-07:00 2026-12-01T23:47:15-07:00 RuntimeEventBus(history=None) keeps every event, as documented (#1090)
+5d512cace4775f101ef3225b5f064da76a884c59 2026-12-01T23:16:02-07:00 2026-12-01T23:16:02-07:00 sleep, recv and yield in an auto-run main() refuse with their own message (#1089)
+c9b472bfecf3cee1fbd5a4d74e49928979e74410 2026-12-01T22:47:54-07:00 2026-12-01T22:47:54-07:00 nodus profile sees code in imported modules (#1088)
+38457fe6a7d7dc28bb45cda10250f47318d204bc 2026-12-01T22:10:48-07:00 2026-12-01T22:10:48-07:00 docs/runtime: check every document against 6.1.0 by running its claims (#1087)
+f73f422598a8b61d0651037fe58bfd30a1ce520f 2026-12-01T21:13:38-07:00 2026-12-01T21:13:38-07:00 issue_1035's sweeper test waits for a clean sweep instead of sampling at 300 ms (#1082)
+9b80fb3b365fa28028fb08b2f80152d09771c581 2026-12-01T20:45:45-07:00 2026-12-01T20:45:45-07:00 A capability refusal also names the nodus serve flag that grants it (#1081)
+2f9f5446b0c0ecc19f15d9e327ab07bd7cbbe645 2026-12-01T20:15:34-07:00 2026-12-01T20:15:34-07:00 Every command refuses a positional argument it does not read (#1080)
+e0352b601cff77d7af4d2b332baaf8760ee73651 2026-12-01T07:56:40-07:00 2026-12-01T07:56:40-07:00 A path dependency that is not a Nodus project is refused with the reason (#1079)
+950ac83104efb0aa3049e1cd17c3f2babedb4781 2026-12-01T07:11:25-07:00 2026-12-01T07:11:25-07:00 nodus add honours a version constraint, and refuses arguments it does not read (#1076)
+408090cf6cb21eb4ebc52587fb5b8c518540342b 2026-11-30T23:21:50-07:00 2026-11-30T23:21:50-07:00 nodus repl runs every snippet of a session, not only the first (#1075)
+5f7b84a3334779d5de9aefb0fd595fe301ac8130 2026-11-30T22:48:12-07:00 2026-11-30T22:48:12-07:00 docs/security: check SECURITY_MATRIX against 6.1.0 by running each row (#1072)
+b7f7459d0cf519b0129085ff80f0af8c92e6ddcc 2026-11-30T22:12:18-07:00 2026-11-30T22:12:18-07:00 v6.1.0 eval records: Gate 10, Stage 5, Stage 6 (#1069)
+1ad047ae63f8eab9f79563ae47c9f3706aa45f5e 2026-11-30T21:41:35-07:00 2026-11-30T21:41:35-07:00 Release 6.1.0 (#1068)
+4786cacca4a840a1e18f26ade947dc0e82a9f95d 2026-11-30T21:02:36-07:00 2026-11-30T21:02:36-07:00 Capability flags set after a VM is built withhold their builtins (#1067)
+20da880e6a1810c8360acd2dab924e342405a64a 2026-11-30T07:10:23-07:00 2026-11-30T07:10:23-07:00 docs/tooling: check every page against 6.0.2 by running it (#1066)
+314c2823591ddd19b311a0b58b830ec5d246b66a 2026-11-29T23:13:03-07:00 2026-11-29T23:13:03-07:00 README: move the release-by-release paragraphs out, lead with what Nodus is (#1062)
+86dd574ea012e50df59ac7ca6fb2f07984aee2c3 2026-11-29T20:49:09-07:00 2026-11-29T20:49:09-07:00 Home the session handoff's durable details: test lessons, a shell trap, the SemVer minor rule (#1061)
+1c57d394847d388669fc7ef4d8b25f1622f6e04c 2026-11-29T19:42:09-07:00 2026-11-29T19:42:09-07:00 v6.0.2 eval records: Gate 10, Stage 5, Stage 6 (#1060)
+7890998d288baa293f3a84a073e1224546c1db03 2026-11-29T19:06:51-07:00 2026-11-29T19:06:51-07:00 Release 6.0.2 (#1059)
+97d0bf79608ee9de494204d292ddb0af00e8f4d8 2026-11-29T18:10:21-07:00 2026-11-29T18:10:21-07:00 Bootstrapping: record the self-compile measurement and the decisions it led to (#173) (#1058)
+3b8e91c95b763c3525aee9839cbc044042daa418 2026-11-29T16:20:24-07:00 2026-11-29T16:20:24-07:00 Dynamic functions run compiled inside run_closure's temporary coroutine (#1050) (#1057)
+2c57ac9df735c37d08c5f9de73405bda01eac97c 2026-11-29T11:59:17-07:00 2026-11-29T11:59:17-07:00 The bytecode optimizer, written in Nodus (#173) (#1056)
+0ec37d9648b01e9599df2b00d06bde6f07bb96a8 2026-11-29T10:47:01-07:00 2026-11-29T10:47:01-07:00 Self-hosted compiler refuses what the Python compiler refuses (#173) (#1055)
+56cf2abd6c8e9d1073e2d15a732238d2ee75ac9d 2026-11-29T09:36:34-07:00 2026-11-29T09:36:34-07:00 Self-hosted compiler lowers @retry and @exactly_once (#173) (#1054)
+baa4b90a4dbbf39499f1e32655a0b99d2555755d 2026-11-29T09:18:51-07:00 2026-11-29T09:18:51-07:00 nodus fmt keeps @exactly_once and @retry annotations (#1052) (#1053)
+b61c397e7b59c314a87a1e33c6249e1e95ad212b 2026-11-29T08:47:42-07:00 2026-11-29T08:47:42-07:00 Self-hosted compiler lowers workflows and goals (#173) (#1051)
+b1d11d428de386206209176a460bb3be637f5a14 2026-11-29T08:15:40-07:00 2026-11-29T08:15:40-07:00 nodus fmt keeps a workflow's and a goal's parameters (#1048) (#1049)
+c0cb8e944e38166b695bf6d1b4ebcbf1203555ad 2026-11-29T07:54:05-07:00 2026-11-29T07:54:05-07:00 Self-hosted parser records positions; compiler emits code_locs (#173) (#1047)
+ffcea0bce6fee95de419c6775ec799edf6da8c7c 2026-11-28T22:42:54-07:00 2026-11-28T22:42:54-07:00 A Nodus bytecode compiler written in Nodus (#173) (#1046)
+e029f8df7f2a1559838ec0b9de8b9363cf293a11 2026-11-28T21:45:02-07:00 2026-11-28T21:45:02-07:00 A workflow that raises is recorded failed, not left running (#1043) (#1045)
+947ea51fe8c72141624cc4c6287a7d6a619f43ae 2026-11-28T21:13:05-07:00 2026-11-28T21:13:05-07:00 v6.0.1 eval records: Gate 10, Stage 5, Stage 6 (#1044)
+09a17ec3a0f7046fcee5f5b6cc6c24e25305b222 2026-11-28T20:16:52-07:00 2026-11-28T20:16:52-07:00 Release 6.0.1 (#1042)
+0d665ec6f2d19986d8187fdf857ada8b68698753 2026-11-28T17:25:33-07:00 2026-11-28T17:25:33-07:00 An error's prefix reads as words: "Workflow error", not "Workflow_error error" (#1041)
+dfc45998359d48d124ea07cb0c456d11ada4860d 2026-11-28T16:53:44-07:00 2026-11-28T16:53:44-07:00 The default runner's background sweep reports a failure, once (#1040)
+7ff1a0c52b5688cd91244b9e4a280b812139b838 2026-11-28T16:17:50-07:00 2026-11-28T16:17:50-07:00 Dependent suites run against empty run state of their own (#1039)
+c9141ce4e19ecf7ab4a15a69e1ced6380741f9ab 2026-11-28T15:27:47-07:00 2026-11-28T15:27:47-07:00 The staged-flip register targets 7.0.0 (#1038)
+02edfbae0824ae2f49a41e74e2c3da09fe2f9a31 2026-11-28T14:57:10-07:00 2026-11-28T14:57:10-07:00 A deleted SQLite store no longer kills the server sweeper (#1035) (#1037)
+d000c6a98bff33377b98bfbdaec452d078fdd4f3 2026-11-28T14:21:18-07:00 2026-11-28T14:21:18-07:00 6.0.0 eval records, consumers republished (#1036)
+ab423f6c0a71fe79557f60976825a2dbae38641f 2026-11-28T13:33:08-07:00 2026-11-28T13:33:08-07:00 Release 6.0.0 (#1034)
+8ec754e27583e83434c9d5affb697d87ce836a1f 2026-11-28T12:14:15-07:00 2026-11-28T12:14:15-07:00 6.0.0: remove .tl, the language launchers, the shim and _last_vm (D2, D3) (#1033)
+f60f614f78c8c847584b7d4106ec072d9e51bd89 2026-11-28T11:36:47-07:00 2026-11-28T11:36:47-07:00 6.0.0 flip: the default workflow store is SQLite, and refuses to hide runs (#797) (#1032)
+780c2a4ff277f0b104420639798cb3c774e7f67d 2026-11-28T10:21:52-07:00 2026-11-28T10:21:52-07:00 6.0.0 flip: record == compares by value (#545) (#1031)
+23a8606329f0fc3b50f366cf8e86b1b81d8ab6e7 2026-11-28T09:28:18-07:00 2026-11-28T09:28:18-07:00 6.0.0 flip: an unrecognised type name is a syntax error (#609) (#1030)
+3791772023238047330865af28002d737b2b15a0 2026-11-28T01:51:34-07:00 2026-11-28T01:51:34-07:00 6.0.0 flip: a concurrent write that loses an update is refused (#547) (#1029)
+8502ec467b8aa06e16092c2da91029943e959269 2026-11-28T01:11:08-07:00 2026-11-28T01:11:08-07:00 6.0.0 flip: run_loop() from library code is refused (#1021) (#1028)
+8bff7e7c80cf8c1d5305d5bc48b02ddbba2d220e 2026-11-28T00:34:45-07:00 2026-11-28T00:34:45-07:00 6.0.0 flip: an unhonoured worker: declaration is refused (#798) (#1027)
+94b948218e8ae78a3d023cd28d64d987c0ca4cd2 2026-11-27T23:44:08-07:00 2026-11-27T23:44:08-07:00 6.0.0 flip: a rebuild refuses a top-level effect (#917) (#1026)
+7f3527c14e8e02a08e2454ae8cefeffb593f3bd5 2026-11-27T22:53:30-07:00 2026-11-27T22:53:30-07:00 5.21.0 eval records, consumers republished (#1025)
+22ec6c5aac0eb9a3e2f5f4e6c62916fd8d3c69fd 2026-11-27T22:21:00-07:00 2026-11-27T22:21:00-07:00 Release 5.21.0 (#1024)
+8f6e1148f9505a047a9990da93deb53fe51fc92f 2026-11-27T21:56:09-07:00 2026-11-27T21:56:09-07:00 run_loop() from library code warns, an error at 6.0.0 (#1021, #1022) (#1023)
+a0f9927b705837fa525311319c7312c8fed79674 2026-11-27T20:42:25-07:00 2026-11-27T20:42:25-07:00 Coverage no longer counts a line that never ran (#1018) (#1020)
+e32ab04d25bd806b54b69c80f3408d81f35ecf59 2026-11-27T20:20:55-07:00 2026-11-27T20:20:55-07:00 5.20.0 eval records, consumers republished (#1019)
+77c7b87ae3cf5fd65c684ac655b9c0185ac57e1a 2026-11-27T08:08:43-07:00 2026-11-27T08:08:43-07:00 Release 5.20.0 (#1017)
+adf83b8594ee96b38fcdb42ff104de3eada2215c 2026-11-27T07:46:19-07:00 2026-11-27T07:46:19-07:00 nodus test --coverage counts lines (#1015) (#1016)
+650dcf0bdb03fffc6c7e022b3eee748cdeadab76 2026-11-27T07:14:39-07:00 2026-11-27T07:14:39-07:00 issue_480: widen the fan-out timing test's margin (#1014)
+f5ecd849931335a221cbece2486ba5b8f0b1aa32 2026-11-26T23:35:50-07:00 2026-11-26T23:35:50-07:00 Compile-to-Python on by default for nodus serve, nodus test and the runner (#976) (#1013)
+c6f7e3d00f4743bcfb11217c4e90caed1d5f5353 2026-11-26T23:10:25-07:00 2026-11-26T23:10:25-07:00 5.19.0 eval records, consumers republished (#1011)
+04a35eeacef0cd5e8918967987641b9e692d400d 2026-11-26T22:53:39-07:00 2026-11-26T22:53:39-07:00 test_module_call_run_bounds: one workload size for both deadline tests (#1012)
+f7954f2bb874df45e9e921717081252934afe6b3 2026-11-26T22:08:25-07:00 2026-11-26T22:08:25-07:00 Release 5.19.0 (#1010)
+d2a5a297ba55c0bbb9b6cf58df3759b251410fde 2026-11-26T21:45:24-07:00 2026-11-26T21:45:24-07:00 Compile-to-Python on by default for nodus run and NodusRuntime (#976) (#1009)
+1197ca2cb436798d522b10ff0bc78d3b13e25a54 2026-11-26T20:54:15-07:00 2026-11-26T20:54:15-07:00 pycompile: translate the unfused prologue, so --no-opt compiles (#1007) (#1008)
+d3b84d3206acec090f58516a47e396987bd50714 2026-11-26T20:28:36-07:00 2026-11-26T20:28:36-07:00 Promote the three fused instructions to stable (#969) (#1006)
+da5ec1adc37a68d6b98201a4cc51eca26c35e4a2 2026-11-26T19:57:36-07:00 2026-11-26T19:57:36-07:00 max_memory_mb: the error quotes the limit the host set (#1004) (#1005)
+92a7227cc1073de6b71f109c9b38042daa101d56 2026-11-26T19:41:12-07:00 2026-11-26T19:41:12-07:00 5.18.0 eval records, consumers republished (#1003)
+415f952afe7621090127905c7ba3b0b69db9241c 2026-11-26T19:08:40-07:00 2026-11-26T19:08:40-07:00 Release 5.18.0 (#1002)
+b1a354376e8c68f95edc14e8ba60b752cf8aeb23 2026-11-26T18:44:59-07:00 2026-11-26T18:44:59-07:00 std:strings.join: one builtin call, not a quadratic loop (#998) (#1001)
+9f215f2479bca59b52aff7096f1128436c59fc79 2026-11-26T18:00:15-07:00 2026-11-26T18:00:15-07:00 max_memory_mb: check the ceiling whenever execute returns (#999) (#1000)
+ce069a1fd4568e47da6256fc48d4077f25c73a14 2026-11-26T13:17:41-07:00 2026-11-26T13:17:41-07:00 nodus_gate --shapes: species D sees every standard container (#978) (#997)
+d06be996326a8d102f6a691d89b6a1906728244c 2026-11-26T12:59:27-07:00 2026-11-26T12:59:27-07:00 CLI: one stdout writer with a UTF-8 fallback, used everywhere (#975) (#996)
+17538b0396ab7b4d464207055c5d02fa0f05e95a 2026-11-26T12:41:01-07:00 2026-11-26T12:41:01-07:00 COMPATIBILITY.md: freeze the release timeline at v5.2.0 (#991) (#995)
+2b046ceb2994ffad09dc61312d58799e426f20cb 2026-11-26T12:19:56-07:00 2026-11-26T12:19:56-07:00 std:strings.repeat: one step, not a quadratic loop (#992) (#994)
+cdcc3392ab43f8501648c2da8d90ae540707b2f4 2026-11-22T16:08:31-07:00 2026-11-22T16:08:31-07:00 5.17.0 eval records, release-note correction, consumers republished (#993)
+1f454962738bd5183ba5dac0f4c18c64cfb12785 2026-11-22T14:58:27-07:00 2026-11-22T14:58:27-07:00 Release 5.17.0: compile-to-Python (Experimental), cheaper module calls (#990)
+93f81e7cf7938411b4c1f6274ccc146eba7551d3 2026-11-22T14:21:59-07:00 2026-11-22T14:21:59-07:00 Module calls: one cheap reset per call instead of two full ones (#987) (#989)
+20aa5021f8e405e6aaa15ced1af294c354ebfee0 2026-11-22T13:50:59-07:00 2026-11-22T13:50:59-07:00 Reuse an idle child VM for module calls instead of building one per call (#987) (#988)
+7e071f1af26281618fe1ebe018eca8271ae63d06 2026-11-22T12:56:51-07:00 2026-11-22T12:56:51-07:00 Compile-to-Python: compile functions that make method calls (#173) (#986)
+f776b3541b6eeeaf37622630128630735f100d7f 2026-11-22T12:06:57-07:00 2026-11-22T12:06:57-07:00 Compile-to-Python: generate multiplication, division, modulo and negation inline (#173) (#985)
+9debdb047b0c336e58a1153d766cbb8dc2343a97 2026-11-22T10:46:14-07:00 2026-11-22T10:46:14-07:00 Compile-to-Python: generate calls through values inline (#173) (#984)
+8f9d83796e4e9411767fa3b3e26457a32c8c98f3 2026-11-22T10:17:45-07:00 2026-11-22T10:17:45-07:00 Compile-to-Python: generate calls inline at the call site (#173) (#983)
+d6196a280f27eca548eb539258438585211d8c03 2026-11-21T21:44:44-07:00 2026-11-21T21:44:44-07:00 Compile-to-Python reaches imported modules through the real switches (#173) (#982)
+6845400be41658b774bfe33caaf832b54aa831e6 2026-11-21T20:04:49-07:00 2026-11-21T20:04:49-07:00 nodus test-examples: give each example its own 30 s deadline (#981)
+012a09e8620021f3c91d6e463f51631ca94dc955 2026-11-21T19:40:23-07:00 2026-11-21T19:40:23-07:00 Compile-to-Python phase 3: closures and calls through values (#173) (#980)
+d10b2705ef0bffb363456040decb2809fc7a0736 2026-11-21T18:30:04-07:00 2026-11-21T18:30:04-07:00 Compile-to-Python phase 2: capability builtins that cannot suspend (#173) (#979)
+73231ee031ed2cf781b2e3bb7b8a79f66cb761fe 2026-11-21T17:57:13-07:00 2026-11-21T17:57:13-07:00 Compile hot functions to Python, opt-in (#173, phase 1) (#977)
+0ede590a240927d5dcbd9061d03b2a56d49975d7 2026-11-21T16:01:25-07:00 2026-11-21T16:01:25-07:00 Design: compiling Nodus functions to Python (#173) (#976)
+462a1da0615e7a1a7d3edf25d31e192faaa0b76b 2026-11-21T14:54:17-07:00 2026-11-21T14:54:17-07:00 Docs: what CI measured for PyPy, and why it is not 16x on this workload (#974)
+762030ee95852659ad01304071e07024f936fdff 2026-11-21T13:55:59-07:00 2026-11-21T13:55:59-07:00 CI times the self-hosted frontend under PyPy and CPython; restore VM attribute headroom (#973)
+19097146395a5fe923ecbbcc8cf441f5adec2852 2026-11-21T13:23:24-07:00 2026-11-21T13:23:24-07:00 Self-host README: re-measure after the fused instructions (#970) (#972)
+6fa68cc1482eef0391f25f7c4ad620b144e4393d 2026-11-21T13:04:41-07:00 2026-11-21T13:04:41-07:00 Self-host README: re-measure after the VM work (#965-#967) (#968)
+69fb9aca6a961421472b2cf1cc7b0660969eb2d6 2026-11-21T12:47:25-07:00 2026-11-21T12:47:25-07:00 Examples test: say which example failed, and stop racing the 200 ms deadline (#971)
+446615f3dcf46d369d4f08a4601a85bf81244687 2026-11-21T12:31:54-07:00 2026-11-21T12:31:54-07:00 Three fused instructions through the freeze process; BYTECODE_VERSION 5 (#970)
+a013700ac4c48df194429ad44b5565271c9ed56f 2026-11-21T11:31:53-07:00 2026-11-21T11:31:53-07:00 Drop RESET_LOCAL_IDX where no closure captures the slot (#967)
+1ab1c73a41407911163f3713e7b286e83feeb4dc 2026-11-21T11:03:27-07:00 2026-11-21T11:03:27-07:00 Reconnect the bytecode optimizer, repaired first (#964) (#966)
+5cae036f22a87c2814b8d133cf3898fe0807d389 2026-11-21T10:26:52-07:00 2026-11-21T10:26:52-07:00 VM: cheaper opcode handlers, 13-17% faster on the self-hosted frontend (#965)
+1cae969e5133987a29f81ce04677eccf27032b0a 2026-11-21T09:52:55-07:00 2026-11-21T09:52:55-07:00 Self-hosted parser: read each token once (267 -> 136 instructions per token) (#963)
+2a8ec3e19c59275b8e257dc8a37042ba93dba4fd 2026-11-21T09:21:54-07:00 2026-11-21T09:21:54-07:00 Add str_span and str_span_until: where a run of characters ends (#962)
+af22a91cfde5b54035f1e6124b6f0c5a7f8cbc62 2026-11-21T00:19:40-07:00 2026-11-21T00:19:40-07:00 Add substring(s, start, end) (#961)
+cba60aba166dc1f05b5a028ea30f234545be8996 2026-11-20T23:45:27-07:00 2026-11-20T23:45:27-07:00 nodus fmt: format every file given, not just the first (#954) (#960)
+c6cc97e12b4f3e3a95561b9614591195dcb0f852 2026-11-20T23:07:52-07:00 2026-11-20T23:07:52-07:00 Make let lexical: a name means the outer binding until its let (#957) (#959)
+bacc1192b7356af6a3c33ad4f8aaa61438aeb3e9 2026-11-20T22:36:33-07:00 2026-11-20T22:36:33-07:00 A parameter keeps its argument when a later local reuses its name (#949) (#958)
+3d9852052c30e8f110efb96506ed599cbb900dfb 2026-11-20T22:15:33-07:00 2026-11-20T22:15:33-07:00 A return cuts the stack back to its frame's base (#952) (#956)
+cc61b08fc1d0d133bad9c4584243fffd0b86c3db 2026-11-20T21:52:25-07:00 2026-11-20T21:52:25-07:00 A Nodus lexer and parser written in Nodus, checked against the real ones (#173) (#955)
+f0c75a04b16311d0113d0ae544a0cd4d83e347dc 2026-11-20T21:35:42-07:00 2026-11-20T21:35:42-07:00 nodus fmt: format else-if chains instead of crashing (#950) (#953)
+c865d513c54acb6ebf6b12944f9a9a5bf65495c0 2026-11-20T21:19:07-07:00 2026-11-20T21:19:07-07:00 Bound calls into imported modules by the caller's step limit and deadline (#951)
+2dfec37d45c91c857f9ca12e2f21af271f59bc00 2026-11-20T20:22:31-07:00 2026-11-20T20:22:31-07:00 CI: run the suite under PyPy, and fix what it found (#946, #948) (#947)
+d0640b669c7c648bd57cde9176b7e081f20c9277 2026-11-20T07:00:19-07:00 2026-11-20T07:00:19-07:00 LocalWorkflowStore: a 2 s time budget for sharing violations, not 5 tries (#945)
+90136a8ff927c37ad5a5dc9b01ae48a19cf059eb 2026-11-20T06:31:32-07:00 2026-11-20T06:31:32-07:00 LocalWorkflowStore: reads retry a sharing violation, through the write's helper (#944)
+a8d33cc675ac0e148ad15723916ab0555b095132 2026-11-11T22:22:11-07:00 2026-11-11T22:22:11-07:00 test_durable_clock: compute the expected wake instead of assuming it (#943)
+fab074afc539108c0171f25183cb04d1cec9bc4c 2026-11-11T22:04:19-07:00 2026-11-11T22:04:19-07:00 AGENTS.md: a pointer to CLAUDE.md, not a second set of instructions (#942)
+8f002276445cf8d4af4bb78cc2c2f5ae2582cd49 2026-11-11T21:29:37-07:00 2026-11-11T21:29:37-07:00 docs/AGENT_EXPERIENCE.md: problems agents have hit, indexed by symptom (#941)
+adcb31150eb6389d846f7b9717f41179f987a73e 2026-11-11T20:51:58-07:00 2026-11-11T20:51:58-07:00 Move durable lessons out of the session handoffs into the files that load (#940)
+dc09079fd334e7ae7639587932b7d8486a75a1de 2026-11-11T20:01:46-07:00 2026-11-11T20:01:46-07:00 Store warning: the reason to leave the JSON store is cross-process claims (#938)
+3d9e5796f0ddfcf805b9d3c55ed4ba3c2ccd23d6 2026-11-11T19:36:20-07:00 2026-11-11T19:36:20-07:00 nodus_gate --open-claims: report a document calling a closed issue open (#936)
+8dfec88f9c5f22745849f9f65fd8dd526f5f5c93 2026-11-11T19:07:00-07:00 2026-11-11T19:07:00-07:00 consumers.json: nodus-run-action v1.0.18 and the wiki (6cf69d7) republished for 5.16.0 (#935)
+463e2ce31856a409ae61a24ab439f6dec78ad794 2026-11-11T18:44:41-07:00 2026-11-11T18:44:41-07:00 v5.16.0 eval records; the wire checkout's path (#934)
+2341db715e25403ba79f1d2f467eb80740f425f2 2026-11-11T18:15:03-07:00 2026-11-11T18:15:03-07:00 Release 5.16.0: durable coroutines (#933)
+5a7579604ad942a695f32a2167e758994541a47a 2026-11-11T17:51:12-07:00 2026-11-11T17:51:12-07:00 Docs: six present-tense "still open" claims about closed issues (#932)
+457099b39eb289a75f04dcb317d1a28bbfa4c30f 2026-11-11T17:28:43-07:00 2026-11-11T17:28:43-07:00 Docs: spawn returns a handle; drop the stale 'no handle, no cancel' paragraphs (#930)
+cfc089050ef4a209a4979ab671f51ed76cf6a778 2026-11-11T13:01:27-07:00 2026-11-11T13:01:27-07:00 LANGUAGE_VISION: no open PyPy blocker; the handle issue cited is closed (#929)
+b1323c6f1a8acd3a18df908c386980cb34b32aa2 2026-11-11T12:44:17-07:00 2026-11-11T12:44:17-07:00 VM dispatch loop: run the per-instruction checks only where one can fire (#928)
+a0b88d59980ad4e21ed60feb1f39b88a0f6b09a2 2026-11-11T11:47:11-07:00 2026-11-11T11:47:11-07:00 Re-measured throughput: fix stale figures, benchmark the compiler workload (#926)
+2e5bdb0110a5b3f86b4aa6751370528be0d1c22e 2026-11-11T10:47:58-07:00 2026-11-11T10:47:58-07:00 nodus check --staged finds rebuild effects from source (#925)
+5b0f6c7cc1158aa74b9ebd76ba29dec30887aab4 2026-11-11T00:43:32-07:00 2026-11-11T00:43:32-07:00 An error raised by a call points at the call, not its last argument (#924)
+bf8b5e82d48bc80b4fc7fae4d0dea0127c7bf995 2026-11-11T00:11:47-07:00 2026-11-11T00:11:47-07:00 Resume and replay exit 1 when the runner reports a failure (#923)
+9f4a19fbccd1fda4bea8b528692159da6c8c95cf 2026-11-10T23:37:28-07:00 2026-11-10T23:37:28-07:00 Report top-level effects a rebuild re-runs; staged to refuse at 6.0.0 (#919)
+941eebb4e358bdd20bd8d1fcdba469f9a9994384 2026-11-10T22:35:20-07:00 2026-11-10T22:35:20-07:00 A rebuild no longer re-runs main() or restarts spawned work (#918)
+0097135075fe91cf2cf78ba684ca9e247cb91819 2026-11-10T22:03:22-07:00 2026-11-10T22:03:22-07:00 NodusRuntime.sweep() and new_vm(): sweep on VMs configured like the runtime (#916)
+f91febb8c3c2420d2476c5ac1a66daf2ebfd249c 2026-11-10T21:31:20-07:00 2026-11-10T21:31:20-07:00 nodus run shows a program's output as it is written (#915)
+cccbf0c99e89816ec652365359097b3154f1d87c 2026-11-10T20:53:36-07:00 2026-11-10T20:53:36-07:00 Durable coroutines: cancel a run from outside its program (#914)
+05ab4ad90e499691e37de02002760dc6f3ece6c5 2026-11-10T20:13:59-07:00 2026-11-10T20:13:59-07:00 Durable coroutines: checkpoint inside a for loop over a list (#913)
+266c2da5705b306505d025aaee27387922273aa9 2026-11-10T19:28:36-07:00 2026-11-10T19:28:36-07:00 Durable coroutines guide, runbook and stability entry (stage 4d) (#910)
+8cbf3c66419d8e32cd47a44986f828f6fc514262 2026-11-10T18:48:49-07:00 2026-11-10T18:48:49-07:00 Durable coroutines keep their clock and resume from a sweep (stage 4c) (#906)
+c1cdc191fa097c53cf0167d8240eff9de9e740dd 2026-11-10T17:57:58-07:00 2026-11-10T17:57:58-07:00 durable_spawn and the persisted checkpoint (durable coroutines, stage 4b) (#905)
+cbf95676305e18e066f612981020c4169b92f9ed 2026-11-10T17:24:55-07:00 2026-11-10T17:24:55-07:00 Name run kinds once; stores declare cross-process claims (durable coroutines, stage 4a) (#904)
+183dc694b285969ca2c5055ac5bf97c091d4edac 2026-11-10T16:54:52-07:00 2026-11-10T16:54:52-07:00 docs: durable coroutines stage 4 decisions (addendum to design 08) (#903)
+af45a9c9b381e22d4d10260a03204044634ca416 2026-11-10T16:21:11-07:00 2026-11-10T16:21:11-07:00 Capture a suspended coroutine as data and resume it elsewhere (durable coroutines, stage 3) (#902)
+90b4a30109c477598119467e6af22331a576de27 2026-11-10T15:46:29-07:00 2026-11-10T15:46:29-07:00 Durability check over a live coroutine, with reasons (durable coroutines, stage 2) (#901)
+5995b553832bf955ba30f7ef1696636a384d0ae2 2026-11-10T06:20:42-07:00 2026-11-10T06:20:42-07:00 Diagnose `checkpoint "x"` outside a step body (durable coroutines, stage 1) (#900)
+4382540d676011df678f10624d04e156ba25e9e7 2026-11-09T23:19:12-07:00 2026-11-09T23:19:12-07:00 CLAUDE.md: .venv runs src/ now; the four venvs; local mypy flag (#899)
+3d7817f6275242b210f9adb01da3e743d7922af0 2026-11-09T22:41:42-07:00 2026-11-09T22:41:42-07:00 docs: point COMPANION_REPOS at nodus-mcp's and nodus-mcp-server's CLAUDE.md (#898)
+9ccb347330c2a56d6681884ca6be000699eef185 2026-11-07T10:43:18-07:00 2026-11-07T10:43:18-07:00 consumers: clear run-action and wiki flags for 5.15.1 (#897)
+76479847354ddecee195754c7188345ccf624a24 2026-11-07T09:31:49-07:00 2026-11-07T09:31:49-07:00 docs: v5.15.1 eval records and eval-record pointer (#896)
+d6f0abf3a05485258628d8ec777ce9a63c234caa 2026-11-07T09:08:18-07:00 2026-11-07T09:08:18-07:00 Release 5.15.1: version bump, CHANGELOG, version claims, release probes (#895)
+03c322c9f05af460c4ce89b1e9edb0f5ae628f9d 2026-11-07T00:14:51-07:00 2026-11-07T00:14:51-07:00 #893: honour the Python 3.10 floor (tomllib backport + CI) (#894)
+1fefa260eeeb22f58dec1758e7acb5b4cfe23a51 2026-11-06T23:56:46-07:00 2026-11-06T23:56:46-07:00 #891: build run-state paths from a validated id (#892)
+87044b55e42dd3355a2d14fadc2a623c35b9b994 2026-11-06T23:43:32-07:00 2026-11-06T23:43:32-07:00 docs: nodus-mcp-server has no public tunnel and no authentication (#890)
+b9a4ae88ebdd6aaf4754094262fed1f1c290c5a1 2026-11-06T22:23:11-07:00 2026-11-06T22:23:11-07:00 tests: run tests/closed_issues under plain pytest (#889)
+8f8e2856fffd2db714657c2ac24757155b786b36 2026-11-06T21:45:11-07:00 2026-11-06T21:45:11-07:00 docs: name PyJWT for nodus-auth; point positioning edits at work facts (#888)
+160b0dda64b55baee46ceb3c3e6a671a28dd5fc7 2026-11-05T23:21:51-07:00 2026-11-05T23:21:51-07:00 docs: make the companion count agree at 36 (#887)
+126726a54f37bf104889d7ab33b7fc1fea5991be 2026-11-05T23:05:50-07:00 2026-11-05T23:05:50-07:00 docs: split CLAUDE.md so most of it loads on demand (#886)
+adbc625a91cd5a2dc978b1008a17ac0970373abc 2026-11-04T16:55:01-07:00 2026-11-04T16:55:01-07:00 consumers: record nodus-vscode 0.1.6 (#885)
+e16c76818a3dcea9f45c3ea5fe8795b50ab2b2d4 2026-11-04T12:30:56-07:00 2026-11-04T12:30:56-07:00 docs: bring the nodus-sdk entry in COMPANION_REPOS up to 0.2.0 (#884)
+00c352ea6d2af5b510b69f6d3414613cc66bacd1 2026-11-04T10:01:57-07:00 2026-11-04T10:01:57-07:00 build(deps): Bump certifi (#883)
+dde6b793988b1de583e57f4535e78a85c53c5c6a 2026-09-24T22:45:44-07:00 2026-09-24T22:45:44-07:00 5.15.0 post-release: eval records and two stale checkout paths (#882)
+d3e9c07159031740a76cdb7cae2faa14971fa0dd 2026-09-24T22:04:07-07:00 2026-09-24T22:04:07-07:00 Release 5.15.0 (#881)
+dd5cbee273abc787ea621af11cc59e778e5732e5 2026-09-24T20:44:24-07:00 2026-09-24T20:44:24-07:00 store: max_terminal_runs deletes the runs it was documented to delete (#875) (#880)
+ab08fad4930a2a2b272a2e0a50e647d461e2f66b 2026-09-24T20:17:55-07:00 2026-09-24T20:17:55-07:00 vm: a resume cannot exceed the budget the host set on the caller (#873) (#879)
+aaa879b30a8c1b2909e4765f8fabe7a51bb8b8d0 2026-09-24T06:33:54-07:00 2026-09-24T06:33:54-07:00 state: a rehydrated run sees its data in the order the live run built it (#871) (#878)
+10b3ea2e507cdca2f606b90b15e7cb86682fb9f6 2026-09-23T22:03:01-07:00 2026-09-23T22:03:01-07:00 workflow: rejecting a draft and replaying it with feedback works again (#870) (#877)
+13d56b6b6cfbb93c27e69d97d4eb5049fb33d151 2026-09-23T17:46:37-07:00 2026-09-23T17:46:37-07:00 store: a parked run does not age out of existence (#869) (#876)
+0605d4518042a9bb01b33838797164d7ace2f7cd 2026-09-23T13:56:09-07:00 2026-09-23T13:56:09-07:00 vm: a derived VM inherits the host state it works for (#868) (#874)
+fe74e02944c8dc6b9b2c9679dfc2343452e162ba 2026-09-23T11:47:46-07:00 2026-09-23T11:47:46-07:00 ecosystem: nodus-approvals is 47 tests after 0.2.0 (#872)
+0d382e4c5c8f9e3a74d00bd1e3b568236bf423bf 2026-09-20T19:54:31-07:00 2026-09-20T19:54:31-07:00 COMPANION_REPOS: nodus-sdk 0.1.3 -- three bridges that reported success and did nothing (#867)
+ed8e6d6bcbcdee5141e7f2aa5c3601d710f5d659 2026-09-18T20:19:07-07:00 2026-09-18T20:19:07-07:00 5.14.0 post-release: three eval records, and the two consumers republished (#866)
+4bf86bb2b88ba8239bd23514fbf3073e6d10b99d 2026-09-18T19:54:08-07:00 2026-09-18T19:54:08-07:00 Release 5.14.0 (#865)
+10d8a62d27efd8c7e8db59ccfa34de8a4330cf8e 2026-09-18T06:39:44-07:00 2026-09-18T06:39:44-07:00 http: build the TLS trust store once per process, not once per VM (#855) (#864)
+c4dbe249689d82f557fc021b08858c813654c1b8 2026-09-18T06:20:48-07:00 2026-09-18T06:20:48-07:00 nodus serve: a settable execution budget (#857), and a breach that returns instead of hanging (#862) (#863)
+713abd74b4522c3cff3c5fc5ea25c9cd744ea19b 2026-09-17T21:52:37-07:00 2026-09-17T21:52:37-07:00 workflow run / goal run report the flow the program ran instead of running it again (#861)
+23b0a63217ff474906e5a4ca5f5c6d883c92c5e8 2026-09-17T21:00:50-07:00 2026-09-17T21:00:50-07:00 COMPANION_REPOS: nodus-mcp-server 0.1.13 -- the HTTP mode that never worked, the mcp<2 pin, and where the auto-start lives (#860)
+9fc46f5d4d60b16acbc2690a72906ff2996275a4 2026-09-17T19:35:49-07:00 2026-09-17T19:35:49-07:00 examples: run every example against 5.13.0; fix the VM defect that kept judge_panel from ever running (#856) (#859)
+4ebc7b0f6fa6e5529cc9bd9380c021e898f7b2ab 2026-09-17T06:36:04-07:00 2026-09-17T06:36:04-07:00 demos: bring all three up to date with 5.13.0 and make them do what they say (#854)
+ca7a6d152c28c35cbe7096c6fd9edd23a876ab6f 2026-09-09T18:21:19-07:00 2026-09-09T18:21:19-07:00 CLAUDE.md: the "flaky machine" is memory pressure, and now says so (#853)
+90f21fbd8e7e47dbf84814f6525cdbd31324acba 2026-09-08T21:33:51-07:00 2026-09-08T21:33:51-07:00 5.13.0 post-release: three eval records, and the two consumers republished (#852)
+7006846dbd39dfdc5bc3778385fcce848cabd44f 2026-09-08T20:53:59-07:00 2026-09-08T20:53:59-07:00 Release 5.13.0 (#851)
+da27422cdd61a1c5268b174c3fb28993b6542671 2026-09-08T19:48:36-07:00 2026-09-08T19:48:36-07:00 fs.ensure_dir reports failure instead of returning the path regardless (#850)
+7c086ce4352d3260363ed562141bfa921a7eacc6 2026-09-08T18:59:21-07:00 2026-09-08T18:59:21-07:00 nodus serve confines the filesystem by default, and --allow-paths now works (#849)
+a38d4709116a4970658ec5b600c2f4ee1a133ff3 2026-09-08T18:26:21-07:00 2026-09-08T18:26:21-07:00 docs/migration: index the guides people actually need, and keep them indexed (#848)
+33434d8cfd7cba33689a4ad93b28a1d982128c18 2026-09-08T05:09:58-07:00 2026-09-08T05:09:58-07:00 docs/tooling: fix TESTING.md's broken examples, and check documented imports (#847)
+47a8888a7aee0c9f164fa6ae66a3a501fbb4869b 2026-09-07T21:42:33-07:00 2026-09-07T21:42:33-07:00 docs/policy: correct the error-surfaces contract and stop allowlisting its examples (#846)
+876e911820fb4258fdcf29172178b680c49f0470 2026-09-07T21:17:52-07:00 2026-09-07T21:17:52-07:00 docs/security: rewrite the matrix against the running system, and widen the guard that should have caught it (#844)
+dc28f334187039d7fb301f9d361af465c5ec8b09 2026-09-07T20:18:49-07:00 2026-09-07T20:18:49-07:00 docs/runtime: gate every enumeration of the instruction set, not one of four (#842)
+3aaeb83f9e5ff4cf46c6b2d82bdeae4b2ba89cf4 2026-09-07T20:05:08-07:00 2026-09-07T20:05:08-07:00 Review docs/language: a v1.0 formatting guide, and a list that rotted (#841)
+1674a14f189edbf1bffe35b2a0f45be1bdfce5dc 2026-09-07T18:37:43-07:00 2026-09-07T18:37:43-07:00 Point the wiki consumer entry at the phase-2 commit (#840)
+36914289b0934540bf250d26076d435077b6965f 2026-09-07T18:09:19-07:00 2026-09-07T18:09:19-07:00 Track the GitHub wiki as a non-PyPI consumer (#839)
+1965b39ec7728f5781fe8c976287f7fb3fdfd31f 2026-09-07T16:50:27-07:00 2026-09-07T16:50:27-07:00 Ship the examples, and make the wheel's agent index point at things that exist (#838)
+191bf4c738620b438fa9b71bd92478487a969842 2026-09-07T16:13:03-07:00 2026-09-07T16:13:03-07:00 The misleading a2a-wire worktree is gone; record that rather than warn about it (#837)
+b683ebec18558e11ca8e9699e43f3e3a000be22b 2026-09-07T15:30:02-07:00 2026-09-07T15:30:02-07:00 Two stale claims in docs/ecosystem, found by checking the whole folder (#836)
+a2759e3efbae2ac4dc0c78bf6a277c7cf34a843b 2026-09-07T15:05:28-07:00 2026-09-07T15:05:28-07:00 Condense two idea transcripts into design docs and retire the folder (#835)
+77e7a1dc134edf9838c9abd107cf615d738e6b69 2026-09-07T14:33:39-07:00 2026-09-07T14:33:39-07:00 Retire the top-level plans/ directory and correct the document in it (#834)
+626e142c68af1307cdcd78c55f84fa6c8cc62ab2 2026-09-07T13:59:30-07:00 2026-09-07T13:59:30-07:00 Sort docs/governance from 63 documents into three, and check doc links (#833)
+1e6878d1bb5f92fb5e026fc718486856e372367e 2026-09-07T13:36:04-07:00 2026-09-07T13:36:04-07:00 Ignore docs/archive/ as a directory, not by coincidence (#832)
+b5cb2fc1a75840a22617e720df5cda70592b0618 2026-09-07T12:49:32-07:00 2026-09-07T12:49:32-07:00 CLAUDE.md: the probes are no longer release-only, and the final test count (#831)
+89348b1d30ddeb0258c17de3a19f024d3b11facf 2026-09-07T12:33:40-07:00 2026-09-07T12:33:40-07:00 Run the release-claims probes in CI, and check the flags they pass (#811) (#830)
+f92ba130451d6d26b7ac19455434fd5df0a5599b 2026-09-07T11:55:29-07:00 2026-09-07T11:55:29-07:00 One list of nodus-lang dependents, and both gates read it (#810) (#829)
+c4e735a897230bdfc0c8fb153ae711268965f3c4 2026-09-07T09:58:34-07:00 2026-09-07T09:58:34-07:00 CLAUDE.md: test count after #827, and the list_push idiom is guarded now (#828)
+87bb6bfd764a434556860c85fe8723347cd1892a 2026-09-07T09:44:25-07:00 2026-09-07T09:44:25-07:00 Stop spelling an in-place push as a reassignment, and guard it (#816) (#827)
+73290eb36b6bab89e29377a26f7c3113046838ce 2026-09-07T09:10:16-07:00 2026-09-07T09:10:16-07:00 CLAUDE.md: #822 as a shape-table row, copy() and cell ownership, test count (#826)
+f4c8c04c3a0f82a01607d871ba55147be10e20a4 2026-09-07T08:57:33-07:00 2026-09-07T08:57:33-07:00 A state cell owns its value, and an indexed write to one is recorded (#822) (#825)
+8a0acbb8c36846c23cd7fd28db54cf47c8ee974e 2026-09-07T08:25:22-07:00 2026-09-07T08:25:22-07:00 Add copy(value): a deep copy of a list, map or record (#814) (#824)
+5cd6d8da8e9917d0575bc28439223f4a4e7d8e7e 2026-09-07T08:05:34-07:00 2026-09-07T08:05:34-07:00 Document container aliasing, and record the copy-surface decision (#814) (#823)
+f9cf3a84a71496c0be435ff00052790d0b032a29 2026-09-07T00:12:19-07:00 2026-09-07T00:12:19-07:00 CLAUDE.md: test count 3,884 -> 3,894 after #820 (#821)
+cc0b91bee9b93f6bd66d06caa53d605404a3a582 2026-09-06T23:58:16-07:00 2026-09-06T23:58:16-07:00 Make the eval probes' quirk assertions run, and correct the two that went stale (#820)
+cafbcc16b8da22ab54a45f029b37c60fc778a184 2026-09-06T23:29:30-07:00 2026-09-06T23:29:30-07:00 CLAUDE.md: the test count, the eval probes' new status, and container aliasing (#819)
+da8556c77aa7153382820e24b94ea6477ff7e340 2026-09-06T23:05:41-07:00 2026-09-06T23:05:41-07:00 Pin container semantics: aliasing, index chains, and both size boundaries (#818)
+b1e41f7c5d36adc29d4cbc7c1cbc0d7c94bb09ab 2026-09-06T22:42:22-07:00 2026-09-06T22:42:22-07:00 Run the three .nd eval probes in the suite, not only at a release (#817)
+34ff35b92b83958ef37ca24dc42f87499f81f24b 2026-09-06T22:02:34-07:00 2026-09-06T22:02:34-07:00 CLAUDE.md: bring it up to 5.12.0, and record the claim that fails on purpose (#813)
+9724298643033731fc3c7ff36559fe1a0e5e2996 2026-09-06T21:46:52-07:00 2026-09-06T21:46:52-07:00 5.12.0 post-release: three eval records, and two gaps the gates found in themselves (#812)
+4ec6f4d7951761e79ac1cdd6845b1bbbe692576f 2026-09-06T21:11:05-07:00 2026-09-06T21:11:05-07:00 Release 5.12.0 (#809)
+2f0c81044f79f4fd770201925d989023ec80384b 2026-09-06T20:36:28-07:00 2026-09-06T20:36:28-07:00 Say why a directory is not a project, instead of a Python errno (#807) (#808)
+9a319af5561cbe21dac20a5ed8d057799dd1172d 2026-09-06T20:14:09-07:00 2026-09-06T20:14:09-07:00 #174 refuses loudly instead of hiding your runs, and it was a live 5.x bug (#806)
+26b6e15e9e768a9d5f5986885bd9e22e8f57dbc0 2026-09-06T19:16:48-07:00 2026-09-06T19:16:48-07:00 R2: collect what a run hits, for the flip nothing static can find (#805)
+4d1095047afc5721352334edd1a4183197181702 2026-09-06T19:01:02-07:00 2026-09-06T19:01:02-07:00 G4: the 6.0.0 migration guide, with its advice actually run (#804)
+0d66a70aab499524437b48bfae7ea99a4c2ae530 2026-09-06T17:46:22-07:00 2026-09-06T17:46:22-07:00 G3: `nodus check --staged` reports what breaks at the next major (#803)
+9cb37635696aee15ee5b1314b9a096a86a4b109f 2026-09-06T17:11:49-07:00 2026-09-06T17:11:49-07:00 Design G3: four of the five flips are statically enumerable, one is not (#802)
+45dc4c09661a983316a28b58c0d2d7f7327cfc9a 2026-09-06T16:32:41-07:00 2026-09-06T16:32:41-07:00 G2: make the warnings about 6.0.0 reach the person who has to act on them (#801)
+bd37840a5057ad8a8b2ca8229361d521b143855b 2026-09-06T16:01:43-07:00 2026-09-06T16:01:43-07:00 Settle D1 and D5: the worker: flip is honoured, and 6.0.0 is flip-only (#800)
+a4a421dcdec5c989fa1e317a8d27061ce4b1ff74 2026-09-06T15:14:32-07:00 2026-09-06T15:14:32-07:00 nodus_gate --flips: the next-major register, checked against the code (#799)
+d080c524ed38c8d0b37f6d645e61edbe29ef6f49 2026-09-06T14:43:30-07:00 2026-09-06T14:43:30-07:00 Scope 6.0.0: five staged flips, not three, and two of them nobody can see (#796)
+9585097a914f8e3fa986a30e89171959090664bb 2026-09-06T13:59:13-07:00 2026-09-06T13:59:13-07:00 Remove four `nodus test` flags that no code read, and the discovery claim (#794) (#795)
+90a443815f95fc3e5b392ce32dc3d13bcaba53f8 2026-09-06T13:29:55-07:00 2026-09-06T13:29:55-07:00 Refuse an undeclared CLI flag, so `workflow cleanup --dry-run` stops deleting (#791) (#793)
+527e485f8276a43ac7dcc28915101c8dd9de4371 2026-09-06T12:06:48-07:00 2026-09-06T12:06:48-07:00 CLAUDE.md: bring it up to 5.11.0, and record the cleanup footgun (#792)
+aa42c3bbbd4694344df25087f1221a611ee9e7c4 2026-09-06T11:33:57-07:00 2026-09-06T11:33:57-07:00 5.11.0 post-release: three eval records, and the gap Stage 5 found (#790)
+08557406df86471574555c4d4b3c109e03a2fdd3 2026-09-06T10:57:33-07:00 2026-09-06T10:57:33-07:00 Release 5.11.0 (#789)
+05b07045fe35eea02432e3701b6482b0c21764f5 2026-09-06T10:14:38-07:00 2026-09-06T10:14:38-07:00 One misplaced line, wearing two faces (#785, #786) (#788)
+f3bf13072caf46eebaba7c0bd3f8bf526c72c19e 2026-09-06T09:31:29-07:00 2026-09-06T09:31:29-07:00 Resolve a closure the root program owns from inside a module (#783) (#787)
+13e5c005cf5ae96baf0bc86a1561b854f86193c4 2026-09-06T01:56:14-07:00 2026-09-06T01:56:14-07:00 Timers a Nodus program drives itself (#182) (#784)
+9cec213e264078456a14c748e199c9f1fabbe2b2 2026-09-06T01:07:40-07:00 2026-09-06T01:07:40-07:00 Durable coroutines: answer #180's open question, and pin the premises (#782)
+316dfb5abd60c93889d7b1d61a14199a31b6acae 2026-09-06T00:26:04-07:00 2026-09-06T00:26:04-07:00 A task's timeout is measured on one clock (#778) (#781)
+56a7d18d71979f27f3e5222fccbebafb590ef685 2026-09-05T23:42:22-07:00 2026-09-05T23:42:22-07:00 build(deps): Bump starlette in the pip group across 1 directory (#776)
+0d09bd69e1362d47b46114335b6de0a0a90b95f3 2026-09-05T23:28:52-07:00 2026-09-05T23:28:52-07:00 build(deps): Bump pytest from 8.2.0 to 9.0.3 (#775)
+d37604e3baeed5c4f7d7f6220d9f6761a24f053a 2026-09-05T23:02:10-07:00 2026-09-05T23:02:10-07:00 CLAUDE.md: bring it up to this session, and trim three stale workarounds (#780)
+ed21de884f3adf3757b8bee922cc79b06f0c1f24 2026-09-05T22:10:48-07:00 2026-09-05T22:10:48-07:00 The scheduler's clock is a seam that can actually be replaced (#182) (#779)
+86f1cbf84b554b82eb122783deda198e9e444b28 2026-09-05T21:37:01-07:00 2026-09-05T21:37:01-07:00 The CLI was paying for a web server on every command (#173) (#777)
+e854e06c5ae159599a8cff21eb04fa40d347e9cb 2026-09-05T20:52:42-07:00 2026-09-05T20:52:42-07:00 A state cell can declare its own join: with { barrier: true } (#578) (#774)
+cc35db1f11c699b11c681887528da23901e33916 2026-09-05T19:47:08-07:00 2026-09-05T19:47:08-07:00 Run enumeration is the host's job, permanently (#761) (#773)
+4b9b53d77f47b989d9057a576acff68559cd09dd 2026-09-05T19:17:41-07:00 2026-09-05T19:17:41-07:00 Give the reassignment test a budget it can meet under load (#728) (#772)
+7645a663fc454eaa9e20a90f03d69bcb4b3a77ee 2026-09-05T18:30:31-07:00 2026-09-05T18:30:31-07:00 Stop the server and the sweeper the tests start (#770) (#771)
+75623efe2babb100417ac9e06d647ec619fb21f8 2026-09-05T16:56:40-07:00 2026-09-05T16:56:40-07:00 Make the two maps of the agentic surface agree (#756), and fix a test that measured the wrong VM (#769) (#768)
+3345e2a30bf7abff31a9b23d9de98c5a2b4ab329 2026-09-05T08:14:30-07:00 2026-09-05T08:14:30-07:00 CLAUDE.md: bring it up to 5.10.0, and delete four counts instead of updating them (#767)
+3a4074457ac1c09b8058f509645f6eb3f440e016 2026-09-05T00:12:23-07:00 2026-09-05T00:12:23-07:00 docs: the three v5.10.0 eval records (#766)
+d2c00c3f8b2c157341f99299486e44573543384d 2026-09-04T23:16:28-07:00 2026-09-04T23:16:28-07:00 fix: refuse an unknown extension at NodusRuntime construction (#167) (#765)
+a1d65c2c8450c14815bf549caabe579af473a460 2026-09-04T22:55:02-07:00 2026-09-04T22:55:02-07:00 release: 5.10.0 -- the boundary between a host and the code it runs (#764)
+6f948abead9824cbfeaced09693f484a3d9d5a48 2026-09-04T22:08:31-07:00 2026-09-04T22:08:31-07:00 feat: stage the SQLite store default for 6.0.0, and clear what blocked it (#174) (#763)
+3e467edaa340dd2adabb6d76028108545ff88602 2026-09-04T21:28:10-07:00 2026-09-04T21:28:10-07:00 release: publish nodus-container 0.1.0, and close the Tier-2 library cohort (#762)
+268a606a4b5cd53890c73146b1a133e443021207 2026-09-04T20:40:36-07:00 2026-09-04T20:40:36-07:00 docs: a capability policy governs invocation, not discovery (#756) (#760)
+d7df2e2e282219000a60b4b0e68a1a51d2e4787d 2026-09-04T20:08:38-07:00 2026-09-04T20:08:38-07:00 fix(server): nodus serve confines the code it is sent (#754) (#759)
+1a1929444dc3132d047bd268b1cb7ce887f0fa2e 2026-09-04T07:48:24-07:00 2026-09-04T07:48:24-07:00 feat: deliver an external event by event type, without a run id (#181) (#758)
+20f4baef72e1c70862251fbc6885c0f00b1497ed 2026-09-04T07:15:45-07:00 2026-09-04T07:15:45-07:00 feat: let a host choose which domain surfaces a runtime carries (#167) (#757)
+f8a5aa3ca121f9adbce15d63beafa199ee48b392 2026-09-04T06:35:21-07:00 2026-09-04T06:35:21-07:00 docs(security): complete the two-path divergence table, and pin it (#192) (#755)
+d5eb734aaadee4654d84b52d6c9795a3d74ada72 2026-09-03T23:27:53-07:00 2026-09-03T23:27:53-07:00 fix(vm): one answer to which VM is the root of this call (#751) (#753)
+02f4d1e8638dca87e45a79dfa1ff4dc06bcb95ba 2026-09-03T22:53:22-07:00 2026-09-03T22:53:22-07:00 fix(gate): --shapes species A filters sites, not whole groups (#736) (#752)
+98c5c3167b614e58dbc76ad797b777de8a197ecd 2026-09-03T22:23:59-07:00 2026-09-03T22:23:59-07:00 workflow: cleanup retires a run that never started (#734) (#750)
+e9d10696af159f30b5abc61a69ab2c2a5affc537 2026-09-03T21:48:54-07:00 2026-09-03T21:48:54-07:00 fix(fmt): a comment on a { line belongs to the brace it opened (#746) (#749)
+e9c9e248e9b8931ea842267023db53631378524c 2026-09-03T20:48:15-07:00 2026-09-03T20:48:15-07:00 fix(ci): one answer to which .nd files get format-checked, and a tracked hook (#741) (#748)
+6b1a7a6df158f71d6aa08d90b794d39191b978b5 2026-09-03T20:06:09-07:00 2026-09-03T20:06:09-07:00 fix(fmt): --keep-trailing applies to every statement, not just simple ones (#743) (#747)
+f9298607f340c8a5ddb32b21a906ae3d4b77f2b8 2026-09-03T19:13:12-07:00 2026-09-03T19:13:12-07:00 fix(fmt): indent a closure body for where the closure sits (#742) (#745)
+b5f59a21300e4c9d84236741b13115e9d180425a 2026-09-02T22:24:13-07:00 2026-09-02T22:24:13-07:00 fmt: the formatter has a fixed point again (#739) (#744)
+bacb8fb715d5dbba10e4be3de2ad8d0c4a79f40e 2026-09-02T20:48:56-07:00 2026-09-02T20:48:56-07:00 fmt: a comment stays where it was written (#737) (#740)
+31f89b0bbf08d9921195d56850b86e54897fb162 2026-09-02T19:00:25-07:00 2026-09-02T19:00:25-07:00 nodus-scheduler: schedules as pure functions, written in Nodus (#88) (#738)
+2a4bd96c30496de774a048bb3125680f5cd8f7b9 2026-09-02T18:03:45-07:00 2026-09-02T18:03:45-07:00 fix(workflow): a due schedule is only released by something that can resume it (#733) (#735)
+1f865ca1d953bc7e806bb1f70492c285499ac7e4 2026-09-02T17:05:04-07:00 2026-09-02T17:05:04-07:00 feat(ecosystem): nodus-container spec and scaffold, and the capability decision (#732)
+26255ac9be50c5b0e607bbbca38aa042acdfa44f 2026-09-02T16:36:36-07:00 2026-09-02T16:36:36-07:00 feat(runtime): std:runtime.capabilities() reports what a program may do (#87) (#731)
+1bbafeb8078fea2211ef1f042afb7f2756cddf5a 2026-09-02T15:57:08-07:00 2026-09-02T15:57:08-07:00 max_memory_mb: bound how much a run grows the process (#160) (#730)
+e520a09b1835b8cc1204b6fda1ebaa8d13b022cc 2026-09-02T14:07:14-07:00 2026-09-02T14:07:14-07:00 feat(workflow): a wait whose deadline resumes instead of failing (#176) (#729)
+8abd512de5f7267eeabf63fcf245089c5a14112e 2026-09-02T13:09:28-07:00 2026-09-02T13:09:28-07:00 fix(workflow): a persisted deadline means the same thing in every process (#725) (#727)
+cb9371625c482529b80b0a831fef7f671dc00841 2026-09-02T11:27:01-07:00 2026-09-02T11:27:01-07:00 workflow sweep: drive resumption without a server (#176) (#726)
+717acfce829ddefdd2e4308d4bde26d1be2e4e01 2026-09-02T10:18:26-07:00 2026-09-02T10:18:26-07:00 feat(workflow): migrate run records between store backends (#174) (#724)
+b53e8241b8f217f4b1c4dc1ddc632ab3d1d94c3f 2026-09-02T08:43:51-07:00 2026-09-02T08:43:51-07:00 fix(workflow): refuse reading a merge: cell without joining every contributor (#722) (#723)
+746527ccefd41e57a068c15dfbb8562d02836bc6 2026-09-01T23:49:30-07:00 2026-09-01T23:49:30-07:00 fix(runtime): the "spawned task never executed" warning reaches the CLI too (#675) (#721)
+aab51e514eee10e4c3cf519dae11da4e6f6b3974 2026-09-01T23:01:58-07:00 2026-09-01T23:01:58-07:00 feat(gate): --shapes detects a vocabulary before it drifts, not after (#685) (#720)
+80c0690daa9b3222646f1fab8430c5751eaed11c 2026-09-01T22:21:12-07:00 2026-09-01T22:21:12-07:00 feat(runtime): spawn() accepts a function; fix(parser): match is usable as a name (#719)
+2c446133e68727576c9397312d41721fe96015f5 2026-09-01T21:07:19-07:00 2026-09-01T21:07:19-07:00 docs: record what reviewing the second seven governance documents found (#715) (#716)
+d0a25a5e85a2079eee9610cec39dc06ef2b7b451 2026-09-01T20:53:32-07:00 2026-09-01T20:53:32-07:00 docs: review the seven governance documents still stamped Version 3.0.2 (#715)
+d1fd22f22c83fa5b22b1875f7414cef8ffe085af 2026-09-01T19:50:54-07:00 2026-09-01T19:50:54-07:00 docs: record what reviewing the seven governance documents found (#713) (#714)
+e864fe39bd0e27a29ed460ad1421e0b12a298366 2026-09-01T19:40:14-07:00 2026-09-01T19:40:14-07:00 docs: review the seven unverified governance documents, and fix what they got wrong (#713)
+7389092e9ea94ec941e323d9b19dcd32aee27912 2026-09-01T06:39:50-07:00 2026-09-01T06:39:50-07:00 docs: correct the SCHED-001 entry, and re-derive CLAUDE.md's stale counts (#712)
+6b328acd33a40e3cc590eb6819d0fa34201e5b5c 2026-09-01T06:20:19-07:00 2026-09-01T06:20:19-07:00 docs: resolve the 2026-05-29 marker, per file rather than uniformly (#710)
+b50fbff3d2304e7c1cba9550aee5b60d592ccfeb 2026-09-01T06:09:44-07:00 2026-09-01T06:09:44-07:00 test: give the cross-module CLI harness time-limit headroom (#711)
+543b95c670ce37f11f2cdbae605d31ced074a937 2026-08-31T22:36:35-07:00 2026-08-31T22:36:35-07:00 docs: the three v5.9.0 eval records (#709)
+ea9af85f8ba327525c2dc83b31527b9a134e7a85 2026-08-31T21:04:22-07:00 2026-08-31T21:04:22-07:00 release: 5.9.0 -- three ways a program could be silently wrong (#708)
+9aa5e72450bc8313f173ebdef8dc22e490548b50 2026-08-31T19:39:38-07:00 2026-08-31T19:39:38-07:00 #704: key the bytecode cache on content, not only on the clock (#707)
+732b52183f7a50b99fa2fe317f9cdfb747c2d738 2026-08-30T21:54:51-07:00 2026-08-30T21:54:51-07:00 tests: one issue per file, so the gate stops running 28 tests twice (#706)
+6cdaeca553f291a349b7db9b20e076a606e1d42c 2026-08-30T21:28:43-07:00 2026-08-30T21:28:43-07:00 #702: recover ~9.6x on PyPy by moving five constants off the VM instance (#705)
+8b5d0279a4e9719a1b933f015a2331427e8a44c0 2026-08-30T20:33:50-07:00 2026-08-30T20:33:50-07:00 tests: close the handle in _run_demo_workflow (#701) (#703)
+dee3cb5c9e4894075618bd5850dec20ac208cd7f 2026-08-30T18:20:23-07:00 2026-08-30T18:20:23-07:00 #170: binary file I/O, and two guards over the filesystem builtin surface (#700)
+2e25a686c9717d9005e5f566160cb00581626379 2026-08-30T17:40:19-07:00 2026-08-30T17:40:19-07:00 CLAUDE.md: the first checked exception to "the cache is always one of the paths" (#699)
+43710fe58af7f8ed1d3dee598673f32df0517704 2026-08-30T17:22:28-07:00 2026-08-30T17:22:28-07:00 #696: a closure returned from a module runs against its own chunk (#698)
+8603247831f094ae3711bf537a568026d0a0393e 2026-08-30T16:38:54-07:00 2026-08-30T16:38:54-07:00 #412 phase 4: a semantic spec for all 49 opcodes, and a gate that requires one (#697)
+eeb8ac76c1f0843df15790ff06009eaa41dfecd3 2026-08-30T15:25:56-07:00 2026-08-30T15:25:56-07:00 #691: run a closure against the chunk it was compiled from (#695)
+628c32fdc443079927a4d54e101178d38c0d539e 2026-08-30T14:16:48-07:00 2026-08-30T14:16:48-07:00 docs: trim CLAUDE.md, move companion detail to its own file (#694)
+4f239c6bb3dcfb828459ecb891f6c8fa29c97a38 2026-08-30T13:49:21-07:00 2026-08-30T13:49:21-07:00 publish nodus-workflow-ai 0.1.0, and fix the register that hid two packages (#693)
+e0c221869fbf2560ee72d723e5f5de2529f34f22 2026-08-30T13:18:59-07:00 2026-08-30T13:18:59-07:00 evals: the three 5.8.0 documents (#692)
+a09d046f855d69813db05692117070abdb396bd3 2026-08-30T12:46:00-07:00 2026-08-30T12:46:00-07:00 release: 5.8.0 -- work already in motion can be stopped, and a bad result retried (#690)
+4576c47f4ddfe3d9f64b6de3e3fa9f6436d172dc 2026-08-30T11:54:55-07:00 2026-08-30T11:54:55-07:00 #412 phase 3: stack discipline, and one thing that cannot be checked statically (#689)
+5e2aaaca8a7535ddb0a0799622df5e9a3908371b 2026-08-30T11:03:42-07:00 2026-08-30T11:03:42-07:00 feat: retry.until, and a documented plan-then-act handoff (#466, #465) (#688)
+498770acb8dfa4d7da11719a29fe7cd4691e9ac5 2026-08-30T10:25:06-07:00 2026-08-30T10:25:06-07:00 tools: register an unpublished companion's nodus-lang floor before it ships (#93) (#687)
+54526ce2447aedcf154f72eeaca179d699c524bc 2026-08-30T09:32:35-07:00 2026-08-30T09:32:35-07:00 fix: a runtime-built graph can name its steps, and its results stop being dropped (#679) (#686)
+0bf93ded5e1ea9d44a514abba4f9a5148e39257d 2026-08-30T01:52:42-07:00 2026-08-30T01:52:42-07:00 fix: a named import of a builtin name is refused, not silently ignored (#680) (#684)
+24776e3ce94a61882e7fed7960a56f869d5cfbbf 2026-08-30T01:19:28-07:00 2026-08-30T01:19:28-07:00 feat: cancelling a run stops dispatch and unwinds what is in flight (#395 section 7.1) (#683)
+db49bb2f966086ee765ceda2daac35433eb0855b 2026-08-30T00:47:26-07:00 2026-08-30T00:47:26-07:00 feat: a workflow run can be cancelled (#395 section 7) (#682)
+0767da301b9c35822fbe9594a788c97a73ed783e 2026-08-30T00:00:57-07:00 2026-08-30T00:00:57-07:00 feat: cancel(t) and wait(t) — a task can be stopped, and its outcome asked for (#395, #157) (#681)
+962d9ecff0c6adda2de1ffb2fcc1dde012222864 2026-08-29T23:04:02-07:00 2026-08-29T23:04:02-07:00 design: generated plans -- the contract, not the package (#93) (#678)
+22ecf17cfa86d1326b2719b8ffcc57649f278003 2026-08-29T22:51:38-07:00 2026-08-29T22:51:38-07:00 docs: resume() already propagates -- correct D6's argument, and write the path down (#677)
+f06e054934e1c64a9e2a4c4b1cb32fde259d709a 2026-08-29T22:31:34-07:00 2026-08-29T22:31:34-07:00 feat: nodus_gate --invariants -- the invariant-to-test ledger is checked, not asserted (#179) (#676)
+eb4f5c5b5d0eedd31e135ce2fa8759f1063a39de 2026-08-29T22:12:46-07:00 2026-08-29T22:12:46-07:00 design: one task handle, two verbs -- the joint decision for #157 and #395 (#674)
+73402132cc68a9b709faee5b881a33ec69395cde 2026-08-29T21:58:10-07:00 2026-08-29T21:58:10-07:00 fix: a function assigning a module-top-level `let` now updates it (#671) (#673)
+4e8f528fa93b6f4507b504e2ddd4f025d3609803 2026-08-29T21:16:14-07:00 2026-08-29T21:16:14-07:00 docs: the skill's rule 1 was one scope too wide -- upvalue mutation works (#672)
+69cd15cb201352295ac5e5a5fe24b1139449de19 2026-08-29T20:35:18-07:00 2026-08-29T20:35:18-07:00 docs: state the worker-pool model, and correct a failure-model section that described a runtime we do not have (#670)
+314c7ddaa82b66f503177b4130697095ea6389de 2026-08-29T20:08:26-07:00 2026-08-29T20:08:26-07:00 design: cancellation proposal for #395, and the two questions already answered (#669)
+5fab54eee65733b5b29a2321b8255926244c7895 2026-08-29T19:36:25-07:00 2026-08-29T19:36:25-07:00 feat: per-opcode semantic spec for the control-flow and frame opcodes (#412 phase 2) (#668)
+b8ede71bb2d0f222a5eb16e44ed03d8fd65dae01 2026-08-29T19:23:01-07:00 2026-08-29T19:23:01-07:00 fix: name the declaration in an undefined extern's error, and stop a flake lying (#667)
+0883f8343ffcddff723242071cd2f7f9eb3b0ca0 2026-08-29T18:49:47-07:00 2026-08-29T18:49:47-07:00 CLAUDE.md: refresh what 5.7.x changed, and cut four releases of prose to a table (#666)
+5d0a4f16da372bedeae732bf5aa8bc1f66eae4ef 2026-08-29T18:03:06-07:00 2026-08-29T18:03:06-07:00 stage 6: downstream sweep for 5.7.1 (#665)
+949bea2dbb1cabf474f9a1c4d9b94c61530ae98e 2026-08-29T14:51:33-07:00 2026-08-29T14:51:33-07:00 release: 5.7.1 -- a step body may read its dependencies again (#663)
+5ea926da0a94ed43197c371d9ade8f674afbdd85 2026-08-29T13:51:37-07:00 2026-08-29T13:51:37-07:00 release: 5.7.0 (#661)
+da2eff71273ba32dfbf807994cf6a2b295952416 2026-08-29T13:00:29-07:00 2026-08-29T13:00:29-07:00 consumers: nodus-vscode 0.1.5 is live, flag cleared (#660)
+aef19d4040b6c45c0f78d6c3bd292ce0c890abcd 2026-08-29T12:34:04-07:00 2026-08-29T12:34:04-07:00 compensation: a declared undo path for work that already succeeded (#577) (#659)
+e4581915da5ca381e903475b08a45308b1219091 2026-08-29T11:58:14-07:00 2026-08-29T11:58:14-07:00 fmt: stop corrupting mapped steps and goal budgets, and check fields not nodes (#658)
+37d6ed91b97b2dbdba6e8472ea7d5b7fff7e60ff 2026-08-29T11:19:58-07:00 2026-08-29T11:19:58-07:00 goal: a pass that ended failed no longer satisfies until (#642) (#654)
+477de2f187e9e53e685989e2da345ec229236608 2026-08-29T10:34:10-07:00 2026-08-29T10:34:10-07:00 opcode census: measure what the frozen instruction set actually executes (#653)
+32c88e436f0f54be8f5df5bb0e506cddc7e75a9a 2026-08-29T10:01:50-07:00 2026-08-29T10:01:50-07:00 workflow_wait: declare the shape of the payload a resume must deliver (#472) (#652)
+f833110e16d33c0b7f8434700d63a4e299042814 2026-08-29T09:24:58-07:00 2026-08-29T09:24:58-07:00 resume: state the determinism boundary, and fix the invariant that got it wrong (#651)
+45571829a05ba90e4cb13f3ea2dd7b666601deaf 2026-08-29T09:03:38-07:00 2026-08-29T09:03:38-07:00 extern: let a program declare the host functions it requires (#489) (#650)
+e988872a31315ea7d212570048ddd9c85dcd59fb 2026-08-29T08:09:05-07:00 2026-08-29T08:09:05-07:00 register_function: give the host surface the contract std:tool already had (#649)
+d365239e70dc0e1936b9034204e4694d11cd7400 2026-08-29T00:34:38-07:00 2026-08-29T00:34:38-07:00 completion: execute the generated scripts for all four shells, not just bash (#648)
+468c6299cd8121c7f8dd0a0dd9e275c77c273aec 2026-08-28T23:55:34-07:00 2026-08-28T23:55:34-07:00 default runner: honour the store-backend environment the server already read (#647)
+88829c52df02b0a69aa131ad36ba403814325fa8 2026-08-28T23:17:31-07:00 2026-08-28T23:17:31-07:00 fairness tests: give the harness its own deadline, so they measure the scheduler (#646)
+287c1e94ad45f18ab96bd14c57cdbeb4b382f934 2026-08-28T22:25:06-07:00 2026-08-28T22:25:06-07:00 source_drift: check the resuming module too, and compare at the flow (#645)
+c78e1e851f3e17f99b05adcbaba7ef7c1eed5597 2026-08-28T21:17:07-07:00 2026-08-28T21:17:07-07:00 runbook: say which work survives a crash, and that host functions are unsandboxed (#644)
+89498e1579aac55ed3604c27d71a5ddbc7427779 2026-08-28T20:21:55-07:00 2026-08-28T20:21:55-07:00 compensation: turn D7 into a buildable spec, and fix what verifying it exposed (#643)
+564269e2a128f0c537395fc6ee031dac8f44b5c3 2026-08-28T19:23:52-07:00 2026-08-28T19:23:52-07:00 CLAUDE.md: record what 5.6.0 taught, and cut what said it six times (#641)
+cf11b541e0fa313410906eadbff3b51f50805dba 2026-08-28T06:34:15-07:00 2026-08-28T06:34:15-07:00 stage 6: nodus-vscode 0.1.4 is live, flag cleared (#640)
+52a2014de919d7f4e373bc252a5ea4219ffcb16e 2026-08-28T06:25:03-07:00 2026-08-28T06:25:03-07:00 Stage 5 and Stage 6 for v5.6.0 (#639)
+b6ad3c5cc050ec0171a3fb1d75c872b194c948fc 2026-08-28T05:59:17-07:00 2026-08-28T05:59:17-07:00 Gate 10 for v5.6.0, and make the wrong-tree trap a check (#638)
+32a49ba284150d6d13034da1312f8b3be6557a39 2026-08-27T23:23:47-07:00 2026-08-27T23:23:47-07:00 release: date 5.6.0 to 2026-08-28 (#637)
+56c02de29f8b114aabe3a32224be230be6e3b405 2026-08-27T22:57:32-07:00 2026-08-27T22:57:32-07:00 release: 5.6.0 -- workflows declare what they used to only imply (#636)
+1077449fe682fb5fd8867e244108037eac532060 2026-08-27T22:09:14-07:00 2026-08-27T22:09:14-07:00 #480 follow-up: name `each` as a keyword, and check the list both ways (#635)
+8d030c95e234b96d3968001135900d8797b39934 2026-08-27T21:40:40-07:00 2026-08-27T21:40:40-07:00 #632: RuntimeService.close() waits for its sweeper, instead of only asking (#634)
+95bf03d51008bbcb08cc4a44c0ff313fa191f508 2026-08-27T20:23:28-07:00 2026-08-27T20:23:28-07:00 docs: correct the known-flaky-tests entry, which sent triage the wrong way (#633)
+08c82e447862c0918434ede002f06b7c8c45cc89 2026-08-27T19:28:56-07:00 2026-08-27T19:28:56-07:00 Consolidate duplicate subsections in CHANGELOG [Unreleased] (#630)
+f5a87c61ba33c12e8a5ef30e740a22cadb4ca836 2026-08-27T06:54:55-07:00 2026-08-27T06:54:55-07:00 #480: a workflow step can map over a list (#628)
+012a80d36864be25cfd54d2249ea57c6fbbbcb9c 2026-08-26T23:12:52-07:00 2026-08-26T23:12:52-07:00 #479: a workflow step can declare its output type (#627)
+711a8909311e0450c8a36aa33fa490c1368534a5 2026-08-26T22:37:34-07:00 2026-08-26T22:37:34-07:00 #624: the std:tool guide taught the wrong handler shape (#626)
+f100d5705abba8ad2b0008db80386571f8b30b5d 2026-08-26T22:07:21-07:00 2026-08-26T22:07:21-07:00 #479: tool.register refuses a handler it could never invoke (#625)
+d18fc606810de96e86214e1f1024fdad96ac55fb 2026-08-26T20:44:13-07:00 2026-08-26T20:44:13-07:00 #488: a goal can be bounded by what it spends (#623)
+0eca34ea9eb0610e0c39e96713dc4621ad7c735b 2026-08-26T19:50:56-07:00 2026-08-26T19:50:56-07:00 #481: workflows and goals take parameters (#622)
+94f59ba1f4333a7c7f248d71f751d740a3b2e80a 2026-08-26T19:27:25-07:00 2026-08-26T19:27:25-07:00 #612: the store tests patched the process-global os.replace, so any concurrent rename broke them (#621)
+1693055931a952d207b2d9694ba9ce821e194acc 2026-08-26T19:05:12-07:00 2026-08-26T19:05:12-07:00 process: milestones are not used -- all eleven closed, and the docs that said otherwise (#620)
+1b26716c6aa78cfbe3ffa443a2325b0bcf3fe40e 2026-08-26T17:01:18-07:00 2026-08-26T17:01:18-07:00 #616: a capability policy was bypassable by writing the async form, and seven builtins were shadowable (#619)
+491067855135a19fe56d1e11b0745739a91ad0be 2026-08-26T14:52:59-07:00 2026-08-26T14:52:59-07:00 #474: D1 decided -- the positioning clause is "for building agentic hosts" (#618)
+929b43e9b0f69ab41c96615c3ac35c0c6c8eb065 2026-08-26T14:38:55-07:00 2026-08-26T14:38:55-07:00 #491: document the agent host boundary, and put register_agent on the runtime (#617)
+faf113d9dd193d8a473a8b8d67710a9fe825926e 2026-08-26T11:48:35-07:00 2026-08-26T11:48:35-07:00 #609: an unrecognised type name is reported, and `map`, `record` and `nil` become spellable (#615)
+a866c34d65c72ad7120e7edf0cb30dadaa80ee51 2026-08-26T11:14:50-07:00 2026-08-26T11:14:50-07:00 #477: the A2A wire adapter is published, and renaming the distribution was not the fix (#614)
+5b34c13c54e811e201db03c7f3f238a2a4f8bf69 2026-08-26T10:34:31-07:00 2026-08-26T10:34:31-07:00 packages: re-verify the whole picture against the live index, and correct four claims (#613)
+4aea13e793984b2abad920142439e31ad96ba421 2026-08-26T09:45:45-07:00 2026-08-26T09:45:45-07:00 #483: the standalone nodus-workflow package is nodus-flow, and the rule that prevents the third one (#611)
+2a4af6c4ec95acc1444e950bdbe8b4bac373dd25 2026-08-26T02:25:25-07:00 2026-08-26T02:25:25-07:00 workflow DSL: decide the eight open design questions, and fix what verifying them exposed (#610)
+2293e89a300ad3c62204434bab6071ce3b5cbb87 2026-08-26T01:41:40-07:00 2026-08-26T01:41:40-07:00 release: 5.5.0 eval documents and the Stage 6 consumer republish (#608)
+8e6509f0fdc585fd34077f242a917c5da3189bd8 2026-08-26T01:11:04-07:00 2026-08-26T01:11:04-07:00 release: 5.5.0 -- the language tells the truth to the tools that read it (#607)
+540d7e4e1731c9d26dab4f39039716ad8a93d0c2 2026-08-26T00:34:39-07:00 2026-08-26T00:34:39-07:00 #605: an installed nodus-lang can tell an agent where its own docs are (#606)
+07960e5643abec9546a59b17299d33ac2a2e968a 2026-08-25T23:49:35-07:00 2026-08-25T23:49:35-07:00 #602: diagnostics stop flagging correct code, and start flagging six typos (#604)
+4f5d7ca230018260357b05232160563b619205a5 2026-08-25T23:24:10-07:00 2026-08-25T23:24:10-07:00 #598: one import resolver, so the editor and the runtime agree (#603)
+c8d8a23767720ac75d67b325ac85627b5f4e9900 2026-08-25T23:08:21-07:00 2026-08-25T23:08:21-07:00 #597: the editor sees inside a step body (#601)
+6b62d6519d3fff076c6cd5331c6587d2de3c6d31 2026-08-25T22:41:40-07:00 2026-08-25T22:41:40-07:00 nodus_gate --shapes: the recurring bug shape, reported when it lands (#599)
+808b18158afab9d5ef9404cffe075df470ed1549 2026-08-25T22:32:21-07:00 2026-08-25T22:32:21-07:00 #596: a step's timeout_ms bounds an action agent handler, which it did not (#600)
+c87eb50602b0b397fe4ec7cd6e82fc1b5f27ee81 2026-08-25T20:13:10-07:00 2026-08-25T20:13:10-07:00 #585: both halves of a run relocate together, and the Floor follows them (#593)
+0ad742653149bfc8d74212cd65e3fec11ef5196d 2026-08-25T18:54:31-07:00 2026-08-25T18:54:31-07:00 #591: stop every thread a server test starts, before removing its directory (#594)
+769c0bfe5f7e0e50df38c02011dcd746ece67147 2026-08-25T17:46:37-07:00 2026-08-25T17:46:37-07:00 docs: #584 joins the recurring-shape table, and names a variant of it (#592)
+48bb5197e885c81a89464534258e65e943bddb90 2026-08-25T17:22:30-07:00 2026-08-25T17:22:30-07:00 #584: a graph response names the graph this request produced, or none (#590)
+c3da5e0e554d004c54ce704c260cae5113154ed9 2026-08-25T16:48:32-07:00 2026-08-25T16:48:32-07:00 docs: #394 joins the recurring-shape table — plus the #452 filter that caught it (#589)
+ae8c450667702c48af83fb83c14c209beb96aa72 2026-08-25T16:17:05-07:00 2026-08-25T16:17:05-07:00 #394: a step body runs only when the graph runner starts it (#588)
+09ca34a4e696052c01b60c748726e6b79e90e537 2026-08-25T15:15:03-07:00 2026-08-25T15:15:03-07:00 docs: a commit body that says "not fixed" still closes the issue (#587)
+848f87b0c837affc9de41d9bd802e23f4a4953d2 2026-08-25T15:02:31-07:00 2026-08-25T15:02:31-07:00 housekeeping: correct the prose the 5.4.0 cycle left behind, and file two findings (#586)
+6fb1b43b78f05061e0b6c4412e65378398eb9042 2026-08-25T14:05:38-07:00 2026-08-25T14:05:38-07:00 release: 5.4.0 eval documents and the Stage 6 consumer republish (#583)
+3649c2a97f3eabc76f2aa4dd9031bedc73bcac4c 2026-08-25T13:33:50-07:00 2026-08-25T13:33:50-07:00 release: 5.4.0 -- a resume that tells the truth, an inspection that costs nothing (#582)
+a1153145a3f51eb46785fe392e8b86c759b000f6 2026-08-25T13:07:17-07:00 2026-08-25T13:07:17-07:00 #402/#334: channel backpressure, and the recurring timing flakes hardened (#581)
+42da6c73a04e8b74b4f8235424708e47931770fd 2026-08-25T11:18:31-07:00 2026-08-25T11:18:31-07:00 #415: try/finally needs no catch (#580)
+4104210e5688d688987ed660cb0e6d5732015900 2026-08-25T10:49:41-07:00 2026-08-25T10:49:41-07:00 #498: a persist failure names the workflow, the place, and the remedy (#579)
+cda47c73fe8550abe0166d8c7ecafeb5391a5bcc 2026-08-25T10:38:56-07:00 2026-08-25T10:38:56-07:00 #475: allow_failure -- a step the run tolerates failing (#576)
+2d689400b71227423c4ce4336e4c7ca5e7361759 2026-08-25T10:17:51-07:00 2026-08-25T10:17:51-07:00 #401: static analysis enters workflow step bodies (#575)
+bd77cff17553dfc62caf819ac3cc1fae13030f21 2026-08-25T10:07:43-07:00 2026-08-25T10:07:43-07:00 #416: diagnose uncapturable top-level block locals instead of lying (#574)
+b8cb7736008a92271385a0192f342e49fd95eafc 2026-08-25T09:45:57-07:00 2026-08-25T09:45:57-07:00 #452: test_task_yield no longer fails on other tests' garbage (#573)
+51131360bc93b51086be3182c1521146b6f3a20e 2026-08-25T09:34:53-07:00 2026-08-25T09:34:53-07:00 #562: the closed-issues gate binds a marker only when it is a comment (#572)
+a49816a1c5b224dc88d55ce5477eb162887513fd 2026-08-25T09:23:18-07:00 2026-08-25T09:23:18-07:00 #457: a reused loader refuses different source under one module name (#571)
+59fcabfaadd3aac0db26d0dd63273806334670a9 2026-08-25T09:11:29-07:00 2026-08-25T09:11:29-07:00 #500: refuse a goal whose workflow only checkpoints on success (#570)
+dea2873192e06cb3f4250f3d47c04d0474441f57 2026-08-25T08:57:36-07:00 2026-08-25T08:57:36-07:00 #499: source persistence is disclosed, bounded, and controllable (#569)
+cae37c6ac3cd0ef46d7bfea302a94ef6a8183a2d 2026-08-25T08:41:31-07:00 2026-08-25T08:41:31-07:00 #501: a nested run knows where it came from, and cleanup follows the link (#568)
+f6e44e7e0191fccbd4c56ef80de1d01b9feed366 2026-08-25T08:26:31-07:00 2026-08-25T08:26:31-07:00 #476: the two halves of a run share a lifecycle (#567)
+71a5c82d5fa6bda2e12c5422a06619261de98af0 2026-08-25T02:14:07-07:00 2026-08-25T02:14:07-07:00 #400/#558: nodus graph plans without executing the file it inspects (#566)
+a00893d55e5399ee183c4cb958d217307ad1a2dd 2026-08-25T01:47:35-07:00 2026-08-25T01:47:35-07:00 #482: refuse a checkpoint resume of a genuinely waiting run (#565)
+f6a1471d216e99a4cce4c036ec9e4f2edf1a6dca 2026-08-25T01:27:04-07:00 2026-08-25T01:27:04-07:00 #486: mid-step checkpoint resume no longer double-counts folded state (#564)
+e3c33ae19fd24c87d147dfb788e7c096494dcdc2 2026-08-25T01:10:01-07:00 2026-08-25T01:10:01-07:00 #470/#497: a rebuilt graph must be the planned shape, and both source rules say so (#563)
+23d4133ccd9bf823e114f425cbcc11082c865c1f 2026-08-25T00:40:11-07:00 2026-08-25T00:40:11-07:00 #545: record equality becomes structural at 6.0.0; the divergence warns now (#561)
+ead900e8b3172a8a6c3618ffad847b495c354d42 2026-08-24T23:43:12-07:00 2026-08-24T23:43:12-07:00 release: 5.3.0 eval documents and the Stage 6 consumer republish (#560)
+62af1beb88687941d0f0d99467e127495e349d68 2026-08-24T23:15:11-07:00 2026-08-24T23:15:11-07:00 release: 5.3.0 (#559)
+450b1edd214e44f3f95f1dc975aee00c8fdb3a9c 2026-08-24T22:52:43-07:00 2026-08-24T22:52:43-07:00 workflow: a conditional edge says so, in the plan and the diagram (#471, #537) (#557)
+8c27f61c45ad29ef4b4378cbf89c4903fdf26c00 2026-08-24T22:20:35-07:00 2026-08-24T22:20:35-07:00 runtime: allowed_paths gains a write dimension (#467) (#556)
+78f59ef4df46cd395d467a2370aca7655a677d56 2026-08-24T21:51:39-07:00 2026-08-24T21:51:39-07:00 runtime: enforce the capability every syscall already declared (#478) (#555)
+f02537d1b3360245876c0184990df3f8db206f73 2026-08-24T21:35:27-07:00 2026-08-24T21:35:27-07:00 runtime: a deny-everything policy now denies the surfaces it never saw (#473) (#554)
+414da2c6ded654cd0cb69c9d86f059f0dcedb951 2026-08-24T20:55:42-07:00 2026-08-24T20:55:42-07:00 workflow: an unhonoured worker: declaration no longer runs silently (#492) (#553)
+4dc909038738b4a8433d75df04c383f136f83a3e 2026-08-24T20:40:42-07:00 2026-08-24T20:40:42-07:00 tooling: a nodus.toml declaration binds or is refused (#490) (#552)
+6354b4225daad8b5d22083d9a6dfed3ad4f7e20f 2026-08-24T20:32:47-07:00 2026-08-24T20:32:47-07:00 docs: state that records compare by identity, not by value (#545) (#551)
+3f1d3bb5a7c801ef189126d957afa70e29bb7f2d 2026-08-24T19:49:14-07:00 2026-08-24T19:49:14-07:00 docs(guide): correct §5's two wrong claims about a failed step (#503) (#550)
+2dc74d2161063dc72d4a141bc7d8f81a89c2c0c1 2026-08-24T05:33:49-07:00 2026-08-24T05:33:49-07:00 docs(evals): v5.2.0 Gate 10, Stage 5 and Stage 6 records (#549)
+90eea2f13a6c847f4dd0edc37720e495be291968 2026-08-24T05:10:49-07:00 2026-08-24T05:10:49-07:00 release: 5.2.0 (#548)
+6d7177bb3a103f63c821e22c5d40c2369ea52560 2026-08-23T15:34:51-07:00 2026-08-23T15:34:51-07:00 workflow: ship merge: "union", and file the record-equality gap it exposed (#485, #545) (#546)
+4cd030567689316b735f0ad59c88f68e95bc268a 2026-08-23T14:11:39-07:00 2026-08-23T14:11:39-07:00 workflow: warn only when a concurrent write actually lost something (#485 step 4) (#544)
+6a9f7d01b145db8658f2116fb1859dd7ec4ef814 2026-08-23T13:26:23-07:00 2026-08-23T13:26:23-07:00 workflow: fold policies for concurrent state writes (#485 step 3) (#543)
+184d1ce806ebafcc98461d466942cc635ed1c4a9 2026-08-23T10:47:40-07:00 2026-08-23T10:47:40-07:00 workflow: record a step's state writes per step (#485 step 2) (#542)
+c3f382b4ce9135ba781bdaf46118e7e0b700048d 2026-08-23T00:40:06-07:00 2026-08-23T00:40:06-07:00 perf: stop retaining a VM event per call and return (#522) (#541)
+e9e86d3f0333a337545d25f8cb7100b5122a7987 2026-08-23T00:04:04-07:00 2026-08-23T00:04:04-07:00 gate: the dependent-suite check now says what to look at when it goes red (#528) (#540)
+c5134532b3e72712254928af15e8828354a0afe5 2026-08-22T23:40:31-07:00 2026-08-22T23:40:31-07:00 gate: add --versions, so prose that quotes the version files is checked (#539)
+debe8b28741afdd6fb5e8ba941bb9bf44ff8656b 2026-08-22T23:00:20-07:00 2026-08-22T23:00:20-07:00 docs: log the three known limits from #534 as issues #535-#537 (#538)
+65c11c9f349624147ebb7c760b48e672b8abff46 2026-08-22T22:21:03-07:00 2026-08-22T22:21:03-07:00 cli: make the command surface data, and add graph show / doctor / completion (#534)
+8aa1ffa63f699ee6477cb69c1445c00e9a0146c9 2026-08-22T11:10:06-07:00 2026-08-22T11:10:06-07:00 docs(design): outcome ambiguity — the fourth v5 design note (#531)
+f7ab7ffebae440a12358f4c167ff902a67c99561 2026-08-20T07:29:39-07:00 2026-08-20T07:29:39-07:00 docs(CLAUDE.md): capture the 5.1.0 cycle, and stop restating what a tool prints (#530)
+b235265d3f7be2d84197d5a48be8249071faf71a 2026-08-20T06:28:19-07:00 2026-08-20T06:28:19-07:00 release: the three v5.1.0 eval documents, and a real drift checker (#529)
+4d0cd6aae6ebda843cb3581caf4e97180d7d2aea 2026-08-20T05:54:04-07:00 2026-08-20T05:54:04-07:00 release: correct the 5.1.0 date to 2026-08-20 (#527)
+64ac6c4bda704bd4e75cc8719affedcdb6434a49 2026-08-19T23:51:40-07:00 2026-08-19T23:51:40-07:00 docs: the status vocabulary is seven values, not five (pre-tag correction) (#526)
+03bc89efddf626ad8e70d4e855a2de001e081142 2026-08-19T23:25:50-07:00 2026-08-19T23:25:50-07:00 release: 5.1.0 -- guards, join policies and state declarations at the join (#525)
+85b06869d0c8766ee1b8d1a9ecf3c929bda38dfc 2026-08-19T23:05:31-07:00 2026-08-19T23:05:31-07:00 fix(embedding): run_source runs the source it is given (#521) (#524)
+bd5c8203d9444639653411219eb5f8c03ddf4753 2026-08-19T22:42:25-07:00 2026-08-19T22:42:25-07:00 docs: the ~23x PyPy figure is the arithmetic loop, not the compiler workload (#523)
+cbc02bf4a3a567a5c50aa63da17c61e65c909591 2026-08-19T22:05:07-07:00 2026-08-19T22:05:07-07:00 fix(workflow): compound assignment reaches state (#518) (#520)
+c2d2bfc2c8d2b53f32a534c91665a7f60d108078 2026-08-19T21:28:56-07:00 2026-08-19T21:28:56-07:00 fix(workflow): close SQLite cursors instead of relying on refcounting (#516) (#519)
+6015619834b1364d48ad49d39d2b86c431e281ec 2026-08-19T19:36:47-07:00 2026-08-19T19:36:47-07:00 docs: re-measure runtime throughput, and record the PyPy result (#517)
+34ffe644bd0c23facf42b77b3a9ce172f13b2319 2026-08-19T19:05:58-07:00 2026-08-19T19:05:58-07:00 feat(workflow): declare how a state cell merges and whether it is durable (D6) (#515)
+8f784905a6aff68599aa88ede38ea945279ced6c 2026-08-19T18:29:37-07:00 2026-08-19T18:29:37-07:00 refactor(compiler): one answer to "does this statement declare a flow name" (#514)
+6aa13f33dedc81eaec94b132586a54138445e468 2026-08-19T18:06:17-07:00 2026-08-19T18:06:17-07:00 fix(compiler): bind the name a `goal ... over ...` declares (#487) (#513)
+4e7c4f0d1f16ebf03683209e77cfee7dc9727d4a 2026-08-19T17:47:11-07:00 2026-08-19T17:47:11-07:00 feat(workflow): report concurrent writes to one state key (#485) (#512)
+a0967fdda006006221c4f49c017cf4371d2e83b1 2026-08-19T17:31:27-07:00 2026-08-19T17:31:27-07:00 fix(scheduler): unwind a timed-out step through its finally blocks (#502) (#511)
+39f0a431670c3fffb867a46c6c80c8c497564a8a 2026-08-19T16:51:40-07:00 2026-08-19T16:51:40-07:00 chore(gate): both consumers republished and back in step (#510)
+983c82b8103854428b9a0806317fb8a25ba6ed94 2026-08-19T16:16:28-07:00 2026-08-19T16:16:28-07:00 feat(gate): report non-PyPI consumers a release has left behind (Gate 3c) (#509)
+1657548c7b77f5c042eb3b07c351119119a56fc7 2026-08-19T16:04:52-07:00 2026-08-19T16:04:52-07:00 docs: state the bootstrapping goal where people actually read (#508)
+469d29a4859bf9962094fc9d2f90e8dcb3769b99 2026-08-19T15:33:42-07:00 2026-08-19T15:33:42-07:00 feat(workflow): add a step guard — step ship after review when reached("approved") (#507)
+2bab08644d61ce7e94306d5256598e4aa13a1c0f 2026-08-19T14:20:06-07:00 2026-08-19T14:20:06-07:00 feat(workflow): let a step declare which dependency outcomes satisfy its join (#506)
+7e2147eca13a70b927a29d694f9d08f9a6a16009 2026-08-19T13:33:49-07:00 2026-08-19T13:33:49-07:00 fix(embedding): pin resume to the source the run was planned against (#469) (#505)
+b48f5016fb57b6f461b155ce1af1bb08992d02a0 2026-08-19T12:46:39-07:00 2026-08-19T12:46:39-07:00 fix(workflow): drain the run on failure, and report a status for every task (#504)
+b633aef716359a81cc34ee1454c07dc7cda690d6 2026-08-18T23:50:10-07:00 2026-08-18T23:50:10-07:00 docs(governance): synthesise the 17-system research corpus (#495)
+c7e65906bb9ab9917b544b75d3dcbc0dc115730a 2026-08-18T23:49:47-07:00 2026-08-18T23:49:47-07:00 docs(ledger): resolve Audit 03 F1 — right conclusion, wrong artifact (#484)
+1969e26502762dff622701b229b62f79f857eb18 2026-08-17T21:24:02-07:00 2026-08-17T21:24:02-07:00 docs: bring CLAUDE.md current with 5.0.4 (#464)
+c4211a3e45f70f7efeae974df8cc7925bc64657f 2026-08-17T21:15:05-07:00 2026-08-17T21:15:05-07:00 docs(evals): the three v5.0.4 release evals (#463)
+717c7669fbbe20d4a9705ad7e08c0fc40d74b934 2026-08-17T20:53:31-07:00 2026-08-17T20:53:31-07:00 release: 5.0.4 -- repair the nodus-sdk break shipped in 5.0.3 (#462)
+889d8b19b27d118a0f28c1e1b0c0888b92fb190f 2026-08-17T19:54:08-07:00 2026-08-17T19:54:08-07:00 release: 5.0.3 (#461)
+b2e750c26a363a8966366bc4571c0e61d47fd895 2026-08-17T19:30:07-07:00 2026-08-17T19:30:07-07:00 fix: give process-global runtime state an owner (#460)
+47dba019d132f4e54da60dbfabe0c6361c90023b 2026-08-17T19:03:51-07:00 2026-08-17T19:03:51-07:00 fix: a host agent handler can no longer hang the run forever (#459)
+24d1eda6d8dccefe012802eae44667b7ddd95f32 2026-08-17T18:17:45-07:00 2026-08-17T18:17:45-07:00 fix: a directly constructed VM caps call depth by default (#458)
+fae21583ef2a889279ef74ad166a80ea4fd71a0e 2026-08-17T17:55:42-07:00 2026-08-17T17:55:42-07:00 fix: a cached module no longer runs main() twice (#456)
+b100824de571856eb22a64ad83f20e581751b811 2026-08-17T17:07:45-07:00 2026-08-17T17:07:45-07:00 fix: nodus check catches dependency cycles; resume names a missing run (#455)
+15d33241a48d02e597c8b76aa9988135a09e5d43 2026-08-17T16:02:36-07:00 2026-08-17T16:02:36-07:00 docs(evals): the three v5.0.2 release evals (#454)
+477ffff31d5bc8674862ed9069cc04360b5302e0 2026-08-17T15:23:27-07:00 2026-08-17T15:23:27-07:00 release: 5.0.2 (#451)
+1ab3a092e590f79e68d37a5d2159755ea5d2edc5 2026-08-17T14:59:43-07:00 2026-08-17T14:59:43-07:00 fix: a compiler-applied guarantee must hold against the program's author (#450)
+1582d21636fcc9644b30d0d5517d2632ac6adc78 2026-08-17T13:36:18-07:00 2026-08-17T13:36:18-07:00 docs: finish README edits before tagging -- the README is the PyPI page (#448)
+e1c5995d606fba7002657c13fbe36feabedcff38 2026-08-17T13:28:17-07:00 2026-08-17T13:28:17-07:00 docs(evals): the three v5.0.1 release evals (#447)
+e871495d5400401928e15750d4a61f65492f4b34 2026-08-17T13:09:43-07:00 2026-08-17T13:09:43-07:00 fix: publish the surfaces downstream was scraping; release 5.0.1 (#446)
+c26aa2220f316b4b41703b1df387c12ce57b0983 2026-08-17T09:11:54-07:00 2026-08-17T09:11:54-07:00 docs(evals): close the one outstanding v5.0.0 item (#440)
+3f270b5eee11f39d93fba2ac44e6769b404ec92e 2026-08-17T09:04:55-07:00 2026-08-17T09:04:55-07:00 docs: bring CLAUDE.md current with v5.0.0 (#439)
+69a6756cf48fc2fc1180d182016087038a60e818 2026-08-17T07:36:14-07:00 2026-08-17T07:36:14-07:00 docs(evals): Stage 6 downstream sweep for v5.0.0 -- one outstanding item (#438)
+79e96e2b312d80a347c4eddf7073ebe982aae563 2026-08-17T07:27:51-07:00 2026-08-17T07:27:51-07:00 docs(evals): Stage 5 post-publish eval for v5.0.0 -- clean, no findings (#437)
+ed8c8ccd12bd5e41cdf7fe4ebc81ca9d52171cba 2026-08-17T00:32:44-07:00 2026-08-17T00:32:44-07:00 docs(evals): Gate 10 creator validation for v5.0.0 -- clean, no findings (#436)
+25356edda4b1d059f8e7066354da88cf12782f56 2026-08-17T00:22:21-07:00 2026-08-17T00:22:21-07:00 release: v5.0.0 -- deny-by-default, goal stopping condition, retry unification (#435)
+0e180859193e8043b7499c17079f4ed77539a35c 2026-08-16T23:46:48-07:00 2026-08-16T23:46:48-07:00 feat(capability)!: NodusRuntime denies subprocess, network and env by default (#405 stage 5) (#434)
+1a166a791546240ae78d10466da126f21b0f5dab 2026-08-16T23:21:19-07:00 2026-08-16T23:21:19-07:00 fix(fmt): stop writing files that no longer parse, and guard the AST/formatter gap (#427) (#433)
+2f1d12dbf05d17b7a0e6274d59bafd99529f79ea 2026-08-16T22:20:57-07:00 2026-08-16T22:20:57-07:00 feat(capability): three-valued decision and an unbypassable floor (#405 stage 3) (#432)
+144b45067ce291a050d63922374394c88ba7d97a 2026-08-16T21:30:42-07:00 2026-08-16T21:30:42-07:00 fix(security): a derived VM no longer sheds the sandbox it came from (#405) (#431)
+ece9502806b213fdb8f18f364b861566f67953fc 2026-08-16T20:54:39-07:00 2026-08-16T20:54:39-07:00 feat(capability): consult a policy at the host boundary (#405 stages 1-2) (#430)
+bb68ea05b7d7b92bd6461f37aa69ec27d9704203 2026-08-16T17:21:31-07:00 2026-08-16T17:21:31-07:00 perf: independent steps that call agents now run concurrently (#398) (#429)
+f673ef3b2994c7d198093c9ce86a93d895e76306 2026-08-16T16:40:38-07:00 2026-08-16T16:40:38-07:00 feat(goal): a goal can declare a stopping condition (#409 Part A) (#428)
+aa59999c9d4625d8709d812b289dd8702c72bd8b 2026-08-16T15:07:03-07:00 2026-08-16T15:07:03-07:00 fix: cross-process resume works when the script reads the result (#399) (#426)
+d3ca0a2930a5bcb0e07f6b13430b99f3e5a98ff3 2026-08-16T13:32:59-07:00 2026-08-16T13:32:59-07:00 docs(design): propose a domain statement — #409 Part B (#423)
+803b4af53497f7a1297f4c647304e53ce871faef 2026-08-16T12:49:09-07:00 2026-08-16T12:49:09-07:00 docs(design): goal as a stopping condition -- Part A spec for #409 (#422)
+9037273e2bfc41a19df91f30aca5ee083f3bcb97 2026-08-16T11:44:13-07:00 2026-08-16T11:44:13-07:00 fix: one retry path for every entry point and both flow kinds (#392, #393) (#421)
+649a2ed9d2b4ac2d4e434e4adbf4399aaae61d4e 2026-08-15T22:09:14-07:00 2026-08-15T22:09:14-07:00 docs: positioning -- hosting, not building; and stop overclaiming task graphs (#420)
+7f6f331f85b9e4f831d800dee869045142163571 2026-08-15T21:23:51-07:00 2026-08-15T21:23:51-07:00 docs(release): add Stage 6 downstream republish sweep (#419)
+ec575dcb0d1aa326c7614cf3cf94b75f90c886d5 2026-08-15T20:43:01-07:00 2026-08-15T20:43:01-07:00 docs(release): require both eval documents; add Stage 5 as a real gate (#418)
+102c5d421a3a0d7721cf0ae326e2930c9fe5dba9 2026-08-15T19:23:49-07:00 2026-08-15T19:23:49-07:00 docs(evals): post-publish eval for v4.2.0 -- clean, no findings (#417)
+1ad1a663d4b4579576dd5ee17c2274945ab3926d 2026-08-15T19:08:48-07:00 2026-08-15T19:08:48-07:00 release: v4.2.0 (#414)
+1909d0b7f38b1e4937b35ad8aff1e2435123bd6c 2026-08-15T18:45:49-07:00 2026-08-15T18:45:49-07:00 fix(docs): retract #404 -- workflow_wait behaves as documented; no code defect (#413)
+8106151b5256f0f8192d6eecd0ad039896dfc559 2026-08-15T17:33:58-07:00 2026-08-15T17:33:58-07:00 docs(governance): point ledger D2 at the goal-as-stopping-condition proposal (#409) (#410)
+ff8001a478794d9f7dd882c96a2aec7ea1694e73 2026-08-15T17:13:18-07:00 2026-08-15T17:13:18-07:00 docs(governance): decide the nodus-governance seam for #405 (#408)
+f40ec096bc9acdbd67b9b88e202e8fdd0056e72c 2026-08-15T17:04:46-07:00 2026-08-15T17:04:46-07:00 docs(governance): capability-policy design input for #405 from three built systems (#407)
+307c5de439f10237acf2d7863000123717f4cd96 2026-08-15T16:44:27-07:00 2026-08-15T16:44:27-07:00 docs(audit): verify external architecture audit 03; file a critical wait/resume bug (#406)
+2e967763d992e032a882783d352d5d96c4a6577a 2026-08-15T16:34:29-07:00 2026-08-15T16:34:29-07:00 docs(audit): verify external architecture audit 02; file 5 findings (#403)
+75221c7c02b2f07e46bba10d0278102be4d00445 2026-08-15T15:46:20-07:00 2026-08-15T15:46:20-07:00 docs(audit): verify external architecture audit 01; file 5 findings (#397)
+6205e7218f657449a6f855e6f763d94a8cd804b6 2026-08-15T14:27:41-07:00 2026-08-15T14:27:41-07:00 docs(changelog): record the #376 fixes, and stop the gate punishing honest prose (#391)
+53fc1e0f75a25c2d5389cbf7f135d5766af2e87c 2026-08-15T13:47:08-07:00 2026-08-15T13:47:08-07:00 fix(workflow): lock store reads and give resume a workable deadline (#376) (#389)
+546a2ea600e09bf96279d70d504d356b2919f0b7 2026-08-15T13:02:57-07:00 2026-08-15T13:02:57-07:00 fix(workflow): a sweeper must not adopt runs it does not own (#376) (#388)
+d5f7a316e6a6bc87ab2c5624bb83b08f50742060 2026-08-15T11:14:46-07:00 2026-08-15T11:14:46-07:00 fix(dap): let the debug console see a function's own locals (#106) (#386)
+4875b5b25dbca7d8e10b3f122122efec8e898eaf 2026-08-15T10:32:28-07:00 2026-08-15T10:32:28-07:00 perf(workflow): stop LocalWorkflowStore paying per-record syscalls (#380 part 2) (#385)
+54ff0791ab8926d180c6ccae53758b1951fe21fa 2026-08-15T10:03:49-07:00 2026-08-15T10:03:49-07:00 test(workflow): report the payload when an ok assertion fails (#376) (#384)
+eb1b7eea1d6d4a558d449d546aee10eac2376845 2026-08-15T09:30:30-07:00 2026-08-15T09:30:30-07:00 fix(tooling): make the keyword list readable by tools; cover match/break/continue (#357) (#383)
+a7741dc199885257737003d3b4141bc425e11ad4 2026-08-15T08:57:58-07:00 2026-08-15T08:57:58-07:00 fix(errors): one path convention, and name the file the error is actually in (#342) (#382)
+72fc8f882410aaf53f841a6a214396127800ccab 2026-08-15T00:54:55-07:00 2026-08-15T00:54:55-07:00 test(workflow): stop the suite and doc gate leaving run files in the repo (#380) (#381)
+9e7813de1a1b8010422e89c70b50d957cc4fa02f 2026-08-14T23:59:06-07:00 2026-08-14T23:59:06-07:00 fix(imports): keep --trace-imports working on a warm bytecode cache (#348) (#379)
+47748624207601be367d0e6628bcbda042cbc57c 2026-08-14T23:18:41-07:00 2026-08-14T23:18:41-07:00 docs(governance): mark std:async worker_pool and pipeline as working (#339) (#378)
+8cb3b96d9a9b3dd355982f407e026f988ab857d4 2026-08-14T23:00:58-07:00 2026-08-14T23:00:58-07:00 fix(async): run worker_pool and pipeline workers across the module boundary (#339) (#377)
+e1d10cc07fcb9398d1958768c187c8113e682233 2026-08-14T22:03:54-07:00 2026-08-14T22:03:54-07:00 fix(runtime): cap the rendered stack trace on the CLI path too (#49) (#375)
+c629c2b1a6b68d83a4f08efa8a33474a7154b01e 2026-08-14T21:12:14-07:00 2026-08-14T21:12:14-07:00 fix(cli): handle --help centrally so it never runs the command (#353, #345) (#374)
+8886b9e9d4ee484f0d41accc065c84c5d8bfe368 2026-08-14T19:50:31-07:00 2026-08-14T19:50:31-07:00 fix(embedding): apply MAX_STACK_DEPTH by default in NodusRuntime (#350) (#373)
+61756007ae5cbca5795e0789bf0c3317e6d19e89 2026-08-14T19:21:26-07:00 2026-08-14T19:21:26-07:00 fix(vm): run finally when catch rethrows; scope deferred state (#361, #370, #371) (#372)
+ce20fb12e9bd4a131902b68840fa38d0a7025656 2026-08-14T18:37:46-07:00 2026-08-14T18:37:46-07:00 feat(gate): enforce the opcode freeze with a --opcodes phase (#366) (#369)
+7d9e680a935f5a0bd00d3e31129516ad9ab88b93 2026-08-14T18:16:33-07:00 2026-08-14T18:16:33-07:00 docs(claude): correct 8 stale claims in CLAUDE.md; close the reconciliation plan (#368)
+254f5e8730972c0d4f8441db3bdf15740b5561d0 2026-08-13T21:21:11-07:00 2026-08-13T21:21:11-07:00 docs(runtime): document 2 undocumented opcodes and 9 missing sandbox params (#367)
+f4beeb41b738c521ffd08d7db28f39106c1c382a 2026-08-07T00:05:08-07:00 2026-08-07T00:05:08-07:00 docs(governance): record the sweep's nine findings; fix a repeated false claim (#365)
+33767029df74cb8db02948fed4180084ecd015c0 2026-08-06T22:04:29-07:00 2026-08-06T22:04:29-07:00 docs(projects): point at the published repos; fix two misleading CLAUDE.md claims (#364)
+ee184bbbc2d78d31ebfb879652679c92800aae84 2026-08-06T21:03:43-07:00 2026-08-06T21:03:43-07:00 docs(projects): correct two statuses; document the five undocumented projects (#363)
+8dc5563505fce1123778eda8a9c348230f9f7ec4 2026-08-06T20:12:04-07:00 2026-08-06T20:12:04-07:00 docs(design,evals): run the skipped Gate 10 for 4.1.1 — finds #361 (#362)
+9a6dde097e1f6ef0dbf3a91306601d0410cc0d1d 2026-08-06T19:25:57-07:00 2026-08-06T19:25:57-07:00 docs(architecture): reconcile the plans with what was actually built (#360)
+28d84a9555b182c60e8d51c2e839387807bf8502 2026-08-06T18:37:16-07:00 2026-08-06T18:37:16-07:00 docs(migration): fix non-compiling upgrade instructions; add v4.0→v4.1 (#359)
+1caefadf8f45bb8ebebc7e11caf4ab7f4c9bb381 2026-08-06T18:08:56-07:00 2026-08-06T18:08:56-07:00 docs(tooling): finish the directory — DEBUGGING, LSP, EDITOR_SUPPORT (#358)
+c533aec925c0e681b8993c337f239ef2e38d9782 2026-08-06T17:48:55-07:00 2026-08-06T17:48:55-07:00 docs(policy,security): correct two false enforcement claims in SECURITY_MATRIX (#356)
+9a9ab243d83e6e660883addd716d47c45a3175e3 2026-08-06T16:40:16-07:00 2026-08-06T16:40:16-07:00 docs(onboarding): fix a CLI command that does not exist; refresh stale claims (#355)
+5e8d11c5e2ad7a5baae2730d6dc45afac36ba0bf 2026-08-06T06:55:49-07:00 2026-08-06T06:55:49-07:00 docs(language,tooling): fix non-compiling examples; complete the stdlib list (#354)
+f0e5e207830fca677a1dd1e081fbb7b19a7c1ca1 2026-08-05T22:28:17-07:00 2026-08-05T22:28:17-07:00 docs(ecosystem): verify every package claim against PyPI; fix nodus-retry drift (#352)
+fbf2a682e03551a0f10d372f783b3de0317db982 2026-08-05T22:07:38-07:00 2026-08-05T22:07:38-07:00 fix(gate): key allowlist suppressions by content hash, not line number (#351)
+e03955d50f277d59a84226b33ae2e8cc726ab848 2026-08-05T21:03:16-07:00 2026-08-05T21:03:16-07:00 docs(guide): verify modules-and-imports and debugging; reopen #49, file #348 (#349)
+8b142b96d5330f12fd037c7ad3fd88e837c46b37 2026-08-05T19:59:39-07:00 2026-08-05T19:59:39-07:00 chore(gate): prune 11 dead allowlist entries; all 57 remaining verified live (#347)
+41866ac68d97fdaa884547c6fb4ffd03370b41f0 2026-08-05T19:52:14-07:00 2026-08-05T19:52:14-07:00 docs(guide): verify testing.md and workflows-and-tasks.md; fix retry example (#346)
+ab464d420f1a14088764780503936a354e36df0c 2026-08-05T19:13:26-07:00 2026-08-05T19:13:26-07:00 docs(guide): diff documented output against actual; fix 7 stale outputs (#344)
+76b062651b2f656c6efdef0b656a8c57ed6d57c7 2026-08-05T18:08:27-07:00 2026-08-05T18:08:27-07:00 docs(guide): re-test getting-started against 4.1.1; document error-path split (#343)
+804e417632adc917db25c98540ffc0602d52fe41 2026-08-05T17:42:18-07:00 2026-08-05T17:42:18-07:00 docs: propagate 4.1.1 across governing docs; fix stability-index drift (#341)
+5722930ffd1d1ce3723bd5e54d78e869e97c1bd9 2026-08-05T17:06:24-07:00 2026-08-05T17:06:24-07:00 release: 4.1.1 — fix closures crossing the module boundary (ASYNC-MOD-003, #339) (#340)
+c09dca8a3a12d192069494eb267ad4f701e3d9cc 2026-07-17T22:12:51-07:00 2026-07-17T22:12:51-07:00 chore(gitignore): ignore .venv-validation/ (#338)
+e9f005767d93b9dbad22b00637f802975f31d369 2026-07-12T22:01:17-07:00 2026-07-12T22:01:17-07:00 docs(claude): correct PyPI rate-limit note — limit is new-project creation, not uploads (#337)
+e2eadcabba572a382e854aeacca5f1eb5be1c609 2026-07-11T15:59:48-07:00 2026-07-11T15:59:48-07:00 docs: re-scope MCP/A2A and Infinity Algorithm claims to match the shipped distribution (#335)
+3d6cc8dc41ef947832d41fdb6c2b8eff37ede4b1 2026-07-09T21:56:14-07:00 2026-07-09T21:56:14-07:00 release: bump to 4.1.0, update changelog (#333)
+ad4bf0d38771824f4965fea13d86ecf061540789 2026-07-09T21:16:29-07:00 2026-07-09T21:16:29-07:00 fix(http): share one httpx client across an async fan-out (#295) (#332)
+f61eb93447e98c69acb1dd636555d31963517cb2 2026-07-09T20:11:22-07:00 2026-07-09T20:11:22-07:00 ci: run the doc-vs-code gate on every push/PR (#302) (#331)
+d3c563f87c8aa7a439f72e705b200b1c7cf0391b 2026-07-09T19:29:44-07:00 2026-07-09T19:29:44-07:00 fix(workflow): run in-script resume on a dedicated VM; silence rebuild output (#328) (#330)
+0cd3d242a4308908bcb9417c774d1bf9e0ce3b3d 2026-07-09T18:44:45-07:00 2026-07-09T18:44:45-07:00 fix(workflow): don't re-execute the workflow during resume-rebuild (#322) (#329)
+c675e74b472e2d33b9fabb83c58e79bc6e76dbb2 2026-07-09T18:05:33-07:00 2026-07-09T18:05:33-07:00 feat(agent): add async agent builtin agent_call_async / agent.call_async (#294) (#327)
+560d999debbd1ac634579027d6ffad16959539cb 2026-07-09T17:41:51-07:00 2026-07-09T17:41:51-07:00 docs(workflow): document workflow composition for routing + iteration (#324) (#326)
+823cedfe3177955ec3dd862da4fe5cb899d0c7bf 2026-07-09T17:25:11-07:00 2026-07-09T17:25:11-07:00 fix(workflow): detect after-dependency cycles at build time (#323) (#325)
+b8d7e7c7cbd042a53e877843d664cd0b40f669f5 2026-07-05T22:23:08-07:00 2026-07-05T22:23:08-07:00 examples: add tiny_vm.nd — a bytecode compiler + stack VM in Nodus (#321)
+bc06d5123ed6d287c635535f2588359d6c56f897 2026-07-05T21:51:43-07:00 2026-07-05T21:51:43-07:00 examples: rewrite expr_compiler.nd with match + break/continue (#320)
+e674624a44ef48b93f7a3e2ae542c41c35e7a917 2026-07-05T21:40:00-07:00 2026-07-05T21:40:00-07:00 feat(lang): add match expression for value dispatch (#308) (#319)
+b1b607e2e12e50b277efcdf7a90a6c43b1585a6b 2026-07-05T21:29:58-07:00 2026-07-05T21:29:58-07:00 fix(formatter): re-escape full escape set so fmt round-trips (#310) (#317)
+9592ff6302cd8f8553b44d9a4ba2930fef0e908e 2026-07-05T21:23:59-07:00 2026-07-05T21:23:59-07:00 feat(lang): implement break and continue loop control (#309) (#318)
+2c1eb7a4c547600fabf96eeee12a483c538b6675 2026-07-05T20:26:32-07:00 2026-07-05T20:26:32-07:00 fix(packages): add pytest pythonpath=src isolation to incubator scaffolds (#316)
+d3a8f1c404ac31df568115043d279a858f38d908 2026-07-05T20:04:10-07:00 2026-07-05T20:04:10-07:00 docs(ecosystem): explain why companion packages are Python, not Nodus (#315)
+faffa102bca19f09ba2699615a833c102dbdd3dc 2026-07-05T19:52:08-07:00 2026-07-05T19:52:08-07:00 fix(workflow): stop stale auto-sweep thread on default-runner rebuild (#314)
+1ca433075d01578f9988e927ad19abdfe88e764e 2026-07-05T19:48:24-07:00 2026-07-05T19:48:24-07:00 docs(claude): fix ecosystem drift found during sweep (#313)
+4add571ac182e7fadf8fe6fbf737acd6017528a7 2026-07-05T13:12:41-07:00 2026-07-05T13:12:41-07:00 examples: add expr_compiler.nd — a compiler written in Nodus (#307)
+4b7b3808c55d2af38a57f23c8b0ab61c0210309c 2026-07-05T12:43:30-07:00 2026-07-05T12:43:30-07:00 feat(runner): add source snippet + caret to structured error dicts (#306)
+4fb8e65013fe0cbd94283805746aae2b4d48960b 2026-07-04T22:07:13-07:00 2026-07-04T22:07:13-07:00 docs(compiler): correct @exactly_once effect-store injection API in scope note (#305)
+1b31b52344b532e0ee0e4e0805d19e2326331e8c 2026-07-03T21:29:53-07:00 2026-07-03T21:29:53-07:00 docs(skills): bump nodus skill version references 4.0.6 -> 4.0.8 (#303)
+6effcc6417eacfa88361d04cda88b9fa845905cc 2026-07-03T20:59:22-07:00 2026-07-03T20:59:22-07:00 test(gate): add closed-issue regression test for #293 (#301)
+a9c2e8ba8146b15acce87aa8476b1d7392a9876f 2026-07-03T20:51:54-07:00 2026-07-03T20:51:54-07:00 fix(gate): restore doc-vs-code gate to green (#293) (#300)
+16ed631c63b65dcd0c98b037ea464e2374934955 2026-07-03T20:10:23-07:00 2026-07-03T20:10:23-07:00 docs(design): add "Ideas worth a look" design notes (#299)
+749a61f21458a33cb98751c2c8ebd42fc7c1a496 2026-07-03T20:02:31-07:00 2026-07-03T20:02:31-07:00 chore: archive v3.0.0/v3.0.1 evals under docs/evals and ignore handoff summaries (#298)
+6d136e477253e4e286649e81714a82b2313079f1 2026-06-25T21:29:28-07:00 2026-06-25T21:29:28-07:00 docs(governance): add strict ecosystem coverage analysis (#297)
+fd757af7f52d50ae2d95016fe79ce1583dc07f5b 2026-06-25T20:39:21-07:00 2026-06-25T20:39:21-07:00 docs+examples: track async follow-ups (#294/#295) and add orchestration examples (#296)
+24711a0d80c63bb1c87c3cb9de822a2c1d78b6fd 2026-06-25T20:27:14-07:00 2026-06-25T20:27:14-07:00 docs: bump current-version references to v4.0.8 (#292)
+5a4e315a841fe294254c780eb54b32e39e4ecdaa 2026-06-25T19:55:17-07:00 2026-06-25T19:55:17-07:00 release: bump to v4.0.8 (ASYNC-MOD-001 async-wrapper concurrency fix) (#291)
+32d539724deb36ec032a375628d249603c73917b 2026-06-25T19:28:44-07:00 2026-06-25T19:28:44-07:00 fix(async): make stdlib async wrappers genuinely concurrent (ASYNC-MOD-001, #105) (#290)
+238e96015db4476b536120d37f48431886297294 2026-06-21T10:07:43-07:00 2026-06-21T10:07:43-07:00 docs(claude): update current published version to v4.0.7 (#289)
+93492e8a35289f95eb783bb6822208f3819c8581 2026-06-21T09:53:12-07:00 2026-06-21T09:53:12-07:00 chore: REHYDRATE-001 closure verification (test marker + v4.0.7 creator validation) (#288)
+5715d29cc927c9dbac144987d340d89e1b69e9be 2026-06-21T09:37:41-07:00 2026-06-21T09:37:41-07:00 release: bump to v4.0.7 and sync version strings across docs (#287)
+cb36c928fb6b07855de706fa322c08c413bc2cbf 2026-06-21T09:07:26-07:00 2026-06-21T09:07:26-07:00 fix(runtime): re-bind module imports on cross-process workflow resume (REHYDRATE-001, #285) (#286)
+a237bb01cfec4ef2c477a2ede50e66ea6fd6acc4 2026-06-20T22:52:21-07:00 2026-06-20T22:52:21-07:00 ﻿docs(projects): correct Infinity Claw positioning and framing (#284)
+9324ef55630e85f27045f386637f2f5f77ef53c4 2026-06-20T22:22:41-07:00 2026-06-20T22:22:41-07:00 docs(projects): add Infinity Claw to showcase projects index (#283)
+958e2edbd55543e2113cc9f69f86834142a5d7ab 2026-06-20T21:49:15-07:00 2026-06-20T21:49:15-07:00 docs: add showcase projects index (#282)
+5a4b5617eedd41a0d291b7f60ba97ed2041067b4 2026-06-20T20:45:06-07:00 2026-06-20T20:45:06-07:00 chore: bump skills to v4.0.6 (#281)
+13ea18001390cc9860ab86b09fb97a80c19317fe 2026-06-20T20:10:08-07:00 2026-06-20T20:10:08-07:00 release: Nodus v4.0.6 (#280)
+3522fa89d8ddaa3ede8d155d06b5d2152e6a39f4 2026-06-20T19:01:29-07:00 2026-06-20T19:01:29-07:00 ﻿docs: add docs/README.md index and fix release.md version refs (#279)
+28acc588a36fdbb9b419e08516dda8861a83f3d5 2026-06-20T13:54:25-07:00 2026-06-20T13:54:25-07:00 docs(governance): update ECOSYSTEM_READINESS_ASSESSMENT for nodus-vscode publish (#278)
+ac83721fb30d073782e5de1fc6bec29d1e77b1bf 2026-06-20T12:56:35-07:00 2026-06-20T12:56:35-07:00 ﻿docs(tooling): update EDITOR_SUPPORT to reflect nodus-vscode on Marketplace (#277)
+aa74f350ea03ff59e7b6d22921f3e9d77a180a4f 2026-06-20T12:48:30-07:00 2026-06-20T12:48:30-07:00 docs(runtime): reformat plain-text docs + bump versions to v4.0.5 (#276)
+d94015086106509bba66a8aae4e14df7ec31307c 2026-06-20T12:20:11-07:00 2026-06-20T12:20:11-07:00 ﻿docs(security): bump SECURITY_MATRIX version to 4.0.5 (#275)
+bf3147d933b10123626edfb009694c845f4d9ede 2026-06-20T12:10:40-07:00 2026-06-20T12:10:40-07:00 ﻿docs(migration): add v4.0.4/v4.0.5 to patch notes; fix code block lang identifiers (#274)
+8e924dff6bb97d0d666bb4b5200a010c72d8c00f 2026-06-20T12:03:01-07:00 2026-06-20T12:03:01-07:00 docs(language): reformat DESIGN/STYLE_GUIDE to markdown; update LANGUAGE_VISION to v4.0.5 (#273)
+18e42fcedad9094bfb4bedbd67ac698c704d9eb0 2026-06-20T11:45:36-07:00 2026-06-20T11:45:36-07:00 docs: guide + onboarding accuracy pass - version refs, package count, adapter name (#272)
+d4eceb60923323263dfd22a4b2400204aa3f1463 2026-06-20T11:34:26-07:00 2026-06-20T11:34:26-07:00 ﻿docs: governance accuracy pass - version refs, coverage gate, annotations (#271)
+119a32b69afab82cccfa7992b97047224ba2a9ab 2026-06-20T11:30:16-07:00 2026-06-20T11:30:16-07:00 ﻿docs(ecosystem): accuracy sweep — adapter name, missing packages, artifacts (#270)
+def27f2b4bb5f05dd6f681ba28e1fd28124219fa 2026-06-20T10:52:02-07:00 2026-06-20T10:52:02-07:00 ﻿docs(changelog): add unreleased entries for PR #267 and #268 (#269)
+43bdbf449e97e585a93cd37bf2901c45396c3ec4 2026-06-20T10:46:51-07:00 2026-06-20T10:46:51-07:00 ﻿fix(scheduler): clear _spawned_without_loop at end of run_loop (WARN-001) (#268)
+1fee233cc0ce259e95a64d70052efc196f0f3437 2026-06-20T10:33:46-07:00 2026-06-20T10:33:46-07:00 fix: @retry key mismatch and serve/worker --help start-instead-of-print (#267)
+9546c19f761ef7ba0e9cf25153f77c1eec4da2dc 2026-06-20T02:01:28-07:00 2026-06-20T02:01:28-07:00 docs: update shipped skills/template docs to v4.0.5 (#266)
+8964f7b062aab1ae35fc5a73ed5cb8bad5352db3 2026-06-20T01:11:46-07:00 2026-06-20T01:11:46-07:00 chore: update CLAUDE.md to reflect current system status (#265)
+c1bab667f1b2f99f4733565d07ee1ef164f82f0a 2026-06-17T19:34:09-07:00 2026-06-17T19:34:09-07:00 ﻿docs(guide): clarify goal vs workflow naming convention (#264)
+6d9d328e5b3e58279ea94d144527611ecd8207db 2026-06-15T22:59:50-07:00 2026-06-15T22:59:50-07:00 ﻿docs: update ECOSYSTEM_READINESS_ASSESSMENT to v4.0.5 (#263)
+d999e2b0376ee6a1d8c3d288a21a1457b3530e31 2026-06-15T22:03:35-07:00 2026-06-15T22:03:35-07:00 ﻿chore(release): v4.0.5 — stability graduations + companion tooling (#262)
+cca809f860f3e0b7653ba21cd0f18bd4e6fcbbed 2026-06-14T21:20:59-07:00 2026-06-14T21:20:59-07:00 fix(tests): increase goal DSL timeout headroom for CI load (#261)
+676032ba2de2e03f560161efa5031981a4f83b4a 2026-06-14T20:56:17-07:00 2026-06-14T20:56:17-07:00 Fix/lsp server cleanup (#260)
+7a4519068e9ce37916e0df69dfe9adc31e05f6d3 2026-06-14T20:02:31-07:00 2026-06-14T20:02:31-07:00 docs+refactor: update CLAUDE.md for nodus-vscode Phase 4 completion; clean up LSP server debug instrumentation (#259)
+513c2ec2d247cbbe7a2cf0dc889f50ec49107f31 2026-06-13T11:46:39-07:00 2026-06-13T11:46:39-07:00 chore(release): v4.0.4 (#258)
+87f5c837ec7a2cd98cc8d8d657b9b9056940758e 2026-06-13T11:18:07-07:00 2026-06-13T11:18:07-07:00 fix: #254 identity.session_id() nil in child VMs; #255 suppress retry stderr noise (#257)
+0d4100c895b88a90983629ca76610a6e96e818cf 2026-06-13T10:20:41-07:00 2026-06-13T10:20:41-07:00 docs(evals): add Stage 5 independent eval for v4.0.3 (#256)
+f9902dec58b790126e4062775c968ac3af83442b 2026-06-11T20:47:04-07:00 2026-06-11T20:47:04-07:00 chore(release): v4.0.3 (#253)
+87a0882773925c5890ea525af1caa96ded30d70f 2026-06-11T18:38:48-07:00 2026-06-11T18:38:48-07:00 test(contracts): stdlib contract tests against installed wheel (#252)
+39b91e9f589b39251b125bc11b3821bf13a147a1 2026-06-10T22:19:47-07:00 2026-06-10T22:19:47-07:00 docs(root): v4.0.2 accuracy sweep for language, tooling, and release docs (#250)
+4be13859e7633d887959f6950b175c86b2ddb4b1 2026-06-10T22:10:25-07:00 2026-06-10T22:10:25-07:00 docs(governance): v4.0.2 accuracy sweep (#248)
+77ea7813184054b521cda91bf843c4f376b51953 2026-06-10T22:06:36-07:00 2026-06-10T22:06:36-07:00 docs(evals): add Fable 5 independent eval for v4.0.2 (#249)
+bbcdd3e01365750a0cc5b29e3fb1bb57a5406654 2026-06-10T21:40:32-07:00 2026-06-10T21:40:32-07:00 docs: v4.0.2 accuracy sweep (language, migration, runtime, security, tooling, guide) (#247)
+767f8d45654949237751b32e20fd68ec236fab25 2026-06-10T20:05:04-07:00 2026-06-10T20:05:04-07:00 fix(p3): resolve sentinel P3 bugs #214 #234–#242 (#246)
+dcfaf2a31ac85e3ce042f73aea9c6d429fa97b15 2026-06-10T19:06:24-07:00 2026-06-10T19:06:24-07:00 @ (#245)
+53da7f70ce00d82801932a3bdda6e37500644dc4 2026-06-10T18:38:24-07:00 2026-06-10T18:38:24-07:00 @ (#244)
+a72074cddc5a2bbb47b36c34ca3bae9c9a55af6e 2026-06-10T18:07:09-07:00 2026-06-10T18:07:09-07:00 @ (#243)
+aab91d1a23d2cfb0aacdf3c67d1310d1e9d21f5c 2026-06-10T12:29:56-07:00 2026-06-10T12:29:56-07:00 docs(governance): rewrite ECOSYSTEM_READINESS_ASSESSMENT for post-publication state (#224)
+4c293afa3cfb78f9936367b88e27edac49766c34 2026-06-10T11:20:43-07:00 2026-06-10T11:20:43-07:00 docs: update public-facing version refs to v4.0.2 stable (#223)
+535438e26777ad13759daf30feab70ed41713a0d 2026-06-10T10:53:36-07:00 2026-06-10T10:53:36-07:00 fix(tests): increase goal DSL timeout headroom for CI load (#222)
+b75630499a2a3577d736116a86e4ebb81ad2d081 2026-06-10T09:10:28-07:00 2026-06-10T09:10:28-07:00 docs(evals): add v4.0.2 Gate 10 validation + fix sweeper test timing
+7d2044688b295f9d4efebe35ec7edcc7b1eceb71 2026-06-10T08:52:08-07:00 2026-06-10T08:52:08-07:00 release: bump to v4.0.2
+7509084dbf12eaf4ffaa9c1fc7893e9b42735465 2026-06-10T08:38:52-07:00 2026-06-10T08:38:52-07:00 @ (#218)
+493f572d6b1672cb817b563ebd0e104b7afd5a12 2026-06-10T08:08:03-07:00 2026-06-10T08:08:03-07:00 @ (#217)
+ffdcfb8e7548ce54328e814793feec00b70fb634 2026-06-10T07:57:06-07:00 2026-06-10T07:57:06-07:00 @ (#216)
+fccd243022371de7d457ee9610e84f82d0dc8b42 2026-06-10T07:35:17-07:00 2026-06-10T07:35:17-07:00 Docs/v4.0.1 eval (#215)
+8580f067b0638cfab66309315b90a587fd6f232a 2026-06-10T06:57:58-07:00 2026-06-10T06:57:58-07:00 release: v4.0.1 (#206)
+9907f711f65a17cbd755a5d81e73105210ee910a 2026-06-07T21:06:42-07:00 2026-06-07T21:06:42-07:00 docs(audit): add Real-World Capability audit prompt and v4.0.0 results (#205)
+eafd1b110eaba36b4459602c95cdb137250626ec 2026-06-07T20:47:28-07:00 2026-06-07T20:47:28-07:00 docs(audit): add Infinity Runtime audit prompt and v4.0.0 results (#204)
+de8d0e12d73d66388a3bebd13b5afe4af2d8d3c8 2026-06-07T18:34:08-07:00 2026-06-07T18:34:08-07:00 Docs/changelog 4.0.1 backfill (#203)
+3b428899596fb056cbe9477eb4a9926ddb08ee59 2026-06-07T18:13:39-07:00 2026-06-07T18:13:39-07:00 docs(changelog): backfill [Unreleased] 4.0.1 with PRs #150–#201 (#202)
+0a80830d0571547750be93c19274445f08c6b90f 2026-06-07T17:09:30-07:00 2026-06-07T17:09:30-07:00 @ (#201)
+84b116c84f028f0afd60f8978a21b4cb105bac3e 2026-06-07T16:31:27-07:00 2026-06-07T16:31:27-07:00 feat(embedding): event_sinks, coroutine_timeout_ms, get_execution_stats, _last_vm (#190 #191 #186) (#200)
+00e6c31d661a9779172c25e3ff7a4f346656743e 2026-06-07T15:55:52-07:00 2026-06-07T15:55:52-07:00 chore(demos): add runnable demo suite (#199)
+6d4667870fce9a647bb9783fe5fb70fe639ef4f2 2026-06-07T15:42:48-07:00 2026-06-07T15:42:48-07:00 feat(sandbox): add allowed_commands and allowed_hosts allowlists (#161 #162) (#198)
+b5b398601ad1dda6ea01c051781c7103cf43b54a 2026-06-07T15:19:56-07:00 2026-06-07T15:19:56-07:00 fix(vm): seven security and correctness fixes (#163 #164 #151 #152 #153 #171 #175) (#197)
+73a18455f444c527c8789646c234d4f064b37505 2026-06-07T14:43:54-07:00 2026-06-07T14:43:54-07:00 fix(errors): consolidate legacy_error_dict onto coerce_error path; drop run_source re-export (#196)
+b74e1f02cff06ab76f24b8120a4675fc8d694b45 2026-06-07T12:43:45-07:00 2026-06-07T12:43:45-07:00 Feat/allow env sandbox (#194)
+d385b198ef0d76230999a35969556e660f01a44e 2026-06-07T12:28:07-07:00 2026-06-07T12:28:07-07:00 feat(sandbox): add allow_env flag to gate std:env builtin access (#189)
+160707cfd9f742620da696fdc4df6f32245aad99 2026-06-07T11:39:44-07:00 2026-06-07T11:39:44-07:00 feat(parser): add compound assignment operators +=, -=, *=, /= (#183)
+6e396cdd11d4c705aef194c221130b03969dde3a 2026-06-07T10:51:55-07:00 2026-06-07T10:51:55-07:00 feat(parser): four system limits audit fixes (#178)
+13f4be6ef099ca5b035fd067f27029f3bfad6a53 2026-06-07T07:26:18-07:00 2026-06-07T07:26:18-07:00 feat(runtime): three runtime readiness audit fixes (#172)
+0628f03f9192fafc06d917df684c03a497ede84b 2026-06-07T03:50:54-07:00 2026-06-07T03:50:54-07:00 @ (#165)
+b88d1b57f5ef59c5b7d5909818ae5ad2f4558f5f 2026-06-07T03:24:16-07:00 2026-06-07T03:24:16-07:00 @ (#159)
+80ab98dc0050fa8072edc112b820d8c465c208af 2026-06-07T03:07:13-07:00 2026-06-07T03:07:13-07:00 fix(ux): bucket 1 — six quick UX gaps from runtime audit (#150)
+eaa45068339420d1b08e58379c1b184f6c72d9e4 2026-06-07T00:49:27-07:00 2026-06-07T00:49:27-07:00 Docs/skill distribution audit ecosystem (#149)
+f91c9e07201f44c5d71b6a046f6383d5294d0d12 2026-06-06T20:22:41-07:00 2026-06-06T20:22:41-07:00 Docs/skill distribution audit ecosystem (#148)
+253736e744e30a60d0c246f44ad6cb8b5df87a51 2026-06-06T18:53:02-07:00 2026-06-06T18:53:02-07:00 docs: audit prompts, skill distribution, real-world example, ecosystem scaffolds (#147)
+2fb1a7e06209cf336de81c857c1923edb4dc2c83 2026-06-06T13:03:34-07:00 2026-06-06T13:03:34-07:00 docs(changelog): add [Unreleased] 4.0.1 section — #101 annotations, #106 DAP evaluate (#146)
+097442c5a0685aa487c8ecc90914c13286822fc4 2026-06-06T07:43:52-07:00 2026-06-06T07:43:52-07:00 Merge pull request #145 from Masterplanner25/feat/annotations-101
+ab990be39343d6c7e96a4b66a1360d5713796222 2026-06-06T07:39:01-07:00 2026-06-06T07:39:01-07:00 fix(test): update unexpected_symbol test to use ~ instead of @ (#101)
+33b6d260f74cfad2b58dba1b524c23e2e1b8ebe0 2026-06-06T07:31:18-07:00 2026-06-06T07:31:18-07:00 feat(lang): @annotation syntax — @exactly_once and @retry(...) decorators (#101)
+36bffca254b7409baec8272a54ec96c27e05f748 2026-06-06T07:27:06-07:00 2026-06-06T07:27:06-07:00 Merge pull request #144 from Masterplanner25/feat/dap-evaluate-106
+31cec33f510cd9e2ee75a2aa8adc9ae569376b73 2026-06-06T07:23:36-07:00 2026-06-06T07:23:36-07:00 Merge branch 'main' into feat/dap-evaluate-106
+63663d89f3fa516d5d352f7caf1be825787cfb0a 2026-06-06T07:14:58-07:00 2026-06-06T07:14:58-07:00 fix(dap): cast bytecode dict to list to satisfy mypy VM arg-type check
+5906e4142f901746d4b3d0045265dd89492039b0 2026-06-06T07:10:28-07:00 2026-06-06T07:10:28-07:00 @ feat(dap): implement evaluate command for interactive expression evaluation (DAP-001)
+0b9e45dd1d0abace3c44ba154a7159b706ff6f61 2026-06-06T06:56:03-07:00 2026-06-06T06:56:03-07:00 Merge pull request #143 from Masterplanner25/docs/claude-md-session-updates-2026-06-05
+af955f639ab806d8359db70ef68f2068e6b6c36c 2026-06-06T06:51:58-07:00 2026-06-06T06:51:58-07:00 Merge branch 'main' into docs/claude-md-session-updates-2026-06-05
+533c1e222b47473f05d14359741a172389938457 2026-06-06T06:51:33-07:00 2026-06-06T06:51:33-07:00 Merge pull request #142 from Masterplanner25/feat/bytecode-golden-tests-114
+8e93ba3b76ad2041abee44acd07474a505630dca 2026-06-06T06:48:57-07:00 2026-06-06T06:48:57-07:00 @ docs(claude.md): trim stale content — drop test counts column, resolved EMBED entries, Round 1 list
+86edfba91dbc5279112e3f77b3c985f8acfc9a3d 2026-06-05T22:49:25-07:00 2026-06-05T22:49:25-07:00 @ docs(claude.md): add closes-marker convention, golden test regeneration, resolve EMBED-003
+4d072d7c1972b0b8b6164ed7a3a6a6931f1c58cb 2026-06-05T22:47:59-07:00 2026-06-05T22:47:59-07:00 Merge branch 'main' into feat/bytecode-golden-tests-114
+4eadeb16723c12d0ed2a1065607f7fad6f2853d2 2026-06-05T22:47:39-07:00 2026-06-05T22:47:39-07:00 Merge pull request #141 from Masterplanner25/docs/closure-verify-gate-82
+1b5ff2a0e469d57f13fec14514d356d99a9e66c4 2026-06-05T22:44:26-07:00 2026-06-05T22:44:26-07:00 Merge branch 'main' into docs/closure-verify-gate-82
+0cc086d6da373b0bc1801576a6eecbb4a31fedaa 2026-06-05T22:43:48-07:00 2026-06-05T22:43:48-07:00 Merge pull request #140 from Masterplanner25/fix/embed-003-spawn-thread-leak-99
+80de2ac7a6bfaf3bef886780baa655f93a1bea59 2026-06-05T22:39:35-07:00 2026-06-05T22:39:35-07:00 @ test(compiler): add golden bytecode opcode-sequence tests for core constructs (#114)
+4c92c132806bc50262dae88c1e56dd78baffdae5 2026-06-05T22:37:08-07:00 2026-06-05T22:37:08-07:00 @ docs(playbook): wire closure-verify gate to nodus_gate --closed-issues (#82)
+c677fa51c7ee44ff5906dc42cb7c8d5534258d70 2026-06-05T22:35:19-07:00 2026-06-05T22:35:19-07:00 @ fix(runtime): drain subprocess_spawn pump threads on reset/shutdown (EMBED-003 #99)
+d4ff39695991fecb4844da77b3307942b59adbc1 2026-06-05T22:27:34-07:00 2026-06-05T22:27:34-07:00 Merge pull request #139 from Masterplanner25/fix/workflow-cluster-108-109-110-102
+6245bea8fa17d3994005bf72c630920a7a230255 2026-06-05T22:23:32-07:00 2026-06-05T22:23:32-07:00 @ fix(workflow): unify run_goal/resume_goal with framework runner, fix store scan, add checkpoint tests (#108 #109 #110 #102)
+b17ec552fac4f487015b187cb79d43a58cdde7f3 2026-06-05T22:05:19-07:00 2026-06-05T22:05:19-07:00 Merge pull request #138 from Masterplanner25/fix/sched001-coop-sleep-deadline
+a1c0ebdf8fe094e3cdd2a7087841ada425c82fbd 2026-06-05T21:58:39-07:00 2026-06-05T21:58:39-07:00 @ fix(runtime): SCHED-001 — cooperative sleep no longer counts against execution deadline
+12b8c39fb20b00b6f267f7f2c68d54d666cacc8c 2026-06-05T21:48:37-07:00 2026-06-05T21:48:37-07:00 Merge pull request #137 from Masterplanner25/fix/sched003-chan001
+6e6b4673417807a1b52c1b22b89197c1a79104bd 2026-06-05T21:40:09-07:00 2026-06-05T21:40:09-07:00 @ fix(mypy): use getattr for .name/.id on object-typed task values
+8408473e1a941f6316685acabbf56924ff0e3287 2026-06-05T21:28:10-07:00 2026-06-05T21:28:10-07:00 @ fix(runtime): CHAN-001 — recv() blocked coroutine no longer silently orphaned
+8e1942a6d03d347a648767a438f4d1f9572eb687 2026-06-05T21:19:04-07:00 2026-06-05T21:19:04-07:00 Merge pull request #136 from Masterplanner25/fix/low-severity-batch-83-116-128-131
+42937cbf2cf353e81da45d90c8b5ae67661344bd 2026-06-05T21:15:08-07:00 2026-06-05T21:15:08-07:00 @ fix: batch low-severity fixes — #83, #116, #128, #131
+b2bb207b30aa60cbd43e753d4c079f112fbb4650 2026-06-05T21:03:31-07:00 2026-06-05T21:03:31-07:00 Merge pull request #135 from Masterplanner25/docs/execution-invariants-wflow-04-06
+16534dc81bb4614785a7710193b0d84532b40484 2026-06-05T20:52:35-07:00 2026-06-05T20:52:35-07:00 @ docs: add I-WFLOW-04/05/06 invariants to EXECUTION_INVARIANTS.md
+e41db4a8736a4ec6ad8d93ab9276c3eac07116d5 2026-06-05T20:46:28-07:00 2026-06-05T20:46:28-07:00 Merge pull request #134 from Masterplanner25/fix/ux-hints-123-127-129-130
+c5496d8b1dc1833e291f75a848a946165f7c3e43 2026-06-05T20:43:23-07:00 2026-06-05T20:43:23-07:00 @ fix(types): guard _bare_import_hints access against VM | None (mypy)
+2ab01ca80620c41d526fec772d42c07eb25e03fa 2026-06-05T20:41:23-07:00 2026-06-05T20:41:23-07:00 @ docs(embedding): fix Windows-unportable sys.executable in concurrency example (closes #126)
+97d3d74822594438c3ee2ceccdc79fc2616b198f 2026-06-05T20:28:58-07:00 2026-06-05T20:28:58-07:00 @ fix(ux): targeted error hints for await, map iteration, bare import, starts_with/ends_with
+966a1aa126c6afa6351e5b41f1a8441dfe6b36b2 2026-06-05T20:04:27-07:00 2026-06-05T20:04:27-07:00 Merge pull request #133 from Masterplanner25/fix/embed-defaults-119-97
+3965d69bc3f7b6ab68f0334030cb359400e7205f 2026-06-05T19:59:03-07:00 2026-06-05T19:59:03-07:00 @ fix(lint): remove unused EXECUTION_TIMEOUT_MS import from embedding.py
+f9b1af206713547fe40962ceb1c1261b881f4bda 2026-06-05T19:41:40-07:00 2026-06-05T19:41:40-07:00 @ fix(embedding): secure NodusRuntime() defaults (closes #119, #97)
+1882ec7fed4607d3e20202cd0903648a04b6cfb6 2026-06-05T19:16:51-07:00 2026-06-05T19:16:51-07:00 Merge pull request #132 from Masterplanner25/fix/v4-eval-batch-ab
+e0d3f85ea08412e5e8d96bd543fb00913baec575 2026-06-05T19:13:54-07:00 2026-06-05T19:13:54-07:00 Merge branch 'main' into fix/v4-eval-batch-ab
+49132cb68c9ed775236fe7e0e623690b22f6b57c 2026-06-05T19:10:29-07:00 2026-06-05T19:10:29-07:00 @ fix(lint): remove unused os import in WorkflowDslTests.setUpClass
+44c6dcc66afe3965577a21b3afd44e7597001363 2026-06-05T08:02:41-07:00 2026-06-05T08:02:41-07:00 @ fix(tests): fix two CI-only test failures
+f23661c5db58bbab463264f67b7454c0ea4533d4 2026-06-05T06:03:40-07:00 2026-06-05T06:03:40-07:00 docs(eval): add v4.0.0 post-publish eval results and security matrix
+82a50fe3eb98b34097d9fd8bcf7b5942f0a089fd 2026-06-04T22:10:02-07:00 2026-06-04T22:10:02-07:00 Merge pull request #118 from Masterplanner25/release/v4.0.0-pypi
+a8bd876ed2c05f00c4804b36172f3b407b0e3c94 2026-06-04T22:05:18-07:00 2026-06-04T22:05:18-07:00 fix(tests): fix test_worker_death_detected_by_sweeper flaky on CI
+6d80ac600af512f984045c6831c60aafdbc24aaf 2026-06-04T21:54:29-07:00 2026-06-04T21:54:29-07:00 fix(tests): fix three timing-sensitive flaky tests
+2426a865b393d68c74f759ebe13c8928776e8909 2026-06-04T21:40:40-07:00 2026-06-04T21:40:40-07:00 docs: mark v4.0.0 as published to PyPI
+fcdf7773d4706a5cce6b7df93d01e97e76830745 2026-06-04T20:50:08-07:00 2026-06-04T20:50:08-07:00 fix(stdlib): add missing aliases and fix flaky timing test
+fada9676db29220e72995563e077dc11bcff9af6 2026-06-04T20:02:00-07:00 2026-06-04T20:02:00-07:00 docs: mark v4.0.0 as released on GitHub
+08b0de788aa7ea0f84d0efc6510ae23e42fd3680 2026-06-04T05:08:39-07:00 2026-06-04T05:08:39-07:00 docs(CLAUDE.md): add wiki local repo to key file locations table
+c09c1ff92ab3fe6aae49abd7aa99c14ccd6ee6d8 2026-06-03T23:26:56-07:00 2026-06-03T23:26:56-07:00 docs: mark v4.0.0 as pre-release in README, llms.txt, llms-full.txt
+af76cf2f43ed14252718e50b6116a5d5ef1fa031 2026-06-03T23:19:55-07:00 2026-06-03T23:19:55-07:00 docs(llms.txt): add wiki section with 8 key page links
+5cde1df6b357dbb562a87a8fa3331ff18c5ff68c 2026-06-03T22:38:51-07:00 2026-06-03T22:38:51-07:00 docs(ecosystem): add GitHub repo links to all packages in status tables
+901e5a749b1ed5f30109de06eb6b4d1bb6abebf5 2026-06-03T22:36:40-07:00 2026-06-03T22:36:40-07:00 docs(ecosystem): expand README to list all 29+ packages with publish status
+9ef7a0ac1412f9a864e5ca3630637c021333bdc6 2026-06-03T22:22:31-07:00 2026-06-03T22:22:31-07:00 @ docs(ecosystem): update spec directory to reflect implementation status
+68083721be13145a735df4470ace8e93c2b35d2a 2026-06-03T22:16:45-07:00 2026-06-03T22:16:45-07:00 @ docs(onboarding): fix std:string typo, goal-run command, duplicate link
+0236e048166671581c1e6a5c963659fa4c7593dd 2026-06-03T22:14:14-07:00 2026-06-03T22:14:14-07:00 @ docs(guide): correct stale references and wrong values across 9 guide files
+473495552f9925c8df12c266f41d212e4a80e3fd 2026-06-03T21:57:41-07:00 2026-06-03T21:57:41-07:00 examples: fix benchmark timeout, annotate interactive demo, add workflow + error handling
+eb0717ca39688f7441a7689cd9349d8f5354b8d0 2026-06-03T21:21:09-07:00 2026-06-03T21:21:09-07:00 docs(v4.0): resolve three v4.0-milestone issues before publish
+8a0199733fceebf7b17ef0a7c25bfa8b290eca46 2026-05-31T21:38:41-07:00 2026-05-31T21:38:41-07:00 @ docs(CLAUDE.md): record PyPI new-project rate limit lesson and publish status
+93cc65fadaebf05d327d2c61331759b05affe1ae 2026-05-31T20:19:41-07:00 2026-05-31T20:19:41-07:00 @ docs(CLAUDE.md): correct SPAWN-001 issue number from #116 to #117
+55e003b90d2be2adfe9aa8883efe5dd566a5ed8c 2026-05-31T19:38:37-07:00 2026-05-31T19:38:37-07:00 @ fix(cli): catch LangSyntaxError in fmt — clean message instead of traceback (#115) fix(vm): lazy-import get_default_workflow_runner to break circular import (CIRC-001, #103) chore(CLAUDE.md): trim stale completion narratives and historical tables (~94 lines) fix(README): remove JSON-LD script block — GitHub renders it as bare text, not metadata docs(architecture): add INFINITY_PATTERN_MAPPING and AINDY integration plans docs(DOCSET_INDEX): add architecture document section and Infinity mapping entry docs(EXECUTION_INVARIANTS): add cross-reference to INFINITY_PATTERN_MAPPING
+7b77cc26eadf58c362fb537cf63424cb4e8add56 2026-05-31T18:29:01-07:00 2026-05-31T18:29:01-07:00 @ docs(eval): add generalized Stage 4 eval template; point EVAL_POSTPUBLISH to it
+c39724f38e8ee6708890203ed46897cf77418c46 2026-05-31T18:20:27-07:00 2026-05-31T18:20:27-07:00 @ docs(CLAUDE.md): session handoff — Gate 10 complete, quirk corrections
+aaa8662351498364dedb8111bd83cd76edab1cbc 2026-05-31T18:13:07-07:00 2026-05-31T18:13:07-07:00 @ eval(v4.0.0): Gate 10 creator validation complete
+fe7d61dd1badbe88d401216969541773cb3f32e3 2026-05-31T17:53:44-07:00 2026-05-31T17:53:44-07:00 @ fix(packaging): make nodus-retry an optional dep, not required
+e3556da2a04422fe6c86a32b153c64e9cac03f97 2026-05-31T17:32:56-07:00 2026-05-31T17:32:56-07:00 @ fix(ci): skip nodus_retry/nodus_cb tests when packages absent; add __len__ to fallback store
+2170ef8d199f5d4ff9e725d4050f3602c24d9b07 2026-05-31T17:22:48-07:00 2026-05-31T17:22:48-07:00 fix(ci): optional nodus_retry in effects_module; fix 13 mypy errors in runner
+88f5b4bf3a7b90a7aca43bc2278e0f09292192d7 2026-05-31T16:44:08-07:00 2026-05-31T16:44:08-07:00 fix(ci): make nodus_retry import optional; fix 8 ruff errors
+bd45051dca065d1eef21a79966d6823185251577 2026-05-31T16:33:02-07:00 2026-05-31T16:33:02-07:00 docs(CLAUDE.md): session housekeeping — test counts, fixed failures, new locations
+844afa95f9877a670331c5c1f0f2c36bd270f388 2026-05-31T16:21:45-07:00 2026-05-31T16:21:45-07:00 feat(discoverability): llms.txt + llms-full.txt + ecosystem cross-links
+7357a0bdfb1bb9fa0b769fab411c30b9dc2f099c 2026-05-31T16:04:41-07:00 2026-05-31T16:04:41-07:00 feat(eval): v4 eval scripts + pre/post-publish prompts
+26a4078c6c8b5cc301c7ed78f909ea1c30a084ab 2026-05-31T15:43:44-07:00 2026-05-31T15:43:44-07:00 @ docs(CLAUDE.md): update NAME-COL-001 notes post Option A rename
+77b6f1555ddcf6897217fe8af991387d449b3599 2026-05-31T15:40:57-07:00 2026-05-31T15:40:57-07:00 fix(NAME-COL-001): rename in-tree modules to nodus_lang_schema/nodus_lang_workflow
+641f017120f5b2f5693600b9696729ec9bb92aa7 2026-05-31T14:23:27-07:00 2026-05-31T14:23:27-07:00 docs(maturity): 90-day checklist completed + re-score 72.5 → 82-83
+e6a437a09f9b74800943205b1c54ed3ec9ecd49d 2026-05-31T14:08:51-07:00 2026-05-31T14:08:51-07:00 feat(ecosystem): companion library milestone plan — contract + 4 skills
+70b0d6246155617b1abb420ddb2f74e2578b3b09 2026-05-31T13:41:53-07:00 2026-05-31T13:41:53-07:00 feat(stability): security CI gate + nodus stability command + branch cleanup
+88a056bb34a8a67ee9813ab50d2c32971aa0c5e6 2026-05-31T13:19:13-07:00 2026-05-31T13:19:13-07:00 feat(graduation): full plan for freezing experimental surfaces
+f19d830fad3a62a15f4a3495fa1844a7c425cceb 2026-05-31T12:45:08-07:00 2026-05-31T12:45:08-07:00 docs(spec): language identity preamble + static types reframe + stale index
+9d8395f7bbd7afbb0384213fe0cd05b1828f9e8a 2026-05-31T12:38:56-07:00 2026-05-31T12:38:56-07:00 @ docs(arch): update ARCHITECTURE.md for v4.0 accuracy
+ed5fe1069d4aa61a330b3d152b186b86a922e828 2026-05-31T12:35:52-07:00 2026-05-31T12:35:52-07:00 @ docs+track: DAP evaluate gap — #106, skill, tech debt, drift policy
+a5c552f5391fe2e41d18dc8bff5da22bee905abc 2026-05-31T12:33:17-07:00 2026-05-31T12:33:17-07:00 @ docs(guide): onboarding pass + AI primitives guide + ecosystem overview
+1303b9eccb0f2b4544cb8695f1f71528022a6be0 2026-05-31T12:17:53-07:00 2026-05-31T12:17:53-07:00 @ fix(embedding): run_file returns ok=False for missing/unreadable files (F30)
+54558392aa54dd48482eb998f9cd2f6743cdc07d 2026-05-31T12:09:14-07:00 2026-05-31T12:09:14-07:00 @ docs(embedding): document on_error, shutdown, async concurrency, trace/effects
+f24e2e3c84cf8361947e10ba72d8b602c88dfa2f 2026-05-31T11:47:27-07:00 2026-05-31T11:47:27-07:00 @ fix(goal): repair test_resume_goal — resume_goal bypasses WorkflowFrameworkRunner
+16eb034b5ff75c5faa43bf6ce2eaf28ce714a52f 2026-05-31T11:30:24-07:00 2026-05-31T11:30:24-07:00 @ ci(coverage): raise gate 60% → 70%; update baseline to 1638 tests / 76%
+f83b75c2246f322c21ca79ca3adcb4f5e8a7091d 2026-05-31T11:11:21-07:00 2026-05-31T11:11:21-07:00 docs(readme): reposition as orchestration DSL + expand stdlib section
+36bb5455977bca02d1b6e9ec06b0ee831dbec690 2026-05-31T11:04:24-07:00 2026-05-31T11:04:24-07:00 @ docs(release): Gate 10 + pre-publish creator validation + issue response policy
+5171517732b649f8e4b2edc94b708b61fac1d63c 2026-05-31T10:51:36-07:00 2026-05-31T10:51:36-07:00 @ feat(skills): add /nodus-mcp-oauth and /nodus-a2a-validators triggers for v1.0 auth work
+5878b3952ffb9199bd83f62a1db7e442b16fec8a 2026-05-31T10:26:44-07:00 2026-05-31T10:26:44-07:00 @ feat(execution-model): EMBED-002/003/004 + channel/coroutine/finally edge-case tests
+44dacb7b3303b4467675106006a92680238aac28 2026-05-31T08:56:51-07:00 2026-05-31T08:56:51-07:00 @ fix(security): enforce allowed_paths on subprocess file redirects and cwd
+3df54f50e60227ced7747ef8d3004773b5bc2a50 2026-05-31T07:43:55-07:00 2026-05-31T07:43:55-07:00 @ ci(mypy): promote gate from non-blocking to blocking
+a9aa2e5d20c3af59c0df16b27b00ce91bc52574f 2026-05-31T07:40:47-07:00 2026-05-31T07:40:47-07:00 @ fix(types): Phase D mypy — 88 → 0 errors, zero across all 114 source files
+b4a45797949aff1e9b64f7f2706e1ecee4bc8622 2026-05-31T07:11:06-07:00 2026-05-31T07:11:06-07:00 @ fix(types): Phase C mypy — AST nodes, formatter, loader, dap, vm (148 → 88)
+6a488e054248720cd5b00d2d8cba98f000b54f5b 2026-05-31T06:57:13-07:00 2026-05-31T06:57:13-07:00 @ fix(types): Phase B mypy — task_graph.py (190 → 148 errors, −42)
+e14eebabb0a564dec949fa9519eeef02ccd1cc09 2026-05-31T06:30:49-07:00 2026-05-31T06:30:49-07:00 @ fix(types): Phase A mypy — except-as-err renames + module-callable fixes (260 → 190)
+eb171b47c6f5826ca87877fdc8649f7559b0ed42 2026-05-31T02:11:17-07:00 2026-05-31T02:11:17-07:00 @ docs(CLAUDE.md): comprehensive publish sequence — all 29 packages in dependency order
+665c2cdc776ba054370a014b60099f18aa59897b 2026-05-31T02:04:19-07:00 2026-05-31T02:04:19-07:00 @ docs(CLAUDE.md): SemVer policy + embedding API traps section
+7c1256f9bc95c678f649a07036e3579ebb9df83c 2026-05-31T02:00:10-07:00 2026-05-31T02:00:10-07:00 @ docs(tech-debt): add EMBED-001 through EMBED-004 and CHAN-001 to TECH_DEBT.md
+f6b2c3806339cf7e3f6a731a2bcd19641aec133a 2026-05-31T01:54:17-07:00 2026-05-31T01:54:17-07:00 @ fix(version): revert 4.1.0 → 4.0.0 everywhere — SemVer requires publication before increment
+1ff3629207700e2e75512f648f05f9e744448cd0 2026-05-31T01:44:36-07:00 2026-05-31T01:44:36-07:00 @ docs(CLAUDE.md): repo alignment findings + dep audit pattern + ecosystem fixes
+fe7711cef9682f20d814c87db5972600d86f95c4 2026-05-30T23:46:16-07:00 2026-05-30T23:46:16-07:00 @ docs: V4_0_PLAN.md addendum + LIBRARY_ECOSYSTEM.md publish-status corrections
+7bd9cf1ec80f8f0f4ddd4b53d2894288da9ed1be 2026-05-30T23:37:24-07:00 2026-05-30T23:37:24-07:00 @ docs: v4.1.0 doc sweep — CHANGELOG, README, ecosystem docs, TECH_DEBT, CLAUDE.md
+e564008d335356c812565a6d3e1d49da45e34f2d 2026-05-30T22:05:17-07:00 2026-05-30T22:05:17-07:00 @ feat(contracts): HandlerContract infrastructure + tool effects/returns_schema enforcement
+45aa6e6f271b40fde14aa87431f0356094be6b27 2026-05-30T18:34:36-07:00 2026-05-30T18:34:36-07:00 @ feat(phase-6): AI-native language primitives — identity, memory ns, syscall, effects, retry/CB
+ee16721aeb2bc05f7eff25526f27044cde804a05 2026-05-30T17:41:26-07:00 2026-05-30T17:41:26-07:00 @ docs: fix stale companion repo sections + dual-impl warnings + nodus-memory-phase skill
+7e9e539ffba34dc56a2bc893ddaa6b8eae4b481e 2026-05-30T17:26:12-07:00 2026-05-30T17:26:12-07:00 @ docs(CLAUDE.md): complete ecosystem — 27 standalone packages across 6 tiers
+7eec582db69c63327e58f78c2e7f7bc7471f2e1e 2026-05-30T16:01:32-07:00 2026-05-30T16:01:32-07:00 @ docs(CLAUDE.md): add 5 OpenClaw-derived packages + update nodus-state/observability-framework
+181d61786cabf219648c17c9397d632500f37049 2026-05-30T15:27:06-07:00 2026-05-30T15:27:06-07:00 @ docs(CLAUDE.md): add nodus-workflow and nodus_schema sections
+7367ef103ee8cf6f23cb0c28d6b40e6bd0efaea5 2026-05-30T15:26:06-07:00 2026-05-30T15:26:06-07:00 feat(workflow): nodus-workflow framework + nodus_schema foundation
+7932fb20790be9a17162f5179ff06daf98cbe25e 2026-05-30T14:27:58-07:00 2026-05-30T14:27:58-07:00 @ feat(skills): add /nodus-memory-phase and /nodus-extension-phase skills
+6d9662dc8d841ee9c924b9c7544c469474f715e7 2026-05-30T14:19:33-07:00 2026-05-30T14:19:33-07:00 @ docs(CLAUDE.md): note pre-existing test_resume_goal failure
+fdaf27e1e8070b1ecc758e7d011cf40f63f69a5d 2026-05-30T14:18:58-07:00 2026-05-30T14:18:58-07:00 @ docs(CLAUDE.md): add new companion libraries, aindy packages, incubators, and gotchas
+8bfbf111cb0cc81dcf1afeb8b0e5177232d4a693 2026-05-30T14:12:06-07:00 2026-05-30T14:12:06-07:00 @ fix: invalidate importlib caches in _resolve_installed_package
+ce3c5cb7c48d2a7252f3bda3e9cbed545f0eafa3 2026-05-29T20:28:09-07:00 2026-05-29T20:28:09-07:00 docs(EMBED-001): warn about 200ms default in NodusRuntime docstring + EMBEDDING.md
+7f44910a768f0bbb92098d478bf511dae265e5c4 2026-05-29T19:59:16-07:00 2026-05-29T19:59:16-07:00 fix: smoke test — drop --no-deps since httpx is a required dependency
+8f956de3aee1bd6dba3c6d0b78ab1c8e8c3bb1cb 2026-05-29T19:51:16-07:00 2026-05-29T19:51:16-07:00 fix: replace hardcoded Windows nodus.exe paths with portable sys.executable + nodus.py
+566af40afc2a21c0a71983335ac663c81dcdc386 2026-05-29T19:39:52-07:00 2026-05-29T19:39:52-07:00 chore: update CLAUDE.md — language quirks, a2a API, Phase 5 status
+c91fff7c6ddbcce214e9ffc65603d403643336da 2026-05-29T19:33:23-07:00 2026-05-29T19:33:23-07:00 @ fix: pre-Phase-5 bundle — SCHED-002 propagation + 5 eval doc fixes
+419d37d2b011348ba03c6e1888d2e4513acdcbcc 2026-05-29T17:25:57-07:00 2026-05-29T17:25:57-07:00 @ fix: httpx missing from requirements.txt + unclosed file handles in tests
+6e788fed3333bb4563cb3fdee129ea0a8e12a9f4 2026-05-29T17:01:51-07:00 2026-05-29T17:01:51-07:00 @ fix: stdlib .nd formatting (use python nodus.py, not nodus.exe) + pre-commit hook
+e6eab734d700058d1a729a1711e7d1bd25b8155d 2026-05-29T16:52:38-07:00 2026-05-29T16:52:38-07:00 style: fmt stdlib .nd files via python nodus.py (CI formatter path)
+ec23eb283092d85ee311aab60955f759f57931ac 2026-05-29T16:48:50-07:00 2026-05-29T16:48:50-07:00 @ chore: log F0-07 decision + fmt stdlib .nd files (CI gate)
+3f57a95314cbdc11456ab01e439ede0a505047a4 2026-05-29T16:34:33-07:00 2026-05-29T16:34:33-07:00 style: fmt stdlib .nd files (CI format gate)
+8908756bd4b185e401e5756a6685a265beb39f26 2026-05-29T08:21:31-07:00 2026-05-29T08:21:31-07:00 @ chore: bump version to 4.0.0 + add Python 3.10/3.13 classifiers
+3d7c1509e24b2de93fff447d4f32724817f8e0e3 2026-05-29T08:12:26-07:00 2026-05-29T08:12:26-07:00 @ docs: documentation maturity sweep — governing layer + reconciliation
+d10defddde9657746f46a4fa45940fdcfc02d183 2026-05-28T23:13:45-07:00 2026-05-28T23:13:45-07:00 chore(CLAUDE.md): update nodus-mcp status — v0.1.0 complete, next: nodus-a2a
+d377b03094797ae24b7197c5688acc15348b23dc 2026-05-28T19:22:50-07:00 2026-05-28T19:22:50-07:00 fix: resolve all ruff lint violations (CI unblock)
+fb6345b13d425b0c5b789b44d5bcfce1cab8c517 2026-05-28T17:05:55-07:00 2026-05-28T17:05:55-07:00 chore: update CLAUDE.md + add nodus-mcp-phase skill
+ea16b103b66c60d6dc897a904a114d3bd41bff7d 2026-05-28T07:38:21-07:00 2026-05-28T07:38:21-07:00 feat(resolver): third-party .nd resolution via nodus.nd entry-point group
+dee25f08057acc294e5f27a9e0368fb9ca915deb 2026-05-28T06:19:02-07:00 2026-05-28T06:19:02-07:00 docs: add testing guide + fix doc 07 async example
+2c5a00e78a3c86240e2e9e94678b21caa78e745e 2026-05-28T01:28:10-07:00 2026-05-28T01:28:10-07:00 docs(CLAUDE.md): document pre-existing ruff violations in src/
+b5250f311813562801afcb8aa61f05cb3c7019d0 2026-05-28T01:27:33-07:00 2026-05-28T01:27:33-07:00 docs(Phase 4): documentation sweep — CHANGELOG, migration guide, gate passes
+abd3978f629bc7719084ff749ecfc0437c7a6a23 2026-05-28T01:15:36-07:00 2026-05-28T01:15:36-07:00 feat(3D.1+3D.2): type() returns "float"; numeric-only equality (Docs 10+11)
+eb879ee082ebebc9f1674bfd5b2ed9246de67872 2026-05-28T01:02:03-07:00 2026-05-28T01:02:03-07:00 feat(3C.4): implement nodus_gate doc-vs-code reconciliation gate (Doc 12)
+93e7a82e851c2886399e7925cf531c56723204cc 2026-05-28T00:49:36-07:00 2026-05-28T00:49:36-07:00 feat(3C.3): implement std:test framework + nodus test CLI (Docs 07+08)
+ffd652de5bab754ed3c7ecd9d897b6e5fceccae6 2026-05-27T23:52:23-07:00 2026-05-27T23:52:23-07:00 feat(3C.2): implement tool registry (Design Doc 06)
+0faf57998161dbd51e7a1bd275f93a0ecb5027b4 2026-05-27T21:11:47-07:00 2026-05-27T21:11:47-07:00 @ feat(3C.1): implement string interpolation "\(expr)" syntax
+35de446f79836dadf1d7f49bd5a625e7cd4165e6 2026-05-27T20:37:07-07:00 2026-05-27T20:37:07-07:00 feat(stdlib): std:subprocess namespace for process execution
+958c6fb3f82087bc18b7a5633fc74bd74e6b0502 2026-05-27T20:05:38-07:00 2026-05-27T20:05:38-07:00 feat(stdlib): std:http namespace for HTTP client
+0138e9cbf5256a5d8b43d0921917e5846512b1fd 2026-05-27T19:34:51-07:00 2026-05-27T19:34:51-07:00 @ feat(stdlib): std:hash, std:encoding, std:secrets namespaces
+8378ddaccf21573a76f6e2ed70491bb595334cdc 2026-05-27T19:28:18-07:00 2026-05-27T19:28:18-07:00 @ feat(stdlib): std:time namespace for datetime/duration/calendar
+a222f044079d0dd10aead406a2e761adc73c92f6 2026-05-27T19:16:03-07:00 2026-05-27T19:16:03-07:00 @ feat(stdlib): std:env namespace for environment variables
+c39ba063edb1952e477b3d368dde4dd5e2b1ad6e 2026-05-27T18:52:14-07:00 2026-05-27T18:52:14-07:00 @ docs(design),fix(workflow): amend doc 15 — missing_tasks implemented, self-cycle verified
+1475cbb963a3540569fd2584795be3bb00a85265 2026-05-27T08:08:25-07:00 2026-05-27T08:08:25-07:00 @ feat(vm,workflow): Doc 15 — cyclic workflow returns err record
+d8e7e9c7f0ad9b822105033da082f261f6c5022b 2026-05-27T07:58:24-07:00 2026-05-27T07:58:24-07:00 feat(stdlib,builtins): len/count/index_of/last_index_of/range return int (doc 14)
+e7b857d0cb91efc1dc6c723f0ac5caff9704dc23 2026-05-27T07:48:40-07:00 2026-05-27T07:48:40-07:00 feat(vm,stdlib): IEEE 754 float division + math constants and predicates (doc 09)
+b872eb3e65b200f9d789f5ef5b93747fbce77286 2026-05-27T07:36:48-07:00 2026-05-27T07:36:48-07:00 feat(vm): err records get path/line/column/stack/origin via CALL_BUILTIN wrapping (#78)
+7ccb3c22eb3ed3abbdecac0269cd46fa42e84137 2026-05-27T07:04:54-07:00 2026-05-27T07:04:54-07:00 @ docs(design): add Phase 1 docs 14 and 15 (retroactive Phase 1 extension)
+ae0e343259080828da94686cfb47d5a6f19b5835 2026-05-27T00:01:19-07:00 2026-05-27T00:01:19-07:00 @ docs(governance): update LANGUAGE_VISION.md + PLAYBOOK_MAJOR.md
+e8325da76f5bd47fff7fd12a9b7c207e705db598 2026-05-26T23:57:53-07:00 2026-05-26T23:57:53-07:00 @ fix(cli): workflow/graph run --help now display help (BUG-V31E-03)
+398d375c80998537ba3056e9cd9e3ca512273c69 2026-05-26T23:38:14-07:00 2026-05-26T23:38:14-07:00 docs(design): add 12-doc-vs-code-gate.md (Phase 1 doc 13 of 13; FINAL)
+26e2acd78d77f1e69a29bdc6cb1cce1dd2e5eda8 2026-05-26T23:11:53-07:00 2026-05-26T23:11:53-07:00 @ docs(design): add 07-test-framework-api + 08-test-framework-coverage (Phase 1 docs 11-12 of ~13)
+058f38ef7cb1ff1de23d69c3df2918f995137be9 2026-05-26T22:01:30-07:00 2026-05-26T22:01:30-07:00 @ docs(design): add 06-tool-registry-library-handlers.md (Phase 1 doc 10 of ~13)
+01dda3016f3b3e2b5d4435dfe05d7b8e3993f3c9 2026-05-26T21:21:55-07:00 2026-05-26T21:21:55-07:00 @ docs(design): add four breaking-change docs (Phase 1 batch 6, docs 6-9 of ~13)
+a1e8538b44ef38013f8da67a0ac0f7df18e15997 2026-05-26T20:14:15-07:00 2026-05-26T20:14:15-07:00 @ docs(design): add 05-string-interpolation.md + bytecode impact sections
+1b0ed939db46da2568dc090e6de05fb51ae108d5 2026-05-26T19:20:55-07:00 2026-05-26T19:20:55-07:00 @ docs(design): add 03-crypto-hashing-api.md (Phase 1 doc 4 of ~13)
+dea2b13243200928ac8d71d3388bd24ee1fd2529 2026-05-26T19:06:08-07:00 2026-05-26T19:06:08-07:00 @ docs(design): add 02-datetime-api.md (Phase 1 doc 3 of ~13)
+ab57a045304b0f099c19d99221da83a97f4888ef 2026-05-26T06:35:09-07:00 2026-05-26T06:35:09-07:00 @ docs(design): add 04-subprocess-api.md (Phase 1 doc 2 of ~13)
+b713120749e747d1c3310e9fe563aeddb0581858 2026-05-26T06:20:12-07:00 2026-05-26T06:20:12-07:00 @ docs(design): add 01-http-api.md (Phase 1)
+2729da833c4ff859eb07818136c6a34359b15a80 2026-05-25T21:54:45-07:00 2026-05-25T21:54:45-07:00 @ docs(language,governance): land "capabilities, not orchestration" principle
+7780eb5daa179336f465b01b989cf5f4b01363eb 2026-05-25T21:15:24-07:00 2026-05-25T21:15:24-07:00 @ docs(governance): update playbooks with session methodology, CHANGELOG diff check, spec fetch
+9b02a18ef675fe4f89e764d5e1b5aa0d4c4aee44 2026-05-25T21:13:58-07:00 2026-05-25T21:13:58-07:00 @ docs(governance): update V4_0_PLAN for two-library launch coordination
+bbe7b2cab244eed3b6ad6cf16a91d61538b83e29 2026-05-25T21:11:33-07:00 2026-05-25T21:11:33-07:00 @ docs(design): add Decision 17 (nodus-a2a v0.1) + Decision 16 amendment
+2e3a9f22f861c2d9893ca00bb3107ca5af424a23 2026-05-25T21:07:55-07:00 2026-05-25T21:07:55-07:00 @ docs(governance): add LIBRARY_ECOSYSTEM.md
+60c5b94768e5e872eb773d6b44f4691fc15a7482 2026-05-25T21:07:30-07:00 2026-05-25T21:07:30-07:00 @ docs(changelog): backfill v3.0.2 strings.split fix
+c61096e2a252f2f07124b370c5841e66e172b383 2026-05-25T19:28:14-07:00 2026-05-25T19:28:14-07:00 chore(meta): update CLAUDE.md and add milestone-transition skill
+c039173de24d159ce55b15641ddf9db3e8a8d688 2026-05-25T19:22:15-07:00 2026-05-25T19:22:15-07:00 fix(lint): resolve ruff F401/E402 errors in io.py and test_v301_commit4.py
+bfefb2fdebc00a68b3fe2e00d568681dbd280938 2026-05-25T19:16:57-07:00 2026-05-25T19:16:57-07:00 docs(governance): v4.0 Phase 0 complete
+f9cf220b81ee808f1e278a0d11abcb89208d99be 2026-05-25T16:33:33-07:00 2026-05-25T16:33:33-07:00 chore(examples): prune and rename examples/, retire stale onboarding docs
+3ad3d3151885d15844eaba0212fde9dccb234c49 2026-05-25T16:01:04-07:00 2026-05-25T16:01:04-07:00 release: bump to 3.0.2, close v3.0.1 eval blockers
+bbeedccfa5591ece61308193e06d565a6abe41e9 2026-05-25T15:59:30-07:00 2026-05-25T15:59:30-07:00 fix(lexer,stdlib): 1I parse error and math.log argument order
+9dbbef9cb2a76af4ac2b091b3f8826543fd9ddd4 2026-05-25T13:00:03-07:00 2026-05-25T13:00:03-07:00 chore(meta): update CLAUDE.md and skills from v3.0.1 session review
+6475000dc9002ab0d0849e7dcf6aa41bbb30e419 2026-05-25T12:43:52-07:00 2026-05-25T12:43:52-07:00 docs(governance): add top-level release playbook index (RELEASE_PLAYBOOK.md)
+e53bec4e5eeb7337b4d68852e504513f82aedd67 2026-05-25T12:36:09-07:00 2026-05-25T12:36:09-07:00 docs(governance): add Playbook A — patch and minor release procedure
+aa6103e0a7fde29492bb30bc4aa535b0239a779e 2026-05-25T12:28:45-07:00 2026-05-25T12:28:45-07:00 docs(governance): add Playbook B — major release procedure
+a639c8d07a1053391898a9d5dcb14fb982db18f2 2026-05-25T11:08:55-07:00 2026-05-25T11:08:55-07:00 docs: add BUG-E12 to CHANGELOG v3.0.1 entry
+8388f54e02afb68f77eec51904c7a4ace90a65f8 2026-05-25T11:07:49-07:00 2026-05-25T11:07:49-07:00 fix(lexer): uppercase I integer suffix gives parse error, not name error (BUG-E12 #64)
+628e8194af78641416f1c1516272bd59c0cfdc7a 2026-05-25T11:01:07-07:00 2026-05-25T11:01:07-07:00 release: v3.0.1
+d83902b96d2fbc56456c3561b1ab88c7370da86a 2026-05-25T10:59:00-07:00 2026-05-25T10:59:00-07:00 fix(misc): polish, deprecations, and v3.1 design items captured
+2ba45d2902c65f528e5ffc8ac84910792ffe2b91 2026-05-25T10:50:14-07:00 2026-05-25T10:50:14-07:00 docs(v3): reconcile migration guide and policy docs with shipped behavior
+e09d54fda86a97ca36a4dadc2283cc0a873668cd 2026-05-25T10:46:08-07:00 2026-05-25T10:46:08-07:00 fix(embedded-api): host_globals plumbing and exception propagation
+1773e6e3ead8119fd40cd5dbbe00fa3da53e56d6 2026-05-25T10:38:52-07:00 2026-05-25T10:38:52-07:00 fix(stdlib,parser): complete Replace contract + accept catch parens
+d4c7a0cf188be0b73b57c917cc7f190f0a784e4e 2026-05-25T06:36:20-07:00 2026-05-25T06:36:20-07:00 chore: fix ruff lint errors blocking CI (F401, F541, E741)
+ccf30eb952902a6a40128d49aad510ec3c698fca 2026-05-25T06:23:41-07:00 2026-05-25T06:23:41-07:00 release: v3.0.0
+b1044c8addc9844516051bd7b6c5296da7a15833 2026-05-25T02:21:31-07:00 2026-05-25T02:21:31-07:00 feat(v3): Phase 3 Python error replacement (BUG-038, BUG-045)
+76906caf2d1a91028bd510ceffb8639494d929b5 2026-05-25T01:54:27-07:00 2026-05-25T01:54:27-07:00 feat(phase3): implement integer type with 'i' suffix literal (BUG-012 / #15)
+29317cea53c896af8d7dd34d1b33f30981bdf75c 2026-05-25T01:12:46-07:00 2026-05-25T01:12:46-07:00 fix(batch-2c): six runtime/parser/cli/doc fixes for v3.0
+7d7b33d873764674358a425ff4a9bc4d6cda24f4 2026-05-25T01:04:58-07:00 2026-05-25T01:04:58-07:00 fix(batch-2b): seven stdlib/parser/doc fixes for v3.0
+c29fd675a1cca97ae036df4109d1a3e165c92a2c 2026-05-25T00:54:15-07:00 2026-05-25T00:54:15-07:00 fix(workflow): cyclic dependency now returns ok=False instead of ok=True (BUG-050 #50)
+60e6d5224ba213833e5e0bf8f377fa3b4db222b0 2026-05-25T00:50:40-07:00 2026-05-25T00:50:40-07:00 fix(collections): replace O(n) has_key with O(1) builtin alias (BUG-033 #34)
+dac615b08e304422aa13c4369cc257ffae80c76b 2026-05-25T00:40:59-07:00 2026-05-25T00:40:59-07:00 fix(vm): finally block now runs when catch block contains a return
+d4a9739d906b9985835629f32b8185512bb42525 2026-05-25T00:34:06-07:00 2026-05-25T00:34:06-07:00 fix(compiler): raise compile-time error for imports in nested positions
+fb1b4c16dcbc6cf778456d2357be9f7c7ec2ddb9 2026-05-25T00:25:06-07:00 2026-05-25T00:25:06-07:00 docs(governance): capture v3.0 phase 0 process gaps in tech debt
+5969030064345d2d83ee4070cb8963b0ec1d2871 2026-05-24T23:52:48-07:00 2026-05-24T23:52:48-07:00 docs(design): add v3.0 Phase 1 design docs and gitignore V3_0_PLAN
+6b50421751427d1168d6b0e4e8ce13fae789d0b3 2026-05-24T15:17:55-07:00 2026-05-24T15:17:55-07:00 chore: add CLAUDE.md, /file-bug and /release-prep skills
+c3aed642c0c246c115a39f1a2266b0d9324ab860 2026-05-24T14:58:29-07:00 2026-05-24T14:58:29-07:00 docs: guide cleanup — update getting-started, retire EXAMPLES.md, add guide to llms.txt
+12a41b2d64aeda5b911bc7f124fbd68613af8a2d 2026-05-24T14:54:17-07:00 2026-05-24T14:54:17-07:00 docs(guide): add workflows-and-tasks.md
+ab0f04dd1726fe982796df8007669b64761fbb98 2026-05-24T14:35:30-07:00 2026-05-24T14:35:30-07:00 docs(tech-debt): add cross-context security test rule from BUG-016/BUG-046 lineage
+1cee926b668705cd67e7773b54c3defa6e38285b 2026-05-24T14:30:56-07:00 2026-05-24T14:30:56-07:00 docs(governance): point VERSIONING.md to release.md; update COMPATIBILITY.md to v2.1.1
+eb8d06ce0a4bbbb2925400f9db1c74b18d058c19 2026-05-24T14:28:15-07:00 2026-05-24T14:28:15-07:00 docs: add semantic versioning policy to release.md
+824c2e9261ec3c02833b7d6d13edea2b0411ca33 2026-05-24T14:19:08-07:00 2026-05-24T14:19:08-07:00 docs(guide): record BUG-047, BUG-048 findings in debugging.md comment block
+5f58974183b9c8ca5c196d00435c5bae1847ff6f 2026-05-24T13:56:52-07:00 2026-05-24T13:56:52-07:00 docs(guide): add debugging.md
+f073322bad3532c9c332590eaa56b07dd4eece50 2026-05-24T13:53:13-07:00 2026-05-24T13:53:13-07:00 fix(security): forward sandbox config to module VMs in invoke_function (BUG-046)
+5d4504174c41566de33cd0124b9513e81ce18285 2026-05-24T13:22:18-07:00 2026-05-24T13:22:18-07:00 docs(guide): add embedding-nodus.md
+46dededa7f50af85dfa0ef149f3ba6f537043469 2026-05-24T12:39:59-07:00 2026-05-24T12:39:59-07:00 docs(guide): add modules-and-imports.md
+a4371f1b94157fabf063a61b4b9e54afb22b7f75 2026-05-24T12:23:47-07:00 2026-05-24T12:23:47-07:00 docs(guide): add error-handling.md
+96ad775914a3b941cd1a71556f7b663df5988154 2026-05-24T11:59:32-07:00 2026-05-24T11:59:32-07:00 docs(guide): add working-with-maps.md
+da1e86cc39b36eabd754ab166f33f64835d6dcad 2026-05-24T11:38:18-07:00 2026-05-24T11:38:18-07:00 docs(guide): add working-with-json.md
+9e9b03156abd30a608cdd8f8718422d21e576d1b 2026-05-24T11:18:43-07:00 2026-05-24T11:18:43-07:00 docs(guide): remove (coming soon) from standard-library.md link
+f914ccb3f24fdab04a9dccfbbfc2171d9368d9e1 2026-05-24T11:18:35-07:00 2026-05-24T11:18:35-07:00 docs(guide): add standard-library.md
+87da0b10b7b06c6b4f2b2ef0666de8251ba2409a 2026-05-24T10:52:38-07:00 2026-05-24T10:52:38-07:00 docs(guide): add types-and-values.md
+6aea0996208cbb7e19c7d98a709353e87c99d852 2026-05-24T10:52:23-07:00 2026-05-24T10:52:23-07:00 docs(guide): add getting-started.md
+f43ff669cd199449fcf798c93539ea684b219b74 2026-05-24T10:29:46-07:00 2026-05-24T10:29:46-07:00 docs(v2.1): P3 long-term hygiene + retire duplicate CHANGELOG
+dfd2c9fe184c0f7794d7d382e6feb73d797e19c7 2026-05-24T10:19:05-07:00 2026-05-24T10:19:05-07:00 docs(v2.1): P2 — sync GETTING_STARTED.md to v2.1.0 reality
+896e961c35ba87051cbeda86953efc47484e5d0b 2026-05-24T10:18:53-07:00 2026-05-24T10:18:53-07:00 docs(v2.1): P2 — sync release.md to v2.1.0 reality
+a2e5f8bf38bea0aba58df91dd91dbe3706bee8ff 2026-05-24T10:18:43-07:00 2026-05-24T10:18:43-07:00 docs(v2.1): P2 — sync NODUS.md to v2.1.0 reality
+080293b727ecdd0f9906d6eff8aae3cb1843b58a 2026-05-24T10:18:25-07:00 2026-05-24T10:18:25-07:00 docs(v2.1): P2 — sync EMBEDDING.md to v2.1.0 reality
+d09906839801bb58c3be753f375e143796ac6039 2026-05-24T10:18:12-07:00 2026-05-24T10:18:12-07:00 docs(v2.1): P2 — sync LANGUAGE_SPEC.md to v2.1.0 reality
+d528ede8f387c066d6a60b20db247e1fffb7a92b 2026-05-24T10:15:07-07:00 2026-05-24T10:15:07-07:00 docs(v2.1): sync LANGUAGE_SPEC.md to v2.1.0 behavior
+8c1aa8a484b274d2960a21fd6d808f12f84aeb60 2026-05-24T03:18:56-07:00 2026-05-24T03:18:56-07:00 release: bump to 2.1.0, update changelog
+7dd995ef81cffd7f8019bb30649b10500097b0cb 2026-05-24T02:55:49-07:00 2026-05-24T02:55:49-07:00 fix(BUG-015,021,023,024,028): tier-4 error quality, docs, and trace fixes
+73929ffee87068849fbd79eb221e75fa428550b6 2026-05-24T02:01:26-07:00 2026-05-24T02:01:26-07:00 fix(BUG-008,009,026,027,003): parser/lexer/vm/cli error quality fixes
+0b18355feddb0a6bd489b2ca58a92582eb32699a 2026-05-24T02:00:43-07:00 2026-05-24T02:00:43-07:00 feat(BUG-020): add has_key(map, key) builtin for O(1) map membership test
+e9cdf53aba1ca52f992b1dbdf893d67ce87b3436 2026-05-24T02:00:34-07:00 2026-05-24T02:00:34-07:00 docs(BUG-014): remove foreach from capability lists; correct syntax is for item in list
+3ab8ec88080f6c63b542372e1b58bc0ac33f304e 2026-05-24T01:48:35-07:00 2026-05-24T01:48:35-07:00 chore: remove unused NodusSandboxError import (ruff F401)
+e0b8db31a3faa17a757526a014ac56c0d36afc3f 2026-05-24T01:42:21-07:00 2026-05-24T01:42:21-07:00 fix(BUG-022): print() inside workflow/goal steps now appears in output
+3f21506ed1995273efd3e1dfdb43118d27d265bf 2026-05-24T01:42:02-07:00 2026-05-24T01:42:02-07:00 fix(BUG-018): json.parse returns maps (not records), enabling [] access and keys()
+5d1ca6bb0b827b0b5df4757e077831a1004cbee3 2026-05-24T01:40:58-07:00 2026-05-24T01:40:58-07:00 fix(BUG-005): NodusRuntime.run_source returns ok=False on error instead of raising
+36f6cc4fb6ceb318bf062a9efe8542e999595f44 2026-05-24T01:20:08-07:00 2026-05-24T01:20:08-07:00 fix(cli): ast/dis --help no longer treated as filename; check prints OK (BUG-001, BUG-002)
+4b8786f18ca851b6d3910b7588aea19f107936de 2026-05-24T01:18:38-07:00 2026-05-24T01:18:38-07:00 feat(stdlib): add strings.replace / str_replace builtin (BUG-019)
+7520fc3beb88d5d2ef91777c6259add2ce4d2d32 2026-05-24T01:18:22-07:00 2026-05-24T01:18:22-07:00 feat(lang): add modulo operator and scientific notation literals (BUG-010, BUG-011)
+37473337a58663c31955fc3639a6a6532481d4c2 2026-05-24T00:26:11-07:00 2026-05-24T00:26:11-07:00 fix(lint): remove unused LangSyntaxError import in test_parser_depth_limit
+716650b1ea2602a73a2d47e8344426148f2fd4ff 2026-05-24T00:02:20-07:00 2026-05-24T00:02:20-07:00 release: bump to 2.0.1, downgrade classifier to Beta, update changelog
+af3422c1d094abbd2143127884ffff621704a721 2026-05-24T00:01:06-07:00 2026-05-24T00:01:06-07:00 fix(parser): convert deep-nesting RecursionError to LangSyntaxError (BUG-007)
+f266a736172332e25a54bcdbcafaa032138b899b 2026-05-23T23:59:48-07:00 2026-05-23T23:59:48-07:00 fix(runtime): handle UTF-8 BOM in source files (BUG-017)
+b6963e19f7b807a6e9d32d53523f6e4519145845 2026-05-23T23:57:50-07:00 2026-05-23T23:57:50-07:00 fix(security): block path traversal in fs builtins (BUG-016)
+f551b856b3093aec581e03341e1ba13ed7e0c2be 2026-05-23T21:11:06-07:00 2026-05-23T21:11:06-07:00 docs(v2.1): file v2.0.0 eval findings and write v2.1 plan
+ce1416a22ac511a54afc9c6178fb10ea6254dbf9 2026-05-23T17:02:50-07:00 2026-05-23T17:02:50-07:00 chore: gitignore DOCS_AUDIT_REPORT*.md
+8a0139b02cd4fe5652d12ec4d70e38410ef13e51 2026-05-23T16:50:29-07:00 2026-05-23T16:50:29-07:00 docs(v2.0.0): P1-3 — update docs/release.md to target 2.0.0
+22c2023e70b9e9c5e991cc71b89dce774d6a2271 2026-05-23T16:50:04-07:00 2026-05-23T16:50:04-07:00 docs(v2.0.0): P1-1, P1-2 — update README for v2.0.0 release
+17b418126caa6baaca20f2ec85987a58c16c83ef 2026-05-23T16:05:13-07:00 2026-05-23T16:05:13-07:00 docs(v2.0.0): P0-6 — fix std:memory has() contradiction in LANGUAGE_SPEC.md
+fad8225157c54e0b2edd82788e05b255f2890330 2026-05-23T16:04:53-07:00 2026-05-23T16:04:53-07:00 docs(v2.0.0): P0-5 — promote [Unreleased] to [2.0.0] in CHANGELOG
+a1c12d3344832056bbade1e52c066bf076748660 2026-05-23T16:04:43-07:00 2026-05-23T16:04:43-07:00 docs(v2.0.0): P0-3 — add [project.urls] section
+d85095cdd1d57bf5d709dfbea0f49352f9fe62c4 2026-05-23T16:04:31-07:00 2026-05-23T16:04:31-07:00 docs(v2.0.0): P0-2 — add classifiers to [project]
+b8117143d5e8082b53ec657ccae1c23be4534754 2026-05-23T16:04:20-07:00 2026-05-23T16:04:20-07:00 docs(v2.0.0): P0-4 — add license field to [project]
+9979393b1343681d71ad901b52f80fa9bd109627 2026-05-23T16:03:15-07:00 2026-05-23T16:03:15-07:00 docs(v2.0.0): P0-1 — bump version to 2.0.0
+1c8f2691f8acb2a8712364fec66cd01d5c72f852 2026-05-23T15:07:55-07:00 2026-05-23T15:07:55-07:00 chore: untrack AUDIT_REPORT.md and AUDIT_REPORT_2.md
+d9a8bf289173179512116061a8e0cc354b59a4d3 2026-05-23T14:59:18-07:00 2026-05-23T14:59:18-07:00 CI/infra: Phase 5A–5C fixes, coverage gate, SHA pinning, mypy baseline
+207cd1369d126728dc96caaf750938249e2ca2b7 2026-05-23T14:04:07-07:00 2026-05-23T14:04:07-07:00 chore: ignore AUDIT_REPORT*.md files
+0568185610dbe9b389a5ae6b7f8c42b63c3cee24 2026-05-23T14:02:32-07:00 2026-05-23T14:02:32-07:00 Release NODUS 2.0 Phases 4-6 (REPL, security, runtime capabilities)
+2231a204821cbb5bed15c55b2d4638ff61c85c0b 2026-05-23T13:59:57-07:00 2026-05-23T13:59:57-07:00 Docs: cross-platform shell command audit (Task 7.2)
+f7486d66f3ed46699948549cc35825b55774dbef 2026-05-23T13:58:55-07:00 2026-05-23T13:58:55-07:00 CI: add Build wheel step and nodus --help smoke check (Task 7.1)
+a23aebb10c314154a3f8de81a539fe91ddd4b9b4 2026-05-22T21:55:54-07:00 2026-05-22T21:55:54-07:00 Fix: exported let/workflow/goal bindings not flagged as unused variable
+224399de60b79b45f76d2c2fd4862321699778e5 2026-05-22T21:34:29-07:00 2026-05-22T21:34:29-07:00 CI: install requirements.txt before lint and test steps
+b9e641878bc3905d2579eda5c2f7b8bc2509d299 2026-05-22T21:24:54-07:00 2026-05-22T21:24:54-07:00 Audit Phase 4A-4C: lint cleanup, security deps, docs
+0e9acfb05c93417b1ece141f3fb139672860925c 2026-05-22T05:57:34-07:00 2026-05-22T05:57:34-07:00 CI, code hygiene, and docs improvements from audit (Phase 1–3)
+cf7d5182d79d1cc27eab836b5240f559db0ae424 2026-04-27T20:16:27-07:00 2026-04-27T20:16:27-07:00 Release 1.1.2 — runtime stabilization (REPL, stdlib, execution model, circular imports)
+bd279ed71bcd250d1858a8bd30a49fe301c485c6 2026-04-26T21:33:06-07:00 2026-04-26T21:33:06-07:00 Bump version to 1.1.1 for publish
+56ce852d4f1481427490fb925404bcd41063fed5 2026-04-26T21:28:23-07:00 2026-04-26T21:28:23-07:00 Update unreleased changelog entries
+ec930097293c0a86077bcac3cc4e1389066ab086 2026-04-26T21:15:12-07:00 2026-04-26T21:15:12-07:00 Clarify canonical API route names
+69e96a28fa192c0202d9686f14ecaabc6a939e47 2026-04-26T21:12:22-07:00 2026-04-26T21:12:22-07:00 Document optional server packaging
+6d65e87b583a2764e984166b56162a4f4b29f659 2026-04-26T21:10:34-07:00 2026-04-26T21:10:34-07:00 Clarify canonical HTTP API surface
+b1774e7e4566fe49dec2874e1639c47199c27df4 2026-04-26T21:06:14-07:00 2026-04-26T21:06:14-07:00 Update onboarding docs and package metadata
+728d59cd2d8cdd107b034e2d45b60229309850fa 2026-04-26T21:05:01-07:00 2026-04-26T21:05:01-07:00 Add distribution smoke test and align check CLI
+877c16af2a5b0ac2b59b7f6a9184a57e0b85aec6 2026-04-11T23:21:39-07:00 2026-04-11T23:21:39-07:00 release: Nodus v1.1.0
+c88792571fa4739d2e0e5267c4d09914837ea74c 2026-03-21T17:49:08-07:00 2026-03-21T17:49:08-07:00 chore: add memory task example
+6af06fe8d0e7c4e4d20d9731ce3e5e293e456c0b 2026-03-21T17:42:04-07:00 2026-03-21T17:42:04-07:00 docs: add embedding globals injection
+83e852d778e184b8d1d03444a7f87c8d6cbe1e55 2026-03-19T22:38:53-07:00 2026-03-19T22:38:53-07:00 feat: federation built-ins — recall_from, recall_all, share
+e2707f0d0dd45cb67c23e69bc852ab2ce98636fa 2026-03-15T18:59:20-07:00 2026-03-15T18:59:20-07:00 docs: v1.0.0 full documentation sweep and release notes
+3d4f1ab2db284ee46928324f8213e0d72774f53b 2026-03-15T18:26:06-07:00 2026-03-15T18:26:06-07:00 v1.0 — finally blocks, opcode freeze, version 1.0.0
+661d9ac32465a6cfa6389a686f4477661e358d44 2026-03-15T17:30:05-07:00 2026-03-15T17:30:05-07:00 v1.0 LOAD_LOCAL removal (Fix 11)
+ef74798ea27dbd1d7b7e552e7c2bd40de67aacb7 2026-03-15T17:14:50-07:00 2026-03-15T17:14:50-07:00 docs: documentation sweep fixes
+597f44900eec30213b34bf2737f60dfc97ffe26f 2026-03-15T17:08:48-07:00 2026-03-15T17:08:48-07:00 v1.0 Iterator protocol cleanup (Fix 10)
+072e7c8050e1ad5a24e721a58180acd16e37f57e 2026-03-15T16:30:07-07:00 2026-03-15T16:30:07-07:00 v1.0 doc fixes and quick wins (Fixes 1-9)
+790981659e1f3002b70db71b12d5d0c6bf8ba788 2026-03-15T15:10:33-07:00 2026-03-15T15:10:33-07:00 chore: release prep for v0.9.0
+1222a28ef44224e88f8f14ada15e1828dbb840d0 2026-03-15T14:55:05-07:00 2026-03-15T14:55:05-07:00 v0.9.0 prerelease update
+5ee2c8f56eb9e5d7d50d3b1aa571bb1e1ed7a986 2026-03-15T13:33:02-07:00 2026-03-15T13:33:02-07:00 v0.8.0 pre release updates
+4f8da47eb2def5925f16e4e629c22bdc98d54a75 2026-03-15T09:49:32-07:00 2026-03-15T09:49:32-07:00 Doc updates
+59a55e0ef45f365566cf204a7efd4a65d1da9772 2026-03-15T09:39:12-07:00 2026-03-15T09:39:12-07:00 CI fixes
+9f24ec5ca367aa3f64e456be54eb93d6762a6019 2026-03-15T09:21:01-07:00 2026-03-15T09:21:01-07:00 CI fixes
+1779824b54bffc5032ecfea1d4011f6c8d25aa44 2026-03-15T09:06:52-07:00 2026-03-15T09:06:52-07:00 CI fixes 0.7.0 prerelease review
+838594170f154fed477dd1f88456fcae3907f7d3 2026-03-15T08:18:40-07:00 2026-03-15T08:18:40-07:00 CI fixes
+06b4fd74401b5416e98a635c8351c532e320ea14 2026-03-15T08:06:03-07:00 2026-03-15T08:06:03-07:00 docs and CI workflow
+973b6dd3cfa6335420146ca22760458ef88835ea 2026-03-15T07:39:16-07:00 2026-03-15T07:39:16-07:00 correctness pass
+e8a7d562b31fbd14b1554480a16d2a60153370b8 2026-03-15T00:16:16-07:00 2026-03-15T00:16:16-07:00 Apply canonical formatting to examples
+f7492cb211ce2a3e6733d10a33a7d6d49c71facc 2026-03-15T00:08:59-07:00 2026-03-15T00:08:59-07:00 Format error_demo example
+8fd1ef0fde56502c9c39a630c039948073df034c 2026-03-15T00:06:30-07:00 2026-03-15T00:06:30-07:00 CI changes
+28f266a184fcdda54d8cd93d27735b9fd66171ff 2026-03-14T23:59:47-07:00 2026-03-14T23:59:47-07:00 Add foreach formatter indentation
+8afe5fcada52178ad3a85137ec8d540dbce2dad5 2026-03-14T23:53:49-07:00 2026-03-14T23:53:49-07:00 Add foreach formatter support and docs updates
+e5b9ddd3a7ea8b60c5d7489235c3067460fddb10 2026-03-14T23:13:51-07:00 2026-03-14T23:13:51-07:00 Document Nodus debugging entrypoints
+c5aaefd0ea0b0d0a58e1426be20c46503c5922c6 2026-03-14T23:04:58-07:00 2026-03-14T23:04:58-07:00 Improve LSP diagnostics across modules
+3ec98a7bf9e0ec40996cb5c7da0f23032d46f6b1 2026-03-14T22:49:32-07:00 2026-03-14T22:49:32-07:00 Improve workflow persistence and CLI
+198bfa8b42b9706af041b4c2805f629b56211bfe 2026-03-14T22:26:13-07:00 2026-03-14T22:26:13-07:00 Improve scheduler fairness
+2dfe02bdf73ddf7b162e9dee799f2ad4366d27b9 2026-03-14T21:59:48-07:00 2026-03-14T21:59:48-07:00 Add bytecode cache and debugger protocol support
+99e777b2c491d9aa2985e982c6439a798304e6b2 2026-03-14T21:24:08-07:00 2026-03-14T21:24:08-07:00 Add initial Nodus LSP server
+4b8dc923629e4e1e4c024d7a135943ed4d2681be 2026-03-14T20:55:49-07:00 2026-03-14T20:55:49-07:00 Complete package resolution and install workflow
+8c102e189ca5ca042e0e4dda150e3c3a288db411 2026-03-14T20:06:11-07:00 2026-03-14T20:06:11-07:00 Release version 0.5.0 metadata
+4beb2a93827256ad991eb9c31ecfccaf02541854 2026-03-14T19:49:18-07:00 2026-03-14T19:49:18-07:00 Add interactive REPL shell improvements
+5552617b44891e85ece2f4c1dd5644d62efb444b 2026-03-14T16:42:15-07:00 2026-03-14T16:42:15-07:00 Update roadmap and compatibility for 0.4.0
+52b7dbda90dcb8962e649f36635b160f458e0814 2026-03-14T16:40:02-07:00 2026-03-14T16:40:02-07:00 Prepare 0.4.0 release notes
+a893efd7337f835d952f6a5b03446aa4eefbd00d 2026-03-14T16:37:14-07:00 2026-03-14T16:37:14-07:00 Dispatch worker-required tasks via workers
+abfb28720b3c3ed16e38d00ca544a416db43be47 2026-03-14T16:25:06-07:00 2026-03-14T16:25:06-07:00 Update project tooling and dependency resolution
+6a57190f305bf07ab559e4aac9aabf5a42abc9fa 2026-03-14T16:22:53-07:00 2026-03-14T16:22:53-07:00 Add debugger MVP runtime support
+c07bc3a5296ec368a86b7567b2decbc9c8fc94f9 2026-03-14T15:19:45-07:00 2026-03-14T15:19:45-07:00 Add 0.4.0 changelog entry
+c65bfd2c69742e6a562c83f348e03c59f0214958 2026-03-14T15:15:48-07:00 2026-03-14T15:15:48-07:00 Update documentation for current runtime architecture
+45d2a278cc4e215dc6f4014a88ef90872d741b22 2026-03-14T15:01:11-07:00 2026-03-14T15:01:11-07:00 Add project manifests and dependency resolution
+c245d3104e4db529ba712c1c06e4cc4af9ceb113 2026-03-14T14:29:40-07:00 2026-03-14T14:29:40-07:00 Add runtime module system
+a97f27ab7d5f0e0b958d2cbfec7141977971806a 2026-03-14T13:56:06-07:00 2026-03-14T13:56:06-07:00 Implement runtime phase1 infrastructure
+8365fe532e45d1ff16f6372030acb012c3c3ddc6 2026-03-13T23:28:29-07:00 2026-03-13T23:28:29-07:00 Merge branch 'main' of https://github.com/Masterplanner25/Nodus
+da88df96d5f68ca6b7c3c95deb074635d046b2cf 2026-03-13T23:27:05-07:00 2026-03-13T23:27:05-07:00 Initial Nodus language runtime
+babbf9a22349b8d2781002339cc905a70d72df7a 2026-03-12T22:36:28-07:00 2026-03-12T22:36:28-07:00 Initial commit
