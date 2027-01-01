@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2026-12-10, against 6.7.0. Releases append to this file; it
+**Last reviewed:** 2027-01-01, against 6.7.1. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -169,6 +169,7 @@ work.
 | 5.9.0 | additive only |
 | 5.15.1 | a run-state id that traverses out of its directory is treated as not found (#891), and the declared Python 3.10 floor works (#893) |
 | 6.6.1 | the fix for 6.6.0's tool-handler regression (#1194) |
+| 6.7.1 | a run that failed because its bytecode cache could not be written or re-read now runs (#1205, #1206), and a resume with a payload, or a replay, finds runs it answered "not found" for (#1207) |
 
 ---
 

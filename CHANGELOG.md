@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.7.1] - 2027-01-01
+
 ### Fixes
 
 - **#1205: a program no longer fails because its bytecode cache could not be written.**
