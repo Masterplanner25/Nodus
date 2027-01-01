@@ -58,6 +58,25 @@ asks whether the path is inside a root the runtime is *currently* using
 (`nodus/runtime/state_paths.py`), so **a new state directory that does not go
 through that module is unprotected**.
 
+**It asks which file a write reaches, not how the path is spelled, as of 6.8.0.**
+From 5.0.0 through 6.7.1 (GHSA-jcm2-32jj-vqcq) it compared path text, so another spelling of `.nodus/`
+(a different case, a Windows short name, a `:stream` suffix, a link) was not
+refused, and neither was a relocated SQLite store, a relocated snapshot directory,
+or a subprocess output redirect. Paths are resolved first now, and then compared
+by name and by file identity.
+
+What the floor does not do:
+
+- **It cannot protect state it was not told about.** The built-in stores register
+  themselves. A custom store that keeps a file where guests can write must call
+  `nodus.runtime.state_paths.register_state_path(path)`. So must a host whose
+  *other* process uses a store this process's settings do not name.
+- **It does not confine a subprocess.** With `allow_subprocess=True` a command can
+  write anywhere the host user can. Only the redirect, which Nodus opens itself,
+  is checked.
+- **It does not check a host function that declares no capability.** That is the
+  host's own code.
+
 **What CLI mode does protect against:**
 - Relative import path traversal (cannot escape the project root; §9 has the gaps)
 - Bearer-token authentication for the HTTP server mode (if running server mode on
@@ -179,7 +198,7 @@ The security controls available are:
 | Env | `allow_env` | **`False`** | Denied unless granted. Pass `True` to enable `env_*` (read/write/delete of `os.environ`) |
 | Per-call policy | `capability_policy` | `None` | Decides per call and can read the call's arguments — finer than the all-or-nothing flags above |
 | Approval channel | `approval_channel` | `None` | Answers an `ask` decision. **With no channel, `ask` is `deny`** |
-| Runtime-state floor | — | always on | Guest writes into the runtime's state — `.nodus/`, **and wherever `NODUS_RUN_STATE_ROOT` points** (#585) — are refused; no policy can override it |
+| Runtime-state floor | — | always on | Guest writes into the runtime's state — `.nodus/`, **wherever a setting or a store's own `root=`/`path=` puts it**, and by any spelling — are refused; no policy can override it |
 | Call stack cap | `max_frames` | `None` → `MAX_STACK_DEPTH` (10,000) | Deep recursion raises `Call stack overflow`; tighten to 200–1000 for untrusted code |
 | Instruction limit | `max_steps` | `MAX_STEPS` (large) | Prevents infinite loops from running indefinitely |
 | Memory limit | `max_memory_mb` | `None` (unbounded) | Aborts when the run has grown the process past the bound (#160). Bounds growth over time, not a single allocation — see §5 |

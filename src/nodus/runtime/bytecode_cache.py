@@ -19,6 +19,7 @@ import struct
 import uuid
 
 from nodus.runtime.module import ModuleBytecode, NODUS_BYTECODE_VERSION
+from nodus.runtime.state_paths import register_state_path
 from nodus.support.version import __version__
 from nodus.tooling.project import NODUS_DIRNAME
 
@@ -32,7 +33,10 @@ _HEADER_SIZE = 4 + 1 + 32  # magic + version byte + SHA-256
 
 
 def cache_dir(project_root: str) -> str:
-    return os.path.join(os.path.abspath(project_root), NODUS_DIRNAME, CACHE_DIRNAME)
+    project_state = os.path.join(os.path.abspath(project_root), NODUS_DIRNAME)
+    # So that a `.nodus` which is a link is protected at its target too.
+    register_state_path(project_state)
+    return os.path.join(project_state, CACHE_DIRNAME)
 
 
 def ensure_cache_dir(project_root: str) -> str:

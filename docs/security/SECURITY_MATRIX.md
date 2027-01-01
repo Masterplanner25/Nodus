@@ -144,6 +144,7 @@ submitter cannot see who reads it.
 | `writable_paths` splits read from write | ✅ `--writable-paths` | ✅ | ✅ `--writable-paths` | `test_path_scope.py` |
 | Blocks `../` traversal out of the root | ✅ | ✅ | ✅ | `test_path_traversal.py`, `test_fs_path_traversal.py` |
 | Write into `.nodus/` refused (Floor) | ✅ | ✅ | ✅ | `test_capability_policy.py` |
+| The same by another spelling, a link, a relocated store or a subprocess redirect (6.8.0) | ✅ | ✅ | — | `test_state_floor_spellings.py` |
 
 **Fixed in 5.13.0: `nodus serve` confines the filesystem by default (#843).**
 Before it, a server started with no `--allow-paths` applied no filesystem

@@ -894,7 +894,11 @@ class NodusStateFloor(Floor):
     def check(self, request: "CapabilityRequest") -> "CapabilityDecision | None":
         if request.capability != FS_WRITE:
             return None
-        for arg in request.args:
+        # A builtin's path is its first argument; the rest is what it writes, and
+        # text that mentions `.nodus/` is not a write to it. A host function's
+        # arguments have no known order, so all of them are asked about.
+        args = request.args[:1] if request.kind == "builtin" else request.args
+        for arg in args:
             if not isinstance(arg, str):
                 continue
             inside, root = _is_inside_nodus_state(arg)
@@ -910,17 +914,7 @@ class NodusStateFloor(Floor):
 def _is_inside_nodus_state(path: str) -> "tuple[bool, str | None]":
     """True when *path* points inside runtime-owned state.
 
-    Two rules, and #585 is why the second exists. Matching a literal `.nodus`
-    path segment protected the *default* location only: relocating the store with
-    `NODUS_WORKFLOW_STORE_ROOT` moved it somewhere with no such segment, and the
-    Floor stopped covering it. Demonstrated rather than reasoned about — with
-    that variable set, a guest calling `fs.write("../relocated/pwned.txt", ...)`
-    wrote into the live run store, while the identical write to the default
-    location was denied. So the check now also asks whether the path is inside a
-    root the runtime is *currently* using.
-
-    Segment comparison, not substring: a file innocently named
-    `my.nodus-notes.txt` is not caught, and `../.nodus/x` is.
+    The rules, and the history behind them, are in `is_inside_run_state`.
     """
     from nodus.runtime.state_paths import is_inside_run_state
 

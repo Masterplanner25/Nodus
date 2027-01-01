@@ -139,6 +139,14 @@
       "verdict": "tracked",
       "why": "#596's leading suspect. A dispatcher set here sends steps down the worker path, where _effective_timeout_ms finds no scheduler.current_task and an agent handler runs unbounded. tests/test_task_graph.py already carries a comment saying this global leaks."
     },
+    "D:src/nodus/runtime/state_paths.py::_REGISTERED": {
+      "verdict": "intentional",
+      "why": "State paths the floor refuses guest writes to. Process-wide on purpose: a guest of one runtime must not write over another runtime's store either, so a per-runtime list would be the hole. Only stores add to it, guests cannot, and an extra entry can only refuse more."
+    },
+    "D:src/nodus/runtime/state_paths.py::_REGISTERED_IDENTITIES": {
+      "verdict": "intentional",
+      "why": "The same paths indexed by (device, inode), so a guest write costs the same however many stores are open. A hit is confirmed against the live file, because a deleted file's inode is reused."
+    },
     "D:src/nodus/services/tool_runtime.py::TOOL_REGISTRY": {
       "verdict": "intentional",
       "why": "Host-provided built-in tools (nodus_execute, nodus_check, nodus_ast, nodus_dis), populated once by _ensure_registry. Guest tool.register() writes vm.tool_registry, which is already per-VM -- checked, because a guest-writable process-global here would be #185 exactly."
