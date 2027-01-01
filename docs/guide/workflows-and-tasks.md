@@ -1342,7 +1342,9 @@ $ nodus workflow resume <graph_id> --checkpoint after-phase1
 > Edits made between the run and the resume are not in the resume. When the
 > file has changed, the resume says so: a warning on stderr, a
 > `workflow_source_drift` event, and `source_drift: true` on the result map
-> (#497). To run the edited workflow, start a new run.
+> (#497). To run the edited workflow, start a new run. **Its imports are not stored**:
+> they are read from disk at the resume, and a changed one is not reported
+> (known issue, #1217).
 >
 > **A resume also refuses a run whose step structure no longer matches what it
 > was planned for.** Every run records its topology — step names and `after`

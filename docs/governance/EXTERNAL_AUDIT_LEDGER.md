@@ -584,15 +584,29 @@ measure of success is that this stops being true.
 | **Source** | [`docs/audits/Codex audit/`](<../audits/Codex audit/EXECUTIVE_SUMMARY.md>), kept as delivered. Its copy of the 6.7.0 source (`artifacts/disposable/`) is not committed |
 | **Type** | Read-only inspection with bounded experiments |
 | **Audited at** | commit `6bcedc6`, v6.7.0 |
-| **Verified at** | commit `6bcedc6`, 2026-12-31, **two findings only** |
+| **Verified at** | commit `6bcedc6`, 2026-12-31 (TD09, TD16); commit `550ac4a`, 2027-01-01 (the rest, except TD07) |
 
 Its debt register has sixteen entries. Most describe limits it calls intentional or
-structural. The two below were checked; **the other fourteen have no verdict yet**, so
-treat them as claims.
+structural, and for most that is right: the question was whether the limit is real,
+whether the docs say so, and whether a defect sits next to it. **TD07 has no verdict
+recorded yet.**
 
 | Finding | Verdict | What settled it |
 |---|---|---|
 | **TD09**: cache writers share one temp file per entry, and `deps.json` is written in place | **Confirmed, and worse than stated** | It offered this as a risk it could not reproduce consistently. Measured on Windows with no cache yet, 12 of 36 `nodus run` processes and 41 of 60 threaded runs failed. #1205, #1206; fixed in PR #1208 |
+| **TD01**: annotations are not enforced when a program runs | **True, and the documented design** | `f(x: int)` given a string returned it. `LANGUAGE_SPEC.md` and the types guide §9.1 both say annotations are static-only |
+| **TD02**: a bare `VM` is permissive, `NodusRuntime` is not | **True, and deliberate** | Read off both: the three capability flags are on for a bare VM and off for `new_vm()`, and only the second has a path jail. The embedding guide and the durable guide §7.1 warn against a bare VM |
+| **TD03**: a timed-out agent handler keeps running | **True, and documented** | A handler timed out at 100 ms, was counted as abandoned, and still finished its effect afterwards. `agent-host-boundary.md` says so |
+| **TD04**: a crash repeats the work after the last checkpoint | **True, and the stated contract** | At-least-once between checkpoints, in `durable.py` and the durable guide. `tests/test_durable_spawn.py` kills a real process to pin it |
+| **TD05**: `@exactly_once` is narrower than its name | **True, and documented** | Two `nodus run`s of one program each ran the body. `ai-primitives.md` states the single-run scope and how to widen it. One correction: the "compiler scope warning" it cites is a source comment, not something a user sees |
+| **TD06**: a continuation covers a subset of live state | **True; the guide was missing a case** | The refusals are listed in the durable guide §8. That editing the program ends a saved run's ability to resume under it was not. Added |
+| **TD08**: a rebuild can see changed context | **Confirmed, and a defect** | An import edited while a run was parked changed the run's result with no `source_drift` and no warning. #1217 |
+| **TD10**: compiler edits within one version keep old bytecode | **Confirmed**, for source checkouts only | A patched compiler had no effect until `nodus cache clear`. #1218 |
+| **TD11**: green self-host parity can hide skipped inputs | **Possible by design, not happening** | The harness exits 0 on unsupported files, but prints the counts. CI on 2027-01-01: 94 identical, 1 refused with the same error, 0 unsupported, 6 refused by the module loader before either compiler, 0 disagreements |
+| **TD12**: two execution engines must agree | **True as an obligation; no difference found** | Nine programs over errors, positions, step and depth limits, coroutines and a denied call gave the same result on both. CI's `compiled` job runs the whole suite on the second engine |
+| **TD13**: shared memory and output need an owner | **True as an obligation; owners hold** | `MemoryStore`'s whole-store copy does fail under a concurrent writer when called directly. Its only caller is a session snapshot, which takes the session's lock: snapshots requested during a run waited for it |
+| **TD14**: a gate can test the source, not the wheel | **True historically, and guarded** | The release probes refuse to run against a source tree (`--require-installed`), and CI runs them that way from outside the checkout |
+| **TD15**: scaffolds can be mistaken for published packages | **True; one page invited it** | `packages/README.md` called libraries that are published "proposed". Corrected. Their names were separated in #1154 |
 | **TD16**: `durable.py` says clock continuity and sweeps are not present | **Confirmed** | The docstring predated the code. Corrected in PR #1208 |
 
 ---
