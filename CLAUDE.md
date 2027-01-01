@@ -388,7 +388,8 @@ Two rules come up repeatedly:
   Suppress with `# noqa: E402` on each affected import line. Do not
   restructure the path manipulation to avoid it.
 
-**`ruff check src/ tests/` is clean — 0 errors.** Verified 2026-08-07.
+**`ruff check src/ tests/` is clean — 0 errors.** Verified 2026-08-07. CI runs
+`ruff check .`, so a Python file added anywhere else, `docs/` included, is linted too.
 
 Earlier revisions of this file claimed ~33 pre-existing violations in `vm.py`,
 `time_module.py`, `encoding_module.py`, and `secrets_module.py`, and told you to
