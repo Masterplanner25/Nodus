@@ -35,11 +35,12 @@ import unittest
 REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "src"))
 
-from nodus.services.api import ExecutionState  # noqa: E402
 from nodus.services.graph_metadata import (  # noqa: E402
     graph_metadata,
     resolve_request_graph_id,
 )
+from nodus.services.server import RuntimeService  # noqa: E402
+from nodus_lang_workflow.runner import reset_default_workflow_runner  # noqa: E402
 
 
 WORKFLOW = """
@@ -61,7 +62,14 @@ class _InTempCwd(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         os.chdir(self._tmp.name)
 
+    def _service(self) -> RuntimeService:
+        service = RuntimeService(timeout_ms=30_000)
+        self.addCleanup(service.close)
+        return service
+
     def tearDown(self):
+        self.doCleanups()  # stop the sweepers before their directory goes (#632)
+        reset_default_workflow_runner()
         os.chdir(self._previous)
         try:
             self._tmp.cleanup()
@@ -79,14 +87,14 @@ class RequestGraphResolutionTests(_InTempCwd):
         left this returning `graph_id: None` for a workflow that had just run —
         the leak closed by breaking the feature. Observed, then fixed.
         """
-        state = ExecutionState()
+        state = self._service()
         result = state.graph_run({"code": WORKFLOW, "filename": "a.nd"})
         self.assertIsNotNone(result.get("graph_id"))
         self.assertEqual(2, len(result.get("tasks") or {}))
         self.assertEqual("completed", result.get("graph_status"))
 
     def test_a_request_with_no_graph_gets_no_graph(self):
-        state = ExecutionState()
+        state = self._service()
         state.graph_run({"code": WORKFLOW, "filename": "a.nd"})
         second = state.graph_run({"code": NO_GRAPH, "filename": "b.nd"})
         self.assertIsNone(second.get("graph_id"))
@@ -99,7 +107,7 @@ class RequestGraphResolutionTests(_InTempCwd):
         Before the fix, `second` carried `"customer-records"` and
         `"sent-to-vendor"` — the first request's step return values.
         """
-        state = ExecutionState()
+        state = self._service()
         first = state.graph_run({"code": WORKFLOW, "filename": "a.nd"})
         self.assertIn("customer-records", repr(first.get("tasks")),
                       "the control never ran; this test would pass vacuously")
@@ -111,7 +119,7 @@ class RequestGraphResolutionTests(_InTempCwd):
         self.assertNotIn(first["graph_id"], rendered)
 
     def test_a_plan_still_resolves_through_last_graph_plan(self):
-        state = ExecutionState()
+        state = self._service()
         result = state.graph_plan({
             "code": "workflow w { step s { return 1i } }\nlet p = plan_workflow(w)",
             "filename": "p.nd",
@@ -119,7 +127,7 @@ class RequestGraphResolutionTests(_InTempCwd):
         self.assertIsNotNone(result.get("graph_id"))
 
     def test_an_explicit_graph_id_still_wins(self):
-        state = ExecutionState()
+        state = self._service()
         first = state.graph_run({"code": WORKFLOW, "filename": "a.nd"})
         again = graph_metadata(None, first["graph_id"])
         self.assertEqual(first["graph_id"], again["graph_id"])
@@ -138,7 +146,7 @@ class ResolutionReadsOnlyThisRequestTests(_InTempCwd):
         answer None. A version that sorted `.nodus/graphs/` by mtime would pass
         every other test in this file and fail this one.
         """
-        state = ExecutionState()
+        state = self._service()
         state.graph_run({"code": WORKFLOW, "filename": "a.nd"})
 
         graphs = pathlib.Path(".nodus", "graphs")
@@ -157,19 +165,15 @@ class ResolutionReadsOnlyThisRequestTests(_InTempCwd):
 
 
 class OneImplementationTests(unittest.TestCase):
-    """`api.py` and `server.py` each had a copy and they had drifted — the
-    server scanned the VM's own graph events and the api did not, which is why
-    the api needed a global fallback at all. Keep it to one."""
+    """`api.py` and `server.py` each had a copy and they had drifted: the server
+    scanned the VM's own graph events and the api did not, which is why the api
+    needed a global fallback at all. `api.py` is gone (#1211); keep it to one."""
 
-    def test_neither_service_resolves_a_graph_id_of_its_own(self):
-        for rel in ("src/nodus/services/api.py", "src/nodus/services/server.py"):
-            body = (REPO / rel).read_text(encoding="utf-8")
-            with self.subTest(module=rel):
-                self.assertIn("from nodus.services.graph_metadata import graph_metadata", body)
-                self.assertNotIn("last_graph_plan", body,
-                                 f"{rel} resolves a graph id itself again")
-                self.assertNotIn("graph_persist", body,
-                                 f"{rel} scans graph events itself again")
+    def test_the_server_resolves_no_graph_id_of_its_own(self):
+        body = (REPO / "src/nodus/services/server.py").read_text(encoding="utf-8")
+        self.assertIn("from nodus.services.graph_metadata import graph_metadata", body)
+        self.assertNotIn("last_graph_plan", body, "server.py resolves a graph id itself again")
+        self.assertNotIn("graph_persist", body, "server.py scans graph events itself again")
 
     def test_the_leaking_helper_is_gone(self):
         task_graph = (REPO / "src/nodus/orchestration/task_graph.py").read_text(encoding="utf-8")

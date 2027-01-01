@@ -14,6 +14,7 @@ import uuid
 from contextlib import contextmanager
 
 from nodus.runtime.state_paths import (
+    WORKFLOW_STORE_ROOT_ENV,
     InvalidStateId,
     safe_state_id,
     workflow_sqlite_path,
@@ -1961,6 +1962,15 @@ class StrandedRunsError(RuntimeError):
         )
 
 
+class WorkflowStoreConfigError(ValueError):
+    """The store settings name something that cannot be built as asked.
+
+    A `ValueError`, which is what an unknown backend has always raised. Its own
+    type so the CLI can print it as one line from whichever command opened the
+    store, as it does `StrandedRunsError`.
+    """
+
+
 def unmigrated_local_runs(root: str, store: "WorkflowStore") -> list[str]:
     """Run ids in the JSON store at *root* that *store* does not have.
 
@@ -2028,10 +2038,24 @@ def create_workflow_store(
     An explicit `backend="sqlite"` keeps its 5.x meaning: *root* is ignored and
     *path* defaults to `workflow_sqlite_path()`, so an existing database does not
     move.
+
+    *path* is a SQLite file, so `backend="local"` with a *path* is refused
+    (#1209). It used to be dropped, and two services given different paths
+    shared one store. It is not read as the JSON store's root either: that
+    would move the store away from the runs already in the default one and say
+    nothing, which is the harm `StrandedRunsError` exists for.
     """
     chosen = backend is not None and str(backend).strip() != ""
     backend_name = str(backend).strip().lower() if chosen else DEFAULT_WORKFLOW_STORE_BACKEND
     if backend_name == "local":
+        if path:
+            raise WorkflowStoreConfigError(
+                f"the local workflow store does not take a store path ({path}): a path names "
+                f"a SQLite file, and the local store is a directory. Use the sqlite backend with "
+                f"that path, or remove the path (--workflow-store-path or "
+                f"{WORKFLOW_STORE_PATH_ENV}) and set {WORKFLOW_STORE_ROOT_ENV} to move the "
+                f"local store."
+            )
         return LocalWorkflowStore(root=root, claim_ttl_ms=claim_ttl_ms, terminal_max_age_days=terminal_max_age_days)
     if backend_name == "sqlite":
         if chosen:
@@ -2045,4 +2069,4 @@ def create_workflow_store(
             if stranded:
                 raise StrandedRunsError(stranded, local_root, store.path)
         return store
-    raise ValueError(f"Unknown workflow store backend: {backend}")
+    raise WorkflowStoreConfigError(f"Unknown workflow store backend: {backend}")

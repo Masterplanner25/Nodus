@@ -12,6 +12,7 @@ first and refuses anything not installed. These tests pin each part.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -125,10 +126,12 @@ class TestsFindThePackageByItsPath(unittest.TestCase):
         Not `nodus.__file__`: the repo-root `nodus.py` shim can occupy `nodus`,
         and its `__file__` is the repo root, so `Path(nodus.__file__).parent`
         named the wrong directory whenever a test put the root on `sys.path`
-        first -- which depends on test order (found under #1144)."""
+        first -- which depends on test order (found under #1144). Nor the same
+        question asked through `import_module(...)`, which this missed (#1212)."""
+        asks = re.compile(r"\bnodus\.__file__|import_module\([^)\n]*\)\.__file__")
         offenders = [
             path.name for path in sorted((REPO / "tests" / "closed_issues").glob("issue_*.py"))
-            if "nodus.__file__" in path.read_text(encoding="utf-8")
+            if asks.search(path.read_text(encoding="utf-8"))
         ]
         self.assertEqual(offenders, [])
 

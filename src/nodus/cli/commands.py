@@ -96,6 +96,8 @@ def _c(*args: object, **kwargs: object) -> Command:
 _PROJECT = frozenset({"--project-root"})
 _PROJECT_OR_PATH = frozenset({"--path", "--project-root"})
 _SERVER_CONN = frozenset({"--host", "--port", "--auth-token"})
+#: ...for the ones whose request can name a session (#1210).
+_SESSION_CONN = _SERVER_CONN | {"--session"}
 _STORE = frozenset({"--path", "--project-root"})
 #: The trace/optimizer switches. `check` declares these so it can refuse them
 #: with a specific message rather than a generic unknown-flag error (#791), so
@@ -546,7 +548,7 @@ COMMANDS: dict[str, Command] = {
         "Invoke a tool registered on a running server",
         max_args=1,
         group="Runtime API",
-        with_values=_SERVER_CONN | {"--json"},
+        with_values=_SESSION_CONN | {"--json"},
     ),
     "agent-call": _c(
         "agent-call",
@@ -554,7 +556,7 @@ COMMANDS: dict[str, Command] = {
         "Invoke an agent registered on a running server",
         max_args=1,
         group="Runtime API",
-        with_values=_SERVER_CONN | {"--json"},
+        with_values=_SESSION_CONN | {"--json"},
     ),
     "memory-get": _c(
         "memory-get",
@@ -562,7 +564,7 @@ COMMANDS: dict[str, Command] = {
         "Read a value from a running server's memory store",
         max_args=1,
         group="Runtime API",
-        with_values=_SERVER_CONN,
+        with_values=_SESSION_CONN,
     ),
     "memory-put": _c(
         "memory-put",
@@ -570,7 +572,7 @@ COMMANDS: dict[str, Command] = {
         "Write a value to a running server's memory store",
         max_args=1,
         group="Runtime API",
-        with_values=_SERVER_CONN | {"--json"},
+        with_values=_SESSION_CONN | {"--json"},
     ),
     "memory-delete": _c(
         "memory-delete",
@@ -578,14 +580,14 @@ COMMANDS: dict[str, Command] = {
         "Delete a value from a running server's memory store",
         max_args=1,
         group="Runtime API",
-        with_values=_SERVER_CONN,
+        with_values=_SESSION_CONN,
     ),
     "memory-keys": _c(
         "memory-keys",
         "memory-keys",
         "List the keys in a running server's memory store",
         group="Runtime API",
-        with_values=_SERVER_CONN,
+        with_values=_SESSION_CONN,
     ),
     # -- Registry ----------------------------------------------------------
     "login": _c(
@@ -886,7 +888,7 @@ _DETAILED_HELP: dict[str, str] = {
         "  --trace                          Log each VM instruction to stderr",
         "  --worker-sweep-interval-ms N     How often to sweep for dead workers (default: 500)",
         "  --workflow-store-backend BACKEND Workflow store backend: local or sqlite (default: sqlite)",
-        "  --workflow-store-path PATH       Path for the workflow store",
+        "  --workflow-store-path PATH       SQLite file for the workflow store",
         "  --time-limit SECS                Wall-clock budget for each submitted program (default: 0.2);",
         "                                   a request may ask for less with a timeout_ms key, never more",
         "",

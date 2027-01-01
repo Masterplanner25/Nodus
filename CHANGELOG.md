@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **#1211: `nodus.services.api` is removed.** It was an internal FastAPI app that ran
+  every request against whatever program ran last, so one client's request could read
+  another's memory. `nodus serve` never used it. Use `nodus serve`, or
+  `nodus.services.server`.
+
+- **#1210: `nodus memory-get`, `memory-put`, `memory-delete`, `memory-keys`, `tool-call`
+  and `agent-call` take `--session ID`.** Since 6.7.0 the server uses a session's memory
+  only for a request that names it, and these commands had no way to name one. Without
+  the flag they use the server's shared memory, as before.
+
+### Fixes
+
+- **#1209: the `local` workflow store refuses a store path instead of ignoring it.**
+  `--workflow-store-path`, `NODUS_WORKFLOW_STORE_PATH`, `workflow_store_path=` and
+  `path=` name a SQLite file. With the `local` backend they were dropped without a word,
+  so two services given different paths shared one store. The error names the setting to
+  remove, and `NODUS_WORKFLOW_STORE_ROOT`, which does move the local store.
+  `nodus workflow migrate-store` is unaffected by the variable, except that
+  `--to local --store-path ...` is refused for the same reason. An unknown backend name
+  in `NODUS_WORKFLOW_STORE_BACKEND` is also one line on the command line now, where
+  `nodus workflow runs` and its siblings printed a traceback.
+
 ## [6.7.1] - 2027-01-01
 
 ### Fixes

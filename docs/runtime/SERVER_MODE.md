@@ -7,11 +7,8 @@ Nodus can run as an HTTP service to execute code, manage sessions, and coordinat
 ## Canonical Surface
 
 The canonical user-facing HTTP API is the surface exposed by `nodus serve`
-and implemented in `src/nodus/services/server.py`.
-
-`src/nodus/services/api.py` also defines a FastAPI app factory, but that module
-is internal and runner-oriented. It is retained as a helper surface rather than
-the documented public server contract.
+and implemented in `src/nodus/services/server.py`. It is the only one: the
+internal `nodus.services.api` app was removed (#1211).
 
 ## Start Server
 
@@ -35,7 +32,9 @@ Optional:
 - `--auth-token <token>` requires a Bearer token on all requests
 - `--allow-input` permits `input()` in server mode (disabled by default)
 - `--workflow-store-backend local|sqlite` and `--workflow-store-path <path>` choose the
-  workflow run store. With neither, it is SQLite at `.nodus/workflow_framework.sqlite3`
+  workflow run store. The path is the SQLite file, so `local` with a path is refused
+  (#1209); set `NODUS_WORKFLOW_STORE_ROOT` to move the local store's directory.
+  With neither flag, it is SQLite at `.nodus/workflow_framework.sqlite3`
   (or under `NODUS_RUN_STATE_ROOT`); `GET /health` reports which backend is in use.
 Snapshot/restore/worker CLI helpers also accept `--auth-token <token>` to supply the Authorization header.
 
@@ -142,7 +141,10 @@ server, so a value one command writes is there for the next:
   `nodus memory-delete <key>`, `nodus memory-keys`
 - `nodus tool-call <tool> --json <payload>`, `nodus agent-call <agent> --json <payload>`
 
-All of these take `--host`, `--port` and `--auth-token` (or `NODUS_SERVER_TOKEN`).
+All of these take `--host`, `--port` and `--auth-token` (or `NODUS_SERVER_TOKEN`), and
+`--session <id>` to act in that session (#1210): its memory, and not the memory shared by
+requests that name none. An id the server does not have prints `Unknown session` and
+exits 1.
 With no server listening they print `Error: cannot reach a Nodus server at ...` and
 exit 1. Until #1141 the memory, tool and agent commands acted on the CLI process's
 own store, which ended with the process.

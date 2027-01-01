@@ -574,6 +574,10 @@ every embedder reaches through `run_workflow()` ignored them (#174). An unknown
 backend name is refused rather than falling back to the JSON store, so a
 misspelling cannot quietly cost you the durability you asked for.
 
+The path is a SQLite file. With `NODUS_WORKFLOW_STORE_BACKEND=local` it is refused
+(#1209), so unset `NODUS_WORKFLOW_STORE_PATH` when you go back to the JSON store, and
+use `NODUS_WORKFLOW_STORE_ROOT` to move that one.
+
 > **Switching backends does not move existing runs by itself — migrate them.**
 > Runs recorded in the JSON store are invisible to a SQLite one and vice versa,
 > so an in-flight `waiting` run becomes unresumable rather than relocated:

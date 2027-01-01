@@ -130,13 +130,16 @@ class OnePlaceChecksOnTheWayOut(unittest.TestCase):
         self.assertIn("self._execute_loop()", body)
         self.assertIn("self._check_memory_limit()", body)
 
+    # closes: #1212
     def test_nothing_else_enters_the_loop_directly(self):
         import importlib
 
+        # `__path__`, not `__file__`: the repo-root `nodus.py` shim can occupy
+        # `nodus`, and its `__file__` is the checkout (#1212).
         callers = []
         scanned = 0
         for package in ("nodus", "nodus_lang_workflow", "nodus_lang_schema"):
-            package_dir = os.path.dirname(os.path.abspath(importlib.import_module(package).__file__))
+            package_dir = os.path.abspath(importlib.import_module(package).__path__[0])
             parent = os.path.dirname(package_dir)
             for directory, _, files in os.walk(package_dir):
                 for name in files:

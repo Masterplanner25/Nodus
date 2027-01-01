@@ -86,6 +86,7 @@ Instances, all confirmed by reading the code rather than inferred:
 | #1199 | may this step suspend | a step run by the scheduler may; a step run through a worker dispatcher went through `run_closure`, which has no coroutine to suspend. `serve` installs a dispatcher always, so `nodus run` took one path and `nodus serve` the other, and every workflow test of suspension used the first. Fixed by dispatching only when there is something to dispatch to, and by running the dispatched step as a coroutine too |
 | #1205 | how is a file under `.nodus/` replaced safely | the run store and the graph state each used a unique temp name; the bytecode cache shared one per entry and `deps.json` had none, so a cache write could fail the program. `publish_cache_file` is the one writer for both now |
 | #1207 | which workflow runner owns this VM's runs | #390 gave the VM `resolve_workflow_runner()`; the no-payload resume went through it, and in the same function the resume **with** a payload, and every replay, asked for the process default. A second service in the process replaces that default |
+| #1211 | whose VM does this request run on | GHSA-v7q6 taught `services/server.py` to ask for the request's session; `services/api.py`, a second HTTP app over the same runner, kept one `last_vm` for everybody. Fixed by deleting it: it had no user, and #584 had already come from this pair |
 
 **#182 adds the variant that is worst to inherit: half a seam.** `clock_fn` was
 injectable and the test harness overrode it, so the tree *looked* like it could
