@@ -8,7 +8,7 @@ import time
 import uuid
 from dataclasses import dataclass
 
-from nodus.runtime.state_paths import InvalidStateId, safe_state_id
+from nodus.runtime.state_paths import InvalidStateId, register_state_path, safe_state_id
 from nodus.support.config import SNAPSHOT_DIR, MAX_SNAPSHOTS
 
 
@@ -25,6 +25,7 @@ class SnapshotManager:
         self.snapshot_dir = snapshot_dir
         self.max_snapshots = max_snapshots
         os.makedirs(self.snapshot_dir, exist_ok=True)
+        register_state_path(self.snapshot_dir)
 
     def _path(self, snapshot_id: str) -> str:
         # The id reaches here from `/restore` and `DELETE /snapshot/{id}`; without

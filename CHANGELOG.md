@@ -16,6 +16,24 @@
 
 ### Fixes
 
+- **Security (GHSA-jcm2-32jj-vqcq): a confined program could write into the runtime's own state.** The floor that
+  refuses such writes compared path text, and a path has more than one spelling. On Windows
+  `.NODUS/`, a short name, a `:stream` suffix and a trailing dot or space all reached
+  `.nodus/`; so did a link, on any platform. A program that got there could forge a run
+  record, or a bytecode cache entry that the next `nodus run` of an unchanged script
+  executed with the command line's authority. The floor also did not know a SQLite store
+  placed by `NODUS_WORKFLOW_STORE_ROOT`, `NODUS_WORKFLOW_STORE_PATH`,
+  `--workflow-store-path` or `path=`, or snapshots moved by `NODUS_SNAPSHOT_DIR`, and a
+  subprocess `stdout`/`stderr` file redirect never asked it. It now asks which file the
+  write reaches, every store tells it where it keeps state, and a redirect is checked as
+  the file write it is.
+
+  Three consequences. A redirect to a file is refused by a policy that denies `fs.write`.
+  A directory spelled like `.nodus` in another case is refused on every platform. And text
+  that mentions `.nodus/` can be written to an ordinary file, which the floor used to
+  refuse because it read the content as a path. A guest file write costs more: about 2 ms
+  on the Windows machine it was measured on.
+
 - **#1209: the `local` workflow store refuses a store path instead of ignoring it.**
   `--workflow-store-path`, `NODUS_WORKFLOW_STORE_PATH`, `workflow_store_path=` and
   `path=` name a SQLite file. With the `local` backend they were dropped without a word,

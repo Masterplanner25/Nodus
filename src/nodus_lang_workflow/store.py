@@ -14,9 +14,12 @@ import uuid
 from contextlib import contextmanager
 
 from nodus.runtime.state_paths import (
+    WORKFLOW_STORE_PATH_ENV,
     WORKFLOW_STORE_ROOT_ENV,
     InvalidStateId,
+    register_state_path,
     safe_state_id,
+    sqlite_path_beside,
     workflow_sqlite_path,
     workflow_store_root,
 )
@@ -744,6 +747,9 @@ class LocalWorkflowStore(WorkflowStore):
     ) -> None:
         resolved = root or workflow_store_root()  # #585
         self.root = os.path.abspath(resolved)
+        # The records, not the root: a host may point `root` at a directory its
+        # guests also write to.
+        register_state_path(os.path.join(self.root, "runs"))
         self.claim_ttl_ms = claim_ttl_ms
         self.terminal_max_age_days = terminal_max_age_days
         self.max_terminal_runs = max_terminal_runs
@@ -779,6 +785,7 @@ class LocalWorkflowStore(WorkflowStore):
         except FileExistsError:
             if not os.path.isdir(root):
                 raise
+        register_state_path(root)
         return root
 
     def _run_path(self, run_id: str) -> str:
@@ -1344,6 +1351,7 @@ class SQLiteWorkflowStore(WorkflowStore):
         self._warned_recreated = False
         self._initialized = False
         self._ensure_db()
+        register_state_path(self.path)
 
     def _ensure_parent(self) -> None:
         parent = os.path.dirname(self.path)
@@ -1370,6 +1378,7 @@ class SQLiteWorkflowStore(WorkflowStore):
         _exec(conn, "PRAGMA synchronous=NORMAL")
         if not self._has_schema(conn):
             self._create_schema(conn)
+            register_state_path(self.path)
             if self._initialized:
                 self._warn_recreated()
         return conn
@@ -1829,7 +1838,6 @@ class SQLiteWorkflowStore(WorkflowStore):
 #: gets hardcoded `LocalWorkflowStore`, so the same question had two answers and
 #: only one of them could be configured (#174).
 WORKFLOW_STORE_BACKEND_ENV = "NODUS_WORKFLOW_STORE_BACKEND"
-WORKFLOW_STORE_PATH_ENV = "NODUS_WORKFLOW_STORE_PATH"
 
 
 def workflow_store_backend_from_env() -> str | None:
@@ -2015,7 +2023,7 @@ def default_sqlite_path(root: str | None) -> str:
     """
     if root is None:
         return workflow_sqlite_path()
-    return os.path.abspath(root).rstrip("\\/") + ".sqlite3"
+    return sqlite_path_beside(root)
 
 
 def create_workflow_store(

@@ -8,6 +8,7 @@ import sys
 import threading
 import time as _time
 
+from nodus.runtime.capability import FS_WRITE
 from nodus.runtime.channel import Channel, ChannelRecvRequest
 from nodus.runtime.runtime_events import RuntimeEvent
 from nodus.runtime.runtime_stats import runtime_time_ms
@@ -112,6 +113,17 @@ def _is_file_redirect(mode):
             and mode not in ("capture", "inherit", "ignore"))
 
 
+def _check_redirect(vm, path, op_name):
+    """A redirect is a file write, so it is asked everything a file write is.
+
+    It reached only the path jail, so the floor and a policy that denies
+    `fs.write` never saw it, and a guest allowed one harmless command could
+    write that command's output over a run record.
+    """
+    vm.check_capability(FS_WRITE, op_name, "builtin", (path,))
+    vm._ensure_path_allowed(path, op_name, write=True)
+
+
 def _open_redirect(path_str):
     if path_str.startswith(">>"):
         return open(path_str[2:], "ab")
@@ -166,7 +178,7 @@ def _do_run(argv_or_cmd, opts, vm, is_shell=False):
     stderr_file = None
     if _is_file_redirect(stdout_mode):
         redirect_path = stdout_mode[2:] if stdout_mode.startswith(">>") else stdout_mode
-        vm._ensure_path_allowed(redirect_path, "subprocess stdout redirect", write=True)
+        _check_redirect(vm, redirect_path, "subprocess stdout redirect")
         stdout_file = _open_redirect(stdout_mode)
         popen_kw["stdout"] = stdout_file
     else:
@@ -174,7 +186,7 @@ def _do_run(argv_or_cmd, opts, vm, is_shell=False):
 
     if _is_file_redirect(stderr_mode):
         redirect_path = stderr_mode[2:] if stderr_mode.startswith(">>") else stderr_mode
-        vm._ensure_path_allowed(redirect_path, "subprocess stderr redirect", write=True)
+        _check_redirect(vm, redirect_path, "subprocess stderr redirect")
         stderr_file = _open_redirect(stderr_mode)
         popen_kw["stderr"] = stderr_file
     else:
