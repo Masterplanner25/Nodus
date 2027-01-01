@@ -5657,6 +5657,134 @@ def probe_no_stale_6_7_0_current(repo: Path):
     return "no document still calls 6.7.0 the current release"
 
 
+@probe("6.8.0: no spelling or placement lets a guest write runtime state (GHSA-jcm2)")
+def probe_680_state_floor():
+    import tempfile
+
+    from nodus import NodusRuntime
+    from nodus_lang_workflow.store import SQLiteWorkflowStore
+
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        os.chdir(td)
+        try:
+            os.makedirs(".nodus/cache")
+            SQLiteWorkflowStore(path="moved.db")
+            targets = [".NODUS/cache/x.nbc", "moved.db", "moved.db-wal"]
+            if os.name == "nt":
+                targets += [".nodus./cache/x.nbc", ".nodus::$INDEX_ALLOCATION/cache/x.nbc"]
+            for target in targets:
+                result = NodusRuntime(timeout_ms=None).run_source(
+                    f'import "std:fs" as fs\nfs.write("{target}", "forged")\n')
+                assert not result["ok"], f"the guest wrote {target}"
+                assert "state directory" in result["error"]["message"], result["error"]
+            result = NodusRuntime(timeout_ms=None).run_source(
+                'import "std:fs" as fs\nfs.write("notes.txt", "see a/.nodus/b")\n')
+            assert result["ok"], result["error"]
+        finally:
+            os.chdir(here)
+    return f"{len(targets)} refused, an ordinary file written"
+
+
+@probe("6.8.0: a subprocess redirect is checked as a file write (GHSA-jcm2)")
+def probe_680_redirect():
+    import json
+    import tempfile
+
+    from nodus import NodusRuntime
+    from nodus.runtime.capability import FS_WRITE, DenyList
+
+    argv = json.dumps([sys.executable, "-c", "print(1)"])
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        os.chdir(td)
+        try:
+            os.makedirs(".nodus")
+            for target, policy, allowed in ((".nodus/x", None, False),
+                                            ("a.txt", DenyList(FS_WRITE), False),
+                                            ("b.txt", None, True)):
+                result = NodusRuntime(timeout_ms=None, allow_subprocess=True,
+                                      capability_policy=policy).run_source(
+                    'import "std:subprocess" as sp\n'
+                    f'sp.run({argv}, {{"stdout": "{target}"}})\n')
+                assert result["ok"] is allowed, (target, result["error"])
+                assert os.path.exists(target) is allowed, target
+        finally:
+            os.chdir(here)
+    return "state and a denied policy refused, an ordinary redirect written"
+
+
+@probe("6.8.0: the local store refuses a store path (#1209)")
+def probe_680_local_store_path():
+    import tempfile
+
+    from nodus_lang_workflow.store import create_workflow_store
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        for root in (None, td):
+            try:
+                create_workflow_store(backend="local", root=root, path=os.path.join(td, "r.db"))
+            except ValueError as exc:
+                assert "NODUS_WORKFLOW_STORE_ROOT" in str(exc), exc
+            else:
+                raise AssertionError(f"accepted with root={root!r}")
+    return "refused with and without root="
+
+
+@probe("6.8.0: the memory, tool and agent commands take --session (#1210)")
+def probe_680_session_flag():
+    import contextlib
+    import io
+
+    from nodus.cli.cli import main as nodus_main
+
+    for command in ("memory-get", "memory-put", "memory-delete", "memory-keys",
+                    "tool-call", "agent-call"):
+        shown = io.StringIO()
+        with contextlib.redirect_stdout(shown), contextlib.suppress(SystemExit):
+            nodus_main(["nodus", command, "--help"])
+        assert "--session" in shown.getvalue(), (command, shown.getvalue())
+    return "all six"
+
+
+@probe("6.8.0: nodus.services.api is gone (#1211)")
+def probe_680_no_services_api():
+    import importlib.util
+
+    assert importlib.util.find_spec("nodus.services.api") is None
+    return "not importable"
+
+
+@probe("README names the 6.8.0 fix")
+def probe_readme_names_680_surface(repo: Path):
+    text = _release_prose(repo, "6.8.0")
+    missing = [n for n in ("6.8.0", "security release", ".nodus/") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.8.0 fix appears in the README"
+
+
+@probe("no stale '6.7.1 is current' claim survives")
+def probe_no_stale_6_7_1_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.7\.1[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.7\.1"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.7.1 current: {', '.join(offenders)}"
+    return "no document still calls 6.7.1 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -6010,6 +6138,13 @@ def main() -> int:
     probe_671_own_runner()
     probe_readme_names_671_surface(args.repo)
     probe_no_stale_6_7_0_current(args.repo)
+    probe_680_state_floor()
+    probe_680_redirect()
+    probe_680_local_store_path()
+    probe_680_session_flag()
+    probe_680_no_services_api()
+    probe_readme_names_680_surface(args.repo)
+    probe_no_stale_6_7_1_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:

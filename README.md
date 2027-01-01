@@ -17,7 +17,7 @@ If you're building multi-step AI agents, embedding a scripting layer in a Python
 For a machine-readable project index see [llms.txt](https://github.com/Masterplanner25/Nodus/blob/main/llms.txt).
 
 Beyond the core language, the Nodus ecosystem spans **36 standalone companion packages**
-published on PyPI (36 projects counting `nodus-lang` itself), all with source at
+published on PyPI (37 projects counting `nodus-lang` itself), all with source at
 `github.com/Masterplanner25`. A unified SDK (`nodus-sdk`) provides a single installation
 story: `pip install nodus-sdk[agent,sql,fastapi]`. See the
 [ecosystem guide](https://github.com/Masterplanner25/Nodus/blob/main/docs/guide/ecosystem.md) for the package-by-package breakdown.
@@ -27,10 +27,11 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.7.1 fixes runs that failed because of Nodus's own bytecode cache. Starting
-several at once in a project that had not been run before could fail some of them with
-`PermissionError` or `FileNotFoundError`, most often on Windows. 6.7.0 was a security release: if you run
-`nodus serve`, or `NodusRuntime` on more than one thread, do not stay below it. Read
+**Recent:** 6.8.0 is a security release. A program confined by `NodusRuntime` or
+`nodus serve` could write into Nodus's own `.nodus/` folder, or over a workflow store kept
+elsewhere, and have code run outside its sandbox later. Windows was affected with default
+settings; other systems were affected with a moved store, a link into the folder, or
+subprocess access. If you run code you did not write, upgrade. Read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
