@@ -1,0 +1,277 @@
+{
+  "version": "6.7.0",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "platform": "Windows-10-10.0.26100-SP0",
+  "source_copy": "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable",
+  "results": [
+    {
+      "id": "arithmetic",
+      "result": {
+        "ok": true,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "14.0\n",
+        "stderr": "",
+        "result": null,
+        "errors": [],
+        "diagnostics": [],
+        "error": null
+      }
+    },
+    {
+      "id": "undefined",
+      "result": {
+        "ok": false,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "",
+        "stderr": "",
+        "result": null,
+        "errors": [
+          {
+            "type": "RuntimeError",
+            "message": "Undefined variable: missing",
+            "line": 1,
+            "column": 7,
+            "filename": "<memory>",
+            "stack": [
+              "at <main> (<memory>:1:7)"
+            ],
+            "details": {
+              "kind": "name"
+            }
+          }
+        ],
+        "diagnostics": [],
+        "error": {
+          "type": "runtime",
+          "message": "Undefined variable: missing",
+          "path": "<memory>",
+          "line": 1,
+          "column": 7,
+          "stack": [
+            "at <main> (<memory>:1:7)"
+          ],
+          "kind": "name"
+        }
+      }
+    },
+    {
+      "id": "type_error",
+      "result": {
+        "ok": true,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "text\n",
+        "stderr": "",
+        "result": null,
+        "errors": [],
+        "diagnostics": [],
+        "error": null
+      }
+    },
+    {
+      "id": "closure",
+      "result": {
+        "ok": true,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "11.0\n",
+        "stderr": "",
+        "result": null,
+        "errors": [],
+        "diagnostics": [],
+        "error": null
+      }
+    },
+    {
+      "id": "missing_dependency",
+      "result": {
+        "ok": false,
+        "stage": "parse",
+        "filename": "<memory>",
+        "stdout": "",
+        "stderr": "",
+        "result": null,
+        "errors": [
+          {
+            "type": "SyntaxError",
+            "message": "Unknown workflow dependency: missing",
+            "line": 1,
+            "column": 14,
+            "filename": "<memory>",
+            "stack": null
+          }
+        ],
+        "diagnostics": [],
+        "error": {
+          "type": "syntax",
+          "message": "Unknown workflow dependency: missing",
+          "path": "<memory>",
+          "line": 1,
+          "column": 14
+        }
+      }
+    },
+    {
+      "id": "cycle",
+      "result": {
+        "ok": true,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "",
+        "stderr": "",
+        "result": null,
+        "errors": [],
+        "diagnostics": [],
+        "error": null
+      }
+    },
+    {
+      "id": "environment_denial",
+      "result": {
+        "ok": false,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "",
+        "stderr": "",
+        "result": null,
+        "errors": [
+          {
+            "type": "SandboxError",
+            "message": "Blocked: environment variable access is not granted; pass allow_env=True to NodusRuntime (nodus serve: --allow-env) to allow it",
+            "line": 1,
+            "column": 7,
+            "filename": "<memory>",
+            "stack": [
+              "at <main> (<memory>:1:7)"
+            ],
+            "details": {
+              "kind": "sandbox"
+            }
+          }
+        ],
+        "diagnostics": [],
+        "error": {
+          "type": "sandbox",
+          "message": "Blocked: environment variable access is not granted; pass allow_env=True to NodusRuntime (nodus serve: --allow-env) to allow it",
+          "path": "<memory>",
+          "line": 1,
+          "column": 7,
+          "stack": [
+            "at <main> (<memory>:1:7)"
+          ],
+          "kind": "sandbox"
+        }
+      }
+    },
+    {
+      "id": "engine_matrix",
+      "result": [
+        {
+          "compiled": false,
+          "opt": false,
+          "result": {
+            "ok": true,
+            "stage": "execute",
+            "filename": "<memory>",
+            "stdout": "50.0\n",
+            "stderr": "",
+            "result": null,
+            "errors": [],
+            "diagnostics": [],
+            "error": null
+          }
+        },
+        {
+          "compiled": false,
+          "opt": true,
+          "result": {
+            "ok": true,
+            "stage": "execute",
+            "filename": "<memory>",
+            "stdout": "50.0\n",
+            "stderr": "",
+            "result": null,
+            "errors": [],
+            "diagnostics": [],
+            "error": null
+          }
+        },
+        {
+          "compiled": true,
+          "opt": false,
+          "result": {
+            "ok": true,
+            "stage": "execute",
+            "filename": "<memory>",
+            "stdout": "50.0\n",
+            "stderr": "",
+            "result": null,
+            "errors": [],
+            "diagnostics": [],
+            "error": null
+          }
+        },
+        {
+          "compiled": true,
+          "opt": true,
+          "result": {
+            "ok": true,
+            "stage": "execute",
+            "filename": "<memory>",
+            "stdout": "50.0\n",
+            "stderr": "",
+            "result": null,
+            "errors": [],
+            "diagnostics": [],
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "cache_invalidation",
+      "result": {
+        "initial_hit": true,
+        "same_mtime_edit_miss": true,
+        "corrupt_miss": true
+      }
+    },
+    {
+      "id": "cache_concurrent_writers",
+      "result": {
+        "outcomes": [
+          "ok",
+          "ok"
+        ],
+        "forced_interleaving": "Both writers reach replace after writing their shared .tmp file; stdlib replace otherwise unchanged"
+      }
+    },
+    {
+      "id": "static_type_analysis",
+      "error": "TypeAnalysisError: expected int but got string"
+    },
+    {
+      "id": "cycle_execution",
+      "result": {
+        "ok": true,
+        "stage": "execute",
+        "filename": "<memory>",
+        "stdout": "Dependency cycle detected: a -> b -> a\n",
+        "stderr": "",
+        "result": null,
+        "errors": [],
+        "diagnostics": [],
+        "error": null
+      }
+    },
+    {
+      "id": "virtual_clock",
+      "result": {
+        "start": 100,
+        "after_wait": 900.0
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "command": [
+    "C:\\Users\\shawn\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "-I",
+    "-S",
+    "-B",
+    "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\selfhost_probe.py",
+    "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable"
+  ],
+  "exit": 0,
+  "stdout": "{\r\n  \"file\": \"examples/selfhost/audit_sample.nd\",\r\n  \"chars\": 37,\r\n  \"lines\": 2,\r\n  \"tokens\": 20,\r\n  \"instructions_emitted\": 14,\r\n  \"instructions_optimized\": 11\r\n}\r\n",
+  "stderr": ""
+}

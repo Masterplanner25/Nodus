@@ -91,7 +91,8 @@ nodus = [
 ]
 
 [tool.ruff]
-exclude = ["Tempnodus-smoke-210"]
+# The audit scripts are evidence, kept as delivered.
+exclude = ["Tempnodus-smoke-210", "docs/audits/Codex audit"]
 
 [tool.ruff.lint.per-file-ignores]
 # _token_parse_regex uses intentional single-line dispatch-table ifs.

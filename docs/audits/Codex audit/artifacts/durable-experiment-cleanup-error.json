@@ -1,0 +1,35 @@
+{
+  "records": [
+    {
+      "phase": "crash",
+      "command": [
+        "C:\\Users\\shawn\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+        "-I",
+        "-S",
+        "-B",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\durable_probe.py",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable",
+        "crash"
+      ],
+      "exit": 23,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "phase": "resume",
+      "command": [
+        "C:\\Users\\shawn\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+        "-I",
+        "-S",
+        "-B",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\durable_probe.py",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable",
+        "resume"
+      ],
+      "exit": 1,
+      "stdout": "{\"ok\": true, \"stage\": \"execute\", \"filename\": \"<memory>\", \"stdout\": \"\", \"stderr\": \"\", \"result\": null, \"errors\": [], \"diagnostics\": [], \"error\": null}\r\n",
+      "stderr": "Traceback (most recent call last):\r\n  File \"C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\durable_probe.py\", line 15, in <module>\r\n    result=rt.run_source(src);print(json.dumps(result,default=str));rt.shutdown();store.close()\r\n                                                                                  ^^^^^^^^^^^\r\nAttributeError: 'SQLiteWorkflowStore' object has no attribute 'close'\r\n"
+    }
+  ],
+  "effects": "before\nbetween\nbetween\nafter\n"
+}

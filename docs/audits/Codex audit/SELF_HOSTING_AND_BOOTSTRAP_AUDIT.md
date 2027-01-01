@@ -1,0 +1,19 @@
+# Self-hosting and bootstrap audit
+
+Target: Masterplanner25/Nodus, commit `6bcedc61b1f5b2afee54c45205fc6b6adfc0e61c`, source version **6.7.0**. Date: 2026-12-30, America/Phoenix. Reports follow the user's explicit `docs/audits/Codex audit` destination exception to the outside-repository constraint. Implementation files remain read-only.
+
+Classifications: **I** implementation inspection; **X** execution; **H** historical evidence; **D** documented, not independently verified; **A** architectural inference; **C** contradicted claim/interpretation; **U** unable to determine. Evidence IDs resolve to pinned source paths/line ranges in [EVIDENCE_LEDGER.md](EVIDENCE_LEDGER.md). Presence of an implementation is not proof of universal correctness.
+
+Nodus has lexer, parser, compiler and optimizer implementations written in .nd under examples/selfhost. They execute on the Python-hosted production runtime. The production compiler remains Python; there is no requirement to download a pinned Nodus-native seed executable to build the Python package. The VM is not self-hosted. [I: E01/E44–E46; D: E02]
+
+The selfhost_check tool compiles source through Python, then runs Nodus-authored compiler modules with registered host_source/host_emit/host_builtins functions. It compares tokens, AST and raw/optimized bytecode, including locations and explicit handling of float identity. Exact comparison distinguishes bool/int and signed zero; a looser frontend comparison has intentionally different number rules. [I: E44]
+
+A controlled 37-character function/call sample produced matching token/AST/compiler/optimizer results under this harness: 20 tokens, 14 emitted instructions and 11 optimized instructions, with no reported disagreement. This establishes operational alternative compilation for that sample. It does not establish that the full compiler compiles itself equivalently, that every production feature is covered, or that a Nodus-native VM exists. [X: selfhost-experiment.json]
+
+The harness separately records compile_unsupported and skipped/refused inputs; unsupported cases are not necessarily counted as disagreements. Consequently its exit code alone must not be reported as universal language equivalence. A meaningful parity report needs corpus size, source rejection, unsupported/skipped cases and exact comparison fields. The complete source corpus and self-source generations were not run here. [I: E44; U: full parity]
+
+README performance figures say the Python compiler stays default because the self-hosted pipeline is slower, and dates that decision 29 November 2026. Those are documented measurements/motivation, not timings remeasured by this audit. The inspected fast-path implementation contains separate threshold measurements; none are generalized to current hardware. [D: E02/E17]
+
+The architecture gives a second source implementation as a feasibility and drift check while avoiding interpreter-inside-interpreter VM execution. It also imposes paired maintenance: parser forms, symbol/capture behavior, tuple instructions, optimization and position metadata must evolve together. Shared runtime, builtin semantics and bytecode oracle remain correlated foundations. It is more independent than retesting one compiler with itself, less independent than a separately implemented execution stack. [I: E44–E46; A]
+
+Current self-hosting serves design pressure, demonstration and differential verification, not a production bootstrap dependency. Python remains necessary for execution, package installation, host services, garbage collection and the optimized path. The exact first private self-hosting experiment and complete original motivation are U. Public file history and declared decisions can establish later milestones without converting a README claim into an operational proof. [H: history.tsv; D: E02]

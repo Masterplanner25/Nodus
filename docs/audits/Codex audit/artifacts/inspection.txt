@@ -1,0 +1,2214 @@
+
+## src/nodus/runtime/bytecode_cache.py:1-230
+1: """Disk cache for compiled Nodus module bytecode.
+2: 
+3: Cache file format (binary):
+4:   [0:4]   Magic: b"NDSC"
+5:   [4]     Format version: 0x01
+6:   [5:37]  SHA-256 of the marshal payload (32 bytes)
+7:   [37:]   marshal.dumps() of the payload dict
+8: 
+9: This format avoids pickle's arbitrary-code-execution risk and is faster to
+10: serialize/deserialize for the primitive types that bytecode payloads contain.
+11: """
+12: 
+13: from __future__ import annotations
+14: 
+15: import hashlib
+16: import marshal
+17: import os
+18: import struct
+19: 
+20: from nodus.runtime.module import ModuleBytecode, NODUS_BYTECODE_VERSION
+21: from nodus.support.version import __version__
+22: from nodus.tooling.project import NODUS_DIRNAME
+23: 
+24: 
+25: CACHE_DIRNAME = "cache"
+26: CACHE_EXTENSION = ".nbc"
+27: 
+28: _MAGIC = b"NDSC"
+29: _FORMAT_VERSION = 0x01
+30: _HEADER_SIZE = 4 + 1 + 32  # magic + version byte + SHA-256
+31: 
+32: 
+33: def cache_dir(project_root: str) -> str:
+34:     return os.path.join(os.path.abspath(project_root), NODUS_DIRNAME, CACHE_DIRNAME)
+35: 
+36: 
+37: def ensure_cache_dir(project_root: str) -> str:
+38:     root = cache_dir(project_root)
+39:     os.makedirs(root, exist_ok=True)
+40:     return root
+41: 
+42: 
+43: def source_mtime_ns(module_path: str) -> int:
+44:     return os.stat(module_path).st_mtime_ns
+45: 
+46: 
+47: def source_sha256(module_path: str) -> str | None:
+48:     """Hash of the file's bytes, or None if it cannot be read (#704).
+49: 
+50:     Deliberately over the raw bytes rather than decoded text: an encoding change
+51:     that leaves the characters identical still produces different bytes on disk,
+52:     and the cache is keyed to a file, not to a string.
+53: 
+54:     `None` on an unreadable file makes the comparison in `_is_valid_cache_payload`
+55:     fail rather than raise, which is the right direction — a cache entry that
+56:     cannot be checked must not be used.
+57:     """
+58:     try:
+59:         with open(module_path, "rb") as handle:
+60:             return hashlib.sha256(handle.read()).hexdigest()
+61:     except OSError:
+62:         return None
+63: 
+64: 
+65: def cache_key(module_path: str, mtime_ns: int) -> str:
+66:     normalized_path = os.path.abspath(module_path)
+67:     digest = hashlib.sha256(f"{normalized_path}\0{mtime_ns}".encode("utf-8")).hexdigest()
+68:     return digest
+69: 
+70: 
+71: def cache_path(project_root: str, module_path: str, mtime_ns: int) -> str:
+72:     filename = f"{cache_key(module_path, mtime_ns)}{CACHE_EXTENSION}"
+73:     return os.path.join(cache_dir(project_root), filename)
+74: 
+75: 
+76: def load_cached_bytecode(project_root: str | None, module_path: str, *, optimized: bool = True) -> ModuleBytecode | None:
+77:     if project_root is None or not os.path.isfile(module_path):
+78:         return None
+79:     mtime_ns = source_mtime_ns(module_path)
+80:     path = cache_path(project_root, module_path, mtime_ns)
+81:     if not os.path.isfile(path):
+82:         return None
+83:     try:
+84:         with open(path, "rb") as handle:
+85:             data = handle.read()
+86:         payload = _decode_cache_file(data)
+87:     except Exception:
+88:         return None
+89:     if payload is None:
+90:         return None
+91:     if not _is_valid_cache_payload(payload, module_path, mtime_ns):
+92:         return None
+93:     # #964: optimized and unoptimized compiles of one file share a key. An
+94:     # entry written before the optimizer was reconnected has no flag and is
+95:     # unoptimized, so it misses once and is rewritten.
+96:     if payload.get("optimized", False) is not optimized:
+97:         return None
+98:     raw_unit = payload.get("module_bytecode")
+99:     if not isinstance(raw_unit, dict):
+100:         return None
+101:     return ModuleBytecode.from_cache_payload(raw_unit)
+102: 
+103: 
+104: def write_cached_bytecode(
+105:     project_root: str | None,
+106:     module_path: str,
+107:     module_bytecode: ModuleBytecode,
+108:     *,
+109:     optimized: bool = True,
+110: ) -> str | None:
+111:     if project_root is None or not os.path.isfile(module_path):
+112:         return None
+113:     mtime_ns = source_mtime_ns(module_path)
+114:     final_path = cache_path(project_root, module_path, mtime_ns)
+115:     ensure_cache_dir(project_root)
+116:     payload = {
+117:         "cache_version": NODUS_BYTECODE_VERSION,
+118:         "compiler_version": __version__,
+119:         "module_path": os.path.abspath(module_path),
+120:         "mtime_ns": mtime_ns,
+121:         # #704: what the entry was compiled *from*. The key and mtime cannot tell
+122:         # two programs apart when an edit lands inside the platform's mtime
+123:         # resolution; this can.
+124:         "source_sha256": source_sha256(module_path),
+125:         "optimized": optimized,
+126:         "module_bytecode": module_bytecode.to_cache_payload(),
+127:     }
+128:     temp_path = final_path + ".tmp"
+129:     with open(temp_path, "wb") as handle:
+130:         handle.write(_encode_cache_file(payload))
+131:     os.replace(temp_path, final_path)
+132:     return final_path
+133: 
+134: 
+135: def clear_bytecode_cache(project_root: str) -> int:
+136:     root = cache_dir(project_root)
+137:     if not os.path.isdir(root):
+138:         return 0
+139:     removed = 0
+140:     for entry in os.scandir(root):
+141:         if not entry.is_file():
+142:             continue
+143:         os.remove(entry.path)
+144:         removed += 1
+145:     return removed
+146: 
+147: 
+148: def _encode_cache_file(payload: dict) -> bytes:
+149:     """Serialize payload to: magic (4) + version (1) + SHA-256 (32) + marshal body."""
+150:     body = marshal.dumps(payload)
+151:     checksum = hashlib.sha256(body).digest()
+152:     return _MAGIC + struct.pack("B", _FORMAT_VERSION) + checksum + body
+153: 
+154: 
+155: def _decode_cache_file(data: bytes) -> dict | None:
+156:     """Deserialize and validate cache file bytes. Returns None on any format error."""
+157:     if len(data) < _HEADER_SIZE:
+158:         return None
+159:     if data[:4] != _MAGIC:
+160:         return None
+161:     (version,) = struct.unpack("B", data[4:5])
+162:     if version != _FORMAT_VERSION:
+163:         return None
+164:     stored_checksum = data[5:37]
+165:     body = data[37:]
+166:     if hashlib.sha256(body).digest() != stored_checksum:
+167:         return None
+168:     payload = marshal.loads(body)
+169:     if not isinstance(payload, dict):
+170:         return None
+171:     return payload
+172: 
+173: 
+174: def _is_valid_cache_payload(payload: object, module_path: str, mtime_ns: int) -> bool:
+175:     if not isinstance(payload, dict):
+176:         return False
+177:     return (
+178:         payload.get("cache_version") == NODUS_BYTECODE_VERSION
+179:         # Entries written by a different nodus-lang are not reusable, even when the
+180:         # source is byte-identical (#411 follow-up).
+181:         #
+182:         # The key is (path, mtime) and `cache_version` is the *bytecode format*
+183:         # version, governed by #366 (4 from v1.0, 5 since 5.17.0). Neither changes when
+184:         # the compiler changes, so upgrading nodus-lang used to leave every cached
+185:         # module compiled by the old compiler until its source was touched — which
+186:         # means a compiler-level correctness fix silently did not apply.
+187:         #
+188:         # Demonstrated with the #411 fix itself: with a populated cache, an upgraded
+189:         # runtime kept running the forgeable `@exactly_once` envelope and printed
+190:         # FORGED. Deleting `.nodus/` was the only thing that applied the fix.
+191:         #
+192:         # Comparing the version is deliberately strict — not "newer than". A
+193:         # downgrade must also miss, since that bytecode came from a compiler this
+194:         # one does not match either.
+195:         and payload.get("compiler_version") == __version__
+196:         and payload.get("module_path") == os.path.abspath(module_path)
+197:         and payload.get("mtime_ns") == mtime_ns
+198:         # #704: the key and every field above are functions of the *path* and the
+199:         # *clock*, never of what the file contains. So an edit landing inside the
+200:         # platform's mtime resolution is invisible: the key matches, this returns
+201:         # True, and a stale program runs.
+202:         #
+203:         # The window is real on CPython and enormous on PyPy. Five rapid rewrites
+204:         # with different content each time, Windows:
+205:         #
+206:         #     CPython 3.11   2 distinct cache keys out of 5
+207:         #     PyPy 7.3.23    2 distinct cache keys out of 5  (whole-second mtimes)
+208:         #
+209:         # It surfaced as a resume-validation test comparing an edited workflow
+210:         # against itself, because the rebuild was handed the *original* program.
+211:         #
+212:         # Comparing the source hash is what makes the answer depend on the file
+213:         # rather than on the clock. The read it costs is not the saving: the cache
+214:         # exists to skip parse and compile, which dominate reading a few KB.
+215:         # An entry written before this check has no hash and is treated as a miss,
+216:         # so it recompiles once and is rewritten with one.
+217:         and payload.get("source_sha256") == source_sha256(module_path)
+218:     )
+
+## src/nodus/runtime/dependency_graph.py:1-170
+1: """Persistent runtime dependency graph for incremental module compilation."""
+2: 
+3: from __future__ import annotations
+4: 
+5: import json
+6: import os
+7: from dataclasses import dataclass
+8: 
+9: from nodus.tooling.project import NODUS_DIRNAME
+10: 
+11: 
+12: DEPS_FILENAME = "deps.json"
+13: 
+14: 
+15: @dataclass
+16: class DependencyNode:
+17:     module_path: str
+18:     imported_modules: list[str]
+19:     last_compiled_mtime: int
+20:     # #1106: each import as written, with what it resolved to, so a later run can
+21:     # ask whether it still resolves there. `None` for an entry written before
+22:     # this was recorded: it cannot be checked, so the module counts as stale.
+23:     import_specs: list[tuple[str, str]] | None = None
+24: 
+25:     def to_dict(self) -> dict[str, object]:
+26:         payload: dict[str, object] = {
+27:             "imports": list(self.imported_modules),
+28:             "mtime": self.last_compiled_mtime,
+29:         }
+30:         if self.import_specs is not None:
+31:             payload["specs"] = [[raw, resolved] for raw, resolved in self.import_specs]
+32:         return payload
+33: 
+34: 
+35: class DependencyGraph:
+36:     def __init__(self, project_root: str):
+37:         self.project_root = os.path.abspath(project_root)
+38:         self.modules: dict[str, DependencyNode] = {}
+39: 
+40:     @property
+41:     def path(self) -> str:
+42:         return os.path.join(self.project_root, NODUS_DIRNAME, DEPS_FILENAME)
+43: 
+44:     def get(self, module_path: str) -> DependencyNode | None:
+45:         return self.modules.get(os.path.abspath(module_path))
+46: 
+47:     def update_module(
+48:         self,
+49:         module_path: str,
+50:         imported_modules: list[str],
+51:         last_compiled_mtime: int,
+52:         import_specs: list[tuple[str, str]] | None = None,
+53:     ) -> None:
+54:         normalized = os.path.abspath(module_path)
+55:         self.modules[normalized] = DependencyNode(
+56:             module_path=normalized,
+57:             imported_modules=sorted(os.path.abspath(path) for path in imported_modules),
+58:             last_compiled_mtime=int(last_compiled_mtime),
+59:             import_specs=(
+60:                 None if import_specs is None
+61:                 else [(str(raw), os.path.abspath(resolved)) for raw, resolved in import_specs]
+62:             ),
+63:         )
+64: 
+65:     def to_dict(self) -> dict[str, object]:
+66:         return {
+67:             "modules": {
+68:                 path: self.modules[path].to_dict()
+69:                 for path in sorted(self.modules)
+70:             }
+71:         }
+72: 
+73:     def save(self) -> None:
+74:         nodus_dir = os.path.join(self.project_root, NODUS_DIRNAME)
+75:         os.makedirs(nodus_dir, exist_ok=True)
+76:         with open(self.path, "w", encoding="utf-8") as handle:
+77:             json.dump(self.to_dict(), handle, indent=2, sort_keys=True)
+78:             handle.write("\n")
+79: 
+80:     @classmethod
+81:     def load(cls, project_root: str | None) -> "DependencyGraph | None":
+82:         if project_root is None:
+83:             return None
+84:         graph = cls(project_root)
+85:         if not os.path.isfile(graph.path):
+86:             return graph
+87:         try:
+88:             with open(graph.path, "r", encoding="utf-8") as handle:
+89:                 payload = json.load(handle)
+90:         except Exception:
+91:             return graph
+92:         modules = payload.get("modules", {}) if isinstance(payload, dict) else {}
+93:         if not isinstance(modules, dict):
+94:             return graph
+95:         for raw_path, raw_node in modules.items():
+96:             if not isinstance(raw_path, str) or not isinstance(raw_node, dict):
+97:                 continue
+98:             imports = raw_node.get("imports", [])
+99:             mtime = raw_node.get("mtime", 0)
+100:             if not isinstance(imports, list):
+101:                 continue
+102:             raw_specs = raw_node.get("specs")
+103:             specs = None
+104:             if isinstance(raw_specs, list) and all(
+105:                 isinstance(item, list) and len(item) == 2 and all(isinstance(x, str) for x in item)
+106:                 for item in raw_specs
+107:             ):
+108:                 specs = [(item[0], item[1]) for item in raw_specs]
+109:             graph.modules[os.path.abspath(raw_path)] = DependencyNode(
+110:                 module_path=os.path.abspath(raw_path),
+111:                 imported_modules=sorted(os.path.abspath(str(path)) for path in imports),
+112:                 last_compiled_mtime=int(mtime),
+113:                 import_specs=specs,
+114:             )
+115:         return graph
+
+## src/nodus/runtime/embedding.py:1-190
+1: """Embedding API for hosting the Nodus runtime inside Python apps."""
+2: 
+3: from __future__ import annotations
+4: 
+5: import inspect
+6: import os
+7: import threading
+8: from typing import Any, Callable
+9: 
+10: from nodus.builtins.nodus_builtins import BUILTIN_CALL_PREFIX, BUILTIN_NAMES, BuiltinInfo
+11: from nodus.result import Result, normalize_filename
+12: from nodus.runtime.errors import coerce_error, legacy_error_dict
+13: from nodus.runtime.diagnostics import LangRuntimeError, LangSyntaxError, HostFunctionError
+14: from nodus.support.config import MAX_STDOUT_CHARS, MAX_STEPS
+15: from nodus.runtime.memory import MemoryCeiling, memory_metering_available, rss_bytes
+16: from nodus.runtime.module_loader import ModuleLoader
+17: from nodus.tooling.sandbox import capture_output, configure_vm_limits
+18: from nodus.runtime.schema_contract import (
+19:     normalize_runtime_schema,
+20:     validate_args,
+21:     validate_return,
+22: )
+23: from nodus.runtime.rebuild_effects import handle_rebuild_effect
+24: from nodus.runtime.capability import (
+25:     ALL_CAPABILITIES,
+26:     SANDBOX_DEFAULT,
+27:     ApprovalChannel,
+28:     CapabilityPolicy,
+29:     resolve_allowed_paths,
+30: )
+31: from nodus.services.memory_runtime import MemoryStore
+32: from nodus.vm.vm import VM
+33: from nodus.vm.types import Record, Closure
+34: 
+35: # The sentinel and its resolution live in `capability.py` (#843): `RuntimeService`
+36: # needs the same three states and cannot import this module, which imports
+37: # `services`. Kept as an alias because the name is referenced downstream.
+38: _SANDBOX_DEFAULT = SANDBOX_DEFAULT
+39: 
+40: 
+41: def _path_within_any(path: str, roots: list[str]) -> bool:
+42:     """Is *path* inside any of *roots*? Used to reject an incoherent grant (#467)."""
+43:     try:
+44:         target = os.path.normcase(os.path.realpath(path))
+45:     except (OSError, ValueError):
+46:         return False
+47:     for root in roots:
+48:         try:
+49:             normalized_root = os.path.normcase(os.path.realpath(root))
+50:             if os.path.commonpath([target, normalized_root]) == normalized_root:
+51:                 return True
+52:         except (OSError, ValueError):
+53:             continue
+54:     return False
+55: 
+56: 
+57: def _drain_spawned(handles: list, join_timeout_s: float = 0.5) -> None:
+58:     """Kill and join any pump threads registered by subprocess_spawn in *handles*.
+59: 
+60:     Called by NodusRuntime.reset() and NodusRuntime.shutdown() so that spawned
+61:     subprocesses and their stdout/stderr pump threads do not accumulate in
+62:     long-lived embedded servers (EMBED-003/#99). *handles* is the runtime's own
+63:     list, which every VM it builds appends to (#1107).
+64:     """
+65:     for proc, t_out, t_err in handles:
+66:         try:
+67:             if proc.poll() is None:
+68:                 proc.kill()
+69:         except Exception:
+70:             pass
+71:         t_out.join(timeout=join_timeout_s)
+72:         t_err.join(timeout=join_timeout_s)
+73:     handles.clear()
+74: 
+75: 
+76: 
+77: def _prune_finished(handles: list) -> None:
+78:     """Drop handles whose process has exited and whose pumps are done (#1107).
+79: 
+80:     The runtime's list outlives each run, so without this a long-lived runtime
+81:     that never calls `reset()` would keep one entry per process it ever
+82:     spawned. A live process, or one whose output is still being pumped, stays.
+83:     """
+84:     handles[:] = [
+85:         h for h in handles
+86:         if h[0].poll() is None or h[1].is_alive() or h[2].is_alive()
+87:     ]
+88: 
+89: 
+90: def _check_rebuild_effects(mode: str) -> str:
+91:     from nodus.runtime.rebuild_effects import REBUILD_EFFECT_MODES
+92:     if mode not in REBUILD_EFFECT_MODES:
+93:         raise ValueError(f"rebuild_effects must be one of {REBUILD_EFFECT_MODES}, not {mode!r}")
+94:     return mode
+95: 
+96: class ToolRegistry:
+97:     """Python-side view of the Nodus tool registry for a ``NodusRuntime`` instance.
+98: 
+99:     Provides register/unregister/invoke/lookup/list_tools/has methods that
+100:     mirror the Nodus ``std:tool`` API.  Python-registered tools persist across
+101:     ``run_source()`` calls; Nodus-registered tools are ephemeral (per VM).
+102:     """
+103: 
+104:     def __init__(self, runtime: "NodusRuntime") -> None:
+105:         self._runtime = runtime
+106:         self._lock = threading.RLock()
+107: 
+108:     def register(self, metadata: dict[str, Any]) -> None:
+109:         """Register a Python callable as a tool visible to Nodus scripts.
+110: 
+111:         Parameters
+112:         ----------
+113:         metadata:
+114:             Dict with required keys ``name``, ``handler``, ``description``
+115:             and optional keys ``schema``, ``version``, ``tags``,
+116:             ``deprecated``, ``metadata``.  ``handler`` must be a Python
+117:             callable.
+118: 
+119:         Raises
+120:         ------
+121:         ValueError:
+122:             If required fields are missing, the name is already registered,
+123:             or the schema is invalid.
+124:         """
+125:         from nodus.builtins.tool_module import _normalize_schema, _validate_tool_name
+126: 
+127:         name = metadata.get("name", "")
+128:         name_err = _validate_tool_name(name)
+129:         if name_err:
+130:             raise ValueError(f"tool.register: {name_err}")
+131:         handler = metadata.get("handler")
+132:         if handler is None:
+133:             raise ValueError("tool.register: 'handler' is required")
+134:         if not callable(handler):
+135:             raise ValueError("tool.register: 'handler' must be a callable")
+136:         desc = metadata.get("description")
+137:         if not isinstance(desc, str) or not desc:
+138:             raise ValueError("tool.register: 'description' must be a non-empty string")
+139:         schema_raw = metadata.get("schema") or {}
+140:         schema, schema_err = _normalize_schema(schema_raw)
+141:         if schema_err:
+142:             raise ValueError(f"tool.register: invalid schema: {schema_err}")
+143:         tags_raw = metadata.get("tags")
+144:         tags = list(tags_raw) if isinstance(tags_raw, list) else []
+145:         meta_raw = metadata.get("metadata") or {}
+146:         entry = {
+147:             "name": name,
+148:             "handler": handler,
+149:             "description": desc,
+150:             "schema": schema,
+151:             "version": metadata.get("version") or "1.0.0",
+152:             "tags": tags,
+153:             "deprecated": bool(metadata.get("deprecated", False)),
+154:             "metadata": meta_raw,
+155:         }
+156:         with self._lock:
+157:             if name in self._runtime._python_registered_tools:
+158:                 raise ValueError(f"Tool '{name}' is already registered")
+159:             self._runtime._python_registered_tools[name] = entry
+160: 
+161:     def unregister(self, name: str) -> dict:
+162:         """Remove a Python-registered tool and return its metadata.
+163: 
+164:         Raises
+165:         ------
+166:         KeyError:
+167:             If the tool is not registered.
+168:         """
+169:         with self._lock:
+170:             entry = self._runtime._python_registered_tools.pop(name, None)
+171:         if entry is None:
+172:             raise KeyError(f"Tool '{name}' is not registered")
+173:         return {k: v for k, v in entry.items() if not k.startswith("_")}
+174: 
+175:     def invoke(self, name: str, args: dict | None = None) -> object:
+176:         """Invoke a registered tool and return the result as a Python value.
+177: 
+178:         Prefers the live VM registry (includes Nodus-ephemeral tools) when
+179:         a VM is active; falls back to Python-registered tools otherwise.
+180: 
+181:         Parameters
+182:         ----------
+183:         name:
+184:             Tool name to invoke.
+185:         args:
+186:             Python dict of arguments (translated to Nodus values before
+187:             the call; result is translated back).
+188: 
+189:         Raises
+190:         ------
+
+## src/nodus/runtime/durable.py:1-135
+1: """Durable coroutines: `durable_spawn` and the checkpoint that persists (#180, stage 4b).
+2: 
+3: Decisions are in `docs/design/v5/08a-durable-coroutines-stage4.md`; this module
+4: is D1, D2, D4 and D5 of it. In one paragraph: `durable_spawn(key, fn, args)`
+5: starts `fn(args...)` as a coroutine backed by a run record in the workflow
+6: store. Each `checkpoint "label"` it reaches suspends it; the scheduler captures
+7: the continuation (stage 3) and writes it to the record **before** the coroutine
+8: runs on. Calling `durable_spawn` again with the same key -- typically because
+9: the program was restarted after a crash -- finds the record and, if the run is
+10: unfinished and nobody else holds it, resumes it from its last checkpoint.
+11: 
+12: The contract is **at-least-once between checkpoints**: a crash re-runs the
+13: work after the last checkpoint, and never the work before it.
+14: 
+15: **Who may act on a run** is decided by the store's claim, which must be
+16: exclusive across processes (`require_exclusive_claims`, stage 4a). The claim is
+17: renewed atomically before every write and periodically while the coroutine
+18: runs. A holder whose renewal fails has lost the run to another process; its
+19: copy stops at once and never writes to the record again.
+20: 
+21: What is not here yet, and lands before this ships (stage 4c, same release):
+22: clock continuity for deadlines held in locals (D6), and resuming runs from a
+23: long-lived host (`rehydrate_runs`).
+24: """
+25: 
+26: from __future__ import annotations
+27: 
+28: import hashlib
+29: import os
+30: import sys
+31: import time
+32: from dataclasses import dataclass
+33: 
+34: from nodus.orchestration.workflow_state import EXECUTION_KIND_COROUTINE
+35: 
+36: _CALLED_AS = "durable_spawn(key, fn, args)"
+37: 
+38: #: Raised when `checkpoint "label"` runs in a function that is neither a
+39: #: workflow step nor a durable coroutine. The parser accepts it inside any
+40: #: function, because whether a function runs durably is a run-time fact.
+41: CHECKPOINT_NOT_DURABLE = (
+42:     "`checkpoint` ran outside a workflow step and outside a durable coroutine, so "
+43:     "there is nothing to record it in. Start the function with "
+44:     "`durable_spawn(key, fn, args)` to make its checkpoints persist "
+45:     "(docs/design/v5/08a-durable-coroutines-stage4.md), or run the work as a "
+46:     "step of a `workflow`."
+47: )
+48: 
+49: 
+50: @dataclass
+51: class DurableBinding:
+52:     """What ties a live coroutine to its run record."""
+53: 
+54:     run_id: str
+55:     key: str
+56:     store: object
+57:     token: str
+58:     claim_ttl_ms: float
+59:     renewed_at: float  # time.monotonic() of the last successful renewal
+60:     lost: bool = False
+61: 
+62: 
+63: def run_id_for(key: str) -> str:
+64:     """The run id a key names. Derived, so finding a run by key is one lookup,
+65:     and safe as a state id whatever the key contains."""
+66:     return "co_" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:32]
+67: 
+68: 
+69: def _owner(vm) -> str:
+70:     return f"nodus:{os.getpid()}:{id(vm):x}"
+71: 
+72: 
+73: def durable_spawn(vm, key, fn, args) -> str:
+74:     """The `durable_spawn` builtin. Returns the run id.
+75: 
+76:     Starts the run, adopts an unfinished one, or does nothing for a finished
+77:     one or one another process holds; the run id is returned in every case.
+78:     """
+79:     from nodus.runtime.continuation import ContinuationRefused, encode_values
+80:     from nodus.runtime.durability import assess_values, entry_problem
+81: 
+82:     if not isinstance(key, str) or not key.strip():
+83:         vm.runtime_error("type", f"{_CALLED_AS}: key must be a non-empty string")
+84:     if getattr(vm, "_suppress_flow_execution", False):
+85:         # The module is being re-run only to re-bind its definitions, for a
+86:         # rebuild or a sweep that is about to resume this very run (#322's
+87:         # flag). Starting or adopting it here would race that resume.
+88:         return run_id_for(key)
+89:     closure = vm.ensure_function(fn, _CALLED_AS)
+90:     if not isinstance(args, list):
+91:         vm.runtime_error("type", f"{_CALLED_AS}: args must be a list")
+92:     entry_fn = closure.function
+93:     shown = getattr(entry_fn, "display_name", entry_fn.name)
+94:     if len(args) != len(entry_fn.params):
+95:         vm.runtime_error(
+96:             "call",
+97:             f"{_CALLED_AS}: `{shown}` takes {len(entry_fn.params)} argument(s), got {len(args)}")
+98:     problem = entry_problem(closure)
+99:     if problem is None and vm.functions.get(entry_fn.name) is not entry_fn:
+100:         problem = (f"`{shown}` is not a top-level function of the module calling "
+101:                    "durable_spawn, so a resume could not find it by name")
+102:     if problem:
+103:         vm.runtime_error("runtime", f"{_CALLED_AS} cannot make this durable: {problem}")
+104:     report = assess_values({name: value for name, value in zip(entry_fn.params, args)})
+105:     if not report.durable:
+106:         vm.runtime_error("runtime", f"{_CALLED_AS}: the arguments cannot be written down.\n"
+107:                                     + report.explain())
+108: 
+109:     store = vm.resolve_workflow_runner().store
+110:     try:
+111:         from nodus_lang_workflow.store import StoreUnsuitableError, require_exclusive_claims
+112:         require_exclusive_claims(store, feature="durable_spawn")
+113:     except StoreUnsuitableError as exc:
+114:         vm.runtime_error("runtime", str(exc))
+115: 
+116:     from nodus_lang_workflow.models import TERMINAL_RUN_STATUSES
+117: 
+118:     run_id = run_id_for(key)
+119:     encoded_args = encode_values(list(args))
+120:     record = store.get_run(run_id)
+121:     if record is None:
+122:         metadata = {
+123:             "durable_key": key,
+124:             "entry": entry_fn.name,
+125:             "args": encoded_args,
+126:             "program_source": getattr(vm, "source_code", None),
+127:             "source_path": getattr(vm, "source_path", None),
+128:         }
+129:         try:
+130:             record = store.create_run(run_id=run_id, graph_id=run_id,
+131:                                       workflow_name=shown,
+132:                                       execution_kind=EXECUTION_KIND_COROUTINE,
+133:                                       metadata=metadata)
+134:         except Exception:
+135:             # Another process created it between our read and our insert.
+
+## src/nodus/compiler/compiler.py:540-635
+540:     def compile_program(self, stmts: list) -> tuple[list[tuple], dict[str, FunctionInfo], list[tuple[str | None, int | None, int | None]]]:
+541:         jump_to_main = self.emit("JUMP", None)
+542: 
+543:         self.predeclare_module_scopes(stmts)
+544: 
+545:         for stmt in stmts:
+546:             if isinstance(stmt, ModuleAlias):
+547:                 self.set_current_module(stmt)
+548:                 module = self.current_module or ""
+549:                 self.module_aliases.setdefault(module, {})[stmt.alias] = dict(stmt.exports)
+550: 
+551:         for stmt in stmts:
+552:             if isinstance(stmt, FnDef):
+553:                 self.compile_fn_def(stmt)
+554: 
+555:         main_addr = len(self.code)
+556:         self.patch(jump_to_main, "JUMP", main_addr)
+557: 
+558:         for stmt in stmts:
+559:             if not isinstance(stmt, FnDef):
+560:                 self.compile_stmt(stmt)
+561: 
+562:         # #1018: the closing HALT is no statement's, so it has no line. It
+563:         # borrowed the last one emitted, and loading a module that ends in an
+564:         # uncalled function counted that function's last line as covered.
+565:         self.current_loc = (self.current_loc[0], None, None)
+566:         self.emit("HALT")
+567:         return self.code, self.functions, self.code_locs
+568: 
+569:     # Every call a lowering emits goes through this (#411). Defined in the AST
+570:     # module so the workflow lowering in `orchestration/` reaches the same helper —
+571:     # it had the identical hole via `workflow_state()`.
+572:     builtin_call = staticmethod(builtin_call)
+573: 
+574:     def _lower_retry(self, stmt: FnDef, ann: Annotation) -> FnDef:
+575:         policy_items: list[tuple[object, object]] = [(Str(k), v) for k, v in (ann.args or [])]
+576:         policy_map = MapLit(policy_items)
+577:         inner = FnExpr([], stmt.body)
+578:         new_body = Block([Return(self.builtin_call("retry_call", [inner, policy_map]))])
+579:         return FnDef(stmt.name, stmt.params, new_body,
+580:                      return_type=stmt.return_type, exported=stmt.exported,
+581:                      _tok=stmt._tok, _module=stmt._module)
+582: 
+583:     def _lower_exactly_once(self, stmt: FnDef) -> FnDef:
+584:         # SCOPE NOTE: @exactly_once deduplicates within a single NodusRuntime/VM instance only.
+585:         # Two separate NodusRuntime() instances in the same process each have their own
+586:         # InMemoryEffectStore and do NOT share idempotency state. Across process restarts,
+587:         # state is also lost unless the host injects a persistent store via
+588:         # runtime.set_effect_store(store). The annotation is NOT a distributed guarantee.
+589:         payload_map = MapLit([(Str(p.name), Var(p.name)) for p in stmt.params])
+590:         aid_call = self.builtin_call("effect_action_id", [Str(stmt.name), payload_map, Str("default")])
+591:         aid = Var("__nodus_aid")
+592:         st = Var("__nodus_st")
+593:         res = Var("__nodus_res")
+594:         # effect_resolve returns Record({"done": bool, "cached": Record({"result": val})}).
+595:         # Unwrap one level: st.cached.result gives the original return value.
+596:         done_guard = If(
+597:             Attr(st, "done"),
+598:             Block([Return(Attr(Attr(st, "cached"), "result"))]),
+599:             None,
+600:         )
+601:         # Ensure the inner body has an explicit return so FnExpr propagates the value.
+602:         # Without this, a bare last expression (ExprStmt) is popped and nil is returned.
+603:         body_stmts = list(stmt.body.stmts) if isinstance(stmt.body, Block) else [stmt.body]
+604:         if body_stmts and isinstance(body_stmts[-1], ExprStmt):
+605:             body_stmts = body_stmts[:-1] + [Return(body_stmts[-1].expr)]
+606:         returnable_body = Block(body_stmts)
+607:         inner_call = Call(FnExpr([], returnable_body), [])
+608:         new_body = Block([
+609:             Let("__nodus_aid", aid_call),
+610:             Let("__nodus_st", self.builtin_call("effect_resolve", [aid])),
+611:             done_guard,
+612:             ExprStmt(self.builtin_call("effect_pending", [aid, Str("")])),
+613:             Let("__nodus_res", inner_call),
+614:             ExprStmt(self.builtin_call(
+615:                 "effect_complete", [aid, Str("success"), MapLit([(Str("result"), res)])])),
+616:             Return(res),
+617:         ])
+618:         return FnDef(stmt.name, stmt.params, new_body,
+619:                      return_type=stmt.return_type, exported=stmt.exported,
+620:                      _tok=stmt._tok, _module=stmt._module)
+621: 
+622:     def _lower_annotations(self, stmt: FnDef) -> FnDef:
+623:         for ann in stmt.annotations:
+624:             if ann.name == "retry":
+625:                 stmt = self._lower_retry(stmt, ann)
+626:             elif ann.name == "exactly_once":
+627:                 stmt = self._lower_exactly_once(stmt)
+628:             else:
+629:                 self.raise_syntax(f"Unknown annotation: @{ann.name}", node=stmt)
+630:         return FnDef(stmt.name, stmt.params, stmt.body,
+631:                      return_type=stmt.return_type, exported=stmt.exported,
+632:                      _tok=stmt._tok, _module=stmt._module)
+633: 
+634:     def compile_fn_def(self, stmt: FnDef, *, is_nested: bool = False) -> str:
+635:         if stmt.annotations:
+
+## src/nodus/frontend/type_system.py:1-75
+1: """Static type helpers for Nodus."""
+2: 
+3: 
+4: class NodusType:
+5:     def __init__(self, name: str):
+6:         self.name = name
+7: 
+8:     def __eq__(self, other) -> bool:
+9:         return isinstance(other, NodusType) and self.name == other.name
+10: 
+11:     def __hash__(self) -> int:
+12:         return hash(self.name)
+13: 
+14:     def __repr__(self) -> str:
+15:         return self.name
+16: 
+17: 
+18: class FunctionType(NodusType):
+19:     def __init__(self, params: list[NodusType], return_type: NodusType):
+20:         super().__init__("function")
+21:         self.params = params
+22:         self.return_type = return_type
+23: 
+24:     def __repr__(self) -> str:
+25:         params = ", ".join(param.name for param in self.params)
+26:         return f"function({params}) -> {self.return_type.name}"
+27: 
+28: 
+29: ANY = NodusType("any")
+30: INT = NodusType("int")
+31: FLOAT = NodusType("float")
+32: STRING = NodusType("string")
+33: BOOL = NodusType("bool")
+34: LIST = NodusType("list")
+35: MAP = NodusType("map")
+36: RECORD = NodusType("record")
+37: FUNCTION = NodusType("function")
+38: NIL = NodusType("nil")
+39: 
+40: # The spellable type vocabulary. **This is the set, named once** (#609): the
+41: # parser validates against it, `nodus check` and the editor diagnostics report
+42: # against it, and a name added here becomes spellable everywhere at once.
+43: #
+44: # It was smaller and quietly wrong before #609. `map` was missing while looking
+45: # nameable — `fn f(y: map)` checked clean and meant `any` — and `record` was in
+46: # here but is a keyword, so `-> record` was `Expected identifier, got 'record'`:
+47: # a dead entry. Both are reachable now; see `parser.parse_type_name`.
+48: TYPE_NAMES = {
+49:     "any": ANY,
+50:     "int": INT,
+51:     "float": FLOAT,
+52:     "string": STRING,
+53:     "bool": BOOL,
+54:     "list": LIST,
+55:     "map": MAP,
+56:     "record": RECORD,
+57:     "function": FUNCTION,
+58:     "nil": NIL,
+59: }
+60: 
+61: 
+62: def is_known_type_name(name: str) -> bool:
+63:     """Is `name` a type this checker can mean anything by?
+64: 
+65:     The parser asks before accepting an annotation. Do not inline a membership
+66:     test against `TYPE_NAMES` at a call site — that is how the two ended up
+67:     disagreeing in the first place.
+68:     """
+69:     return name in TYPE_NAMES
+70: 
+71: 
+72: def suggest_type_name(name: str) -> str | None:
+73:     """Closest real type name to `name`, or None. Same mechanism as #490's."""
+74:     import difflib
+75: 
+
+## src/nodus/runtime/embedding.py:1104-1165
+1104:     def run_source(
+1105:         self,
+1106:         source: str,
+1107:         *,
+1108:         filename: str | None = None,
+1109:         max_steps: int | None = None,
+1110:         timeout_ms: int | None = None,
+1111:         max_stdout_chars: int | None = None,
+1112:         optimize: bool = True,
+1113:         import_state: dict | None = None,
+1114:         debugger=None,
+1115:         max_frames: int | None = None,
+1116:         initial_globals: dict | None = None,
+1117:         host_globals: dict | None = None,
+1118:         on_error: Callable | None = None,
+1119:     ) -> dict:
+1120:         """Compile and execute a Nodus source string.
+1121: 
+1122:         This is the primary entry point for embedded execution.  The method runs
+1123:         the complete pipeline: lexer -> parser -> import resolution (ModuleLoader) ->
+1124:         bytecode compiler -> optimizer -> VM execution.
+1125: 
+1126:         Parameters
+1127:         ----------
+1128:         source:
+1129:             Nodus source code as a string.
+1130:         filename:
+1131:             Optional label used in error messages and the module loader's import
+1132:             resolution.  If ``filename`` names an existing file, relative imports
+1133:             in ``source`` resolve against that file's directory rather than the
+1134:             process CWD; it does **not** change which program runs.  ``source`` is
+1135:             always what executes -- use :meth:`run_file` to run a file's contents.
+1136:             Pass ``None`` or ``"<memory>"`` for in-memory snippets.
+1137: 
+1138:             Through 5.1.0 an existing path made the loader read the file and
+1139:             discard ``source`` entirely, silently and with ``ok=True`` (#521).
+1140:         max_steps:
+1141:             Per-call override for ``self.max_steps``.
+1142:         timeout_ms:
+1143:             Per-call override for ``self.timeout_ms``.
+1144:         max_stdout_chars:
+1145:             Per-call override for ``self.max_stdout_chars``.
+1146:         optimize:
+1147:             Whether to run the bytecode optimizer.  Defaults to ``True``.
+1148:         import_state:
+1149:             Pre-populated module loader state dict (used by the REPL and test
+1150:             harnesses to share already-loaded modules across calls).  ``None``
+1151:             creates a fresh import state.
+1152:         debugger:
+1153:             Optional DAP-compatible debugger attached to the VM.
+1154:         max_frames:
+1155:             Per-call override for ``self.max_frames``.
+1156: 
+1157:         Returns
+1158:         -------
+1159:         dict
+1160:             Result dict from ``Result.to_dict()``:
+1161:             - ``"ok"`` (bool): ``True`` on success.
+1162:             - ``"stdout"`` (str): captured standard output.
+1163:             - ``"stderr"`` (str): captured standard error.
+1164:             - ``"stage"`` (str): always ``"execute"``.
+1165:             - ``"filename"`` (str | None): normalized filename.
+
+## src/nodus/runtime/embedding.py:1410-1475
+1410:         source: str | None = None,
+1411:         initial_globals: dict | None = None,
+1412:         host_globals: dict | None = None,
+1413:         debugger=None,
+1414:         on_error=None,
+1415:         max_steps: int | None = None,
+1416:         timeout_ms: int | None = None,
+1417:         max_frames: int | None = None,
+1418:     ) -> "tuple[VM, dict[str, BuiltinInfo]]":
+1419:         """A VM configured as this runtime configures every VM it runs on.
+1420: 
+1421:         The one place that answers "what does a VM of this runtime carry": its
+1422:         confinement, capability policy, agent and memory wiring, workflow
+1423:         runner, host functions and limits. `run_source` builds its VM here, and
+1424:         so does `new_vm` (#908) -- so a sweep VM cannot be built with the host
+1425:         functions and without the policy, or the other way round.
+1426: 
+1427:         Returns the VM and its host builtins, which are also installed in
+1428:         `vm.builtins`: a rebuild re-runs the program through a loader that has
+1429:         no host functions of its own, and finds them there.
+1430:         """
+1431:         vm = VM(
+1432:             [],
+1433:             {},
+1434:             code_locs=[],
+1435:             source_path=filename,
+1436:             # #469: the run's rebuild handle. Without this, an embedded run
+1437:             # persisted `workflow_source_code: None` and could not be resumed in
+1438:             # another process -- `run_source` not at all, `run_file` only by
+1439:             # re-reading whatever was on disk at resume time. Passed here rather
+1440:             # than assigned afterwards so it stays beside `source_path`.
+1441:             source_code=source,
+1442:             allowed_paths=self.allowed_paths,
+1443:             writable_paths=self.writable_paths,
+1444:             allow_subprocess=self.allow_subprocess,
+1445:             allow_network=self.allow_network,
+1446:             allow_env=self.allow_env,
+1447:             extensions=self.extensions,
+1448:             allowed_commands=self.allowed_commands,
+1449:             allowed_hosts=self.allowed_hosts,
+1450:             module_globals=initial_globals,
+1451:             host_globals=host_globals,
+1452:         )
+1453:         # #405: the policy rides on the VM, so the builtin dispatch site can
+1454:         # consult it without reaching back into the embedding layer.
+1455:         vm.capability_policy = self.capability_policy
+1456:         vm.approval_channel = self.approval_channel
+1457:         # #1107: one list for every VM this runtime builds (runs, `new_vm`,
+1458:         # sweeps), so cleanup does not depend on which VM is the latest.
+1459:         _prune_finished(self._spawned_handles)
+1460:         vm._spawned_handles = self._spawned_handles
+1461:         # #424: the default agent deadline rides on the VM for the same reason —
+1462:         # `call_agent` is handed the VM and nothing else.
+1463:         vm.agent_timeout_ms = self.agent_timeout_ms
+1464:         vm.persist_workflow_source = self.persist_workflow_source
+1465:         vm.memory_store = self._memory_store
+1466:         vm.agent_registry = self.agent_registry
+1467:         vm.budget_meters = self._budget_meters
+1468:         vm.workflow_runner = self.workflow_runner
+1469:         if self.worker_dispatcher is not None:
+1470:             vm.worker_dispatcher = self.worker_dispatcher
+1471:         if not self.allow_input:
+1472:             vm.input_fn = self._blocked_input
+1473:         if debugger is not None:
+1474:             vm.debugger = debugger
+1475:             vm.debug = True
+
+## src/nodus/runtime/continuation.py:1-110
+1: """Write a suspended coroutine down as data, and rebuild it (#180, stage 3).
+2: 
+3: `docs/design/v5/08-durable-coroutines.md` §3.1 claims that a durable checkpoint
+4: needs no new mechanism, only the existing suspend-time capture written down.
+5: This module is that claim made executable, in-process and with no store:
+6: `capture_continuation` turns a suspended coroutine into plain JSON-safe data,
+7: and `restore_continuation` builds a new coroutine from that data against a VM
+8: running the same program. The original can then be thrown away, and the new one
+9: continues from where it stopped, with the effects before that point not run
+10: again.
+11: 
+12: **Refuse rather than lie** (§4.1). Capture refuses anything stage 2's
+13: `assess_coroutine` reports, raising `ContinuationRefused` with that report.
+14: Restore refuses a program that is not the one captured: the compiled code's
+15: fingerprint and every function's address must match, because a saved `ip` is
+16: an index into one particular chunk (§3.3).
+17: 
+18: **What is not captured, on purpose.**
+19: 
+20: - *Why* it was suspended. The coroutine is restored suspended and unscheduled;
+21:   the caller decides when it runs. A remaining sleep is dropped, which is §7's
+22:   open question 3, and a blocked coroutine is refused by the stage-2 check.
+23: - The module's globals. They are the target VM's own, rebuilt from source, which
+24:   is §3.1's "reconstructable" entry. A local that aliases one is refused
+25:   (`shared_with_module`), because that sharing could not be rebuilt.
+26: - A frame running in another module's context. Its context is the importing
+27:   module's to rebuild, and that is stage 4's problem; it is refused here.
+28: 
+29: **A continuation is executable.** Its `ip` and every `return_ip` are jump
+30: targets in the program, so restore only data this host wrote, from storage it
+31: controls, exactly as a bytecode cache or the workflow store is trusted. Restore
+32: checks the program, the functions and the #394 step-entry guard, but it cannot
+33: tell a tampered `ip` from a genuine one.
+34: 
+35: The format is versioned (`FORMAT`) and is not a stable contract yet.
+36: """
+37: 
+38: from __future__ import annotations
+39: 
+40: import base64
+41: import hashlib
+42: 
+43: from nodus.runtime.durability import DurabilityReport, assess_coroutine
+44: from nodus.runtime.module import mark_coroutine_owner
+45: 
+46: # /2 (#911) adds a `for` loop's list iterator. /1 data has none, so it is
+47: # still read; nothing writes /1 any more.
+48: FORMAT = "nodus-continuation/2"
+49: READABLE_FORMATS = frozenset({"nodus-continuation/1", FORMAT})
+50: 
+51: 
+52: class ContinuationRefused(Exception):
+53:     """The continuation cannot be captured or restored, and this says why.
+54: 
+55:     `report` is the stage-2 durability report when that is the reason, and
+56:     None when the refusal is about the program or the coroutine's state.
+57:     """
+58: 
+59:     def __init__(self, message: str, report: DurabilityReport | None = None):
+60:         super().__init__(message)
+61:         self.report = report
+62: 
+63: 
+64: # --------------------------------------------------------------------------
+65: # capture
+66: 
+67: 
+68: def capture_continuation(coroutine) -> dict:
+69:     """The suspended `coroutine`'s continuation as JSON-safe data."""
+70:     from nodus.runtime.coroutine import DEFERRED_NONE
+71: 
+72:     if getattr(coroutine, "state", None) != "suspended":
+73:         raise ContinuationRefused(
+74:             f"only a suspended coroutine can be captured; this one is "
+75:             f"{getattr(coroutine, 'state', None)!r}. A running coroutine's state "
+76:             "lives in the VM's registers until it suspends."
+77:         )
+78:     report = assess_coroutine(coroutine)
+79:     if not report.durable:
+80:         raise ContinuationRefused(report.explain(), report)
+81: 
+82:     for index, frame in enumerate(coroutine.frames):
+83:         if getattr(frame, "cross_module_ctx", None) is not None:
+84:             raise ContinuationRefused(
+85:                 f"frame {index} ({frame.fn_name}) is running in another module's "
+86:                 "context, which a resume would have to rebuild from that module; "
+87:                 "not supported yet"
+88:             )
+89: 
+90:     ctx = coroutine.module_ctx
+91:     code, functions = _ctx_code(ctx), _ctx_functions(ctx)
+92:     heap = _Heap()
+93:     entry_fn = coroutine.closure.function
+94: 
+95:     frames = []
+96:     for frame in coroutine.frames:
+97:         fn = getattr(getattr(frame, "closure", None), "function", None)
+98:         slots = frame.locals_name_to_slot
+99:         frames.append({
+100:             "fn_name": frame.fn_name,
+101:             "function": _function_ref(fn, functions) if fn is not None else None,
+102:             "return_ip": frame.return_ip,
+103:             "stack_base": frame.stack_base,
+104:             "call": [frame.call_path, frame.call_line, frame.call_col],
+105:             "locals": {name: heap.encode(value) for name, value in frame.locals.items()},
+106:             "locals_array": (None if frame.locals_array is None
+107:                              else [heap.encode(v) for v in frame.locals_array]),
+108:             # The common case is the function's own slot map; say so rather than
+109:             # copy it, so the restore can hand back that same object.
+110:             "slots": ("function" if fn is not None and slots is fn.local_slots
+
+## src/nodus/runtime/rebuild_effects.py:1-110
+1: # v6-flip: rebuild-effect
+2: """What a rebuild does when the program's top level has an effect (#917).
+3: 
+4: A rebuild -- a workflow resume, a sweep, a durable coroutine's resume -- re-runs
+5: a program's stored source only to re-bind its definitions (#322). Since #909 it
+6: skips `main()` and the scheduling builtins. What it still runs is any other
+7: top-level call that reaches outside the program: a file write, an HTTP request,
+8: a subprocess, a host function. Each one happens again on every rebuild.
+9: 
+10: This module decides what happens instead, in one place, consulted from the two
+11: chokepoints a call outside the program goes through: the builtin capability
+12: check in `VM.call_builtin` and `NodusRuntime._invoke_host_function`.
+13: 
+14: **What counts as an effect** is decided by capability (`BUILTIN_CAPABILITIES`),
+15: so a new builtin is classified the day it gets a capability, with no list here
+16: to keep in step. Reads are not effects: re-reading config is what a rebuild needs,
+17: and doing it twice harms nothing. `env` holds reads and writes, so it is split by
+18: builtin. `network` counts as an effect, GET included: a request can change
+19: something at the other end, and a rebuild should not depend on the network.
+20: Host functions count as effects unless registered `rebuild_safe=True`, because
+21: only the host knows whether one is a pure lookup.
+22: 
+23: **Modes.** `"refuse"`, the default since 6.0.0, raises at the call, naming it
+24: and its line. `"warn"` reports each effect and lets it run, which was the
+25: default through 5.x. `"allow"` is the operator's override for runs whose
+26: *stored* source has a top-level effect. A
+27: resume rebuilds from the source stored with the run, so fixing the program does
+28: not fix such a run, and refusing it would strand it.
+29: """
+30: 
+31: from __future__ import annotations
+32: 
+33: from nodus.runtime.capability import (
+34:     AGENT_CALL,
+35:     BUILTIN_CAPABILITIES,
+36:     ENV,
+37:     FS_READ,
+38:     FS_WRITE,
+39:     MEMORY_READ,
+40:     MEMORY_WRITE,
+41:     NETWORK,
+42:     SUBPROCESS,
+43:     SYSCALL,
+44:     TOOL_INVOKE,
+45: )
+46: 
+47: REBUILD_EFFECT_MODES: tuple[str, ...] = ("warn", "refuse", "allow")
+48: 
+49: # v6-flip: rebuild-effect
+50: #: The mode when nothing chose one. "refuse" since 6.0.0 (#917); "warn" in 5.x.
+51: DEFAULT_REBUILD_EFFECTS = "refuse"
+52: 
+53: #: Capabilities whose builtins change something outside the program.
+54: EFFECT_CAPABILITIES = frozenset({
+55:     FS_WRITE, MEMORY_WRITE, SUBPROCESS, NETWORK, AGENT_CALL, TOOL_INVOKE, SYSCALL,
+56: })
+57: #: Capabilities whose builtins only read. Every capability is in exactly one of
+58: #: these two sets, or is `ENV`, which is split by builtin below;
+59: #: `tests/test_rebuild_effects.py` fails on a capability in neither.
+60: READ_CAPABILITIES = frozenset({FS_READ, MEMORY_READ})
+61: ENV_WRITE_BUILTINS = frozenset({"env_set", "env_unset"})
+62: 
+63: 
+64: def is_rebuild_effect(builtin_name: str) -> bool:
+65:     """Does calling this builtin change something outside the program?"""
+66:     capability = BUILTIN_CAPABILITIES.get(builtin_name)
+67:     if capability is None:
+68:         return False
+69:     if capability == ENV:
+70:         return builtin_name in ENV_WRITE_BUILTINS
+71:     return capability in EFFECT_CAPABILITIES
+72: 
+73: 
+74: #: The process-wide override (6.0.0, #917). A mode set on the VM -- through
+75: #: `sweep(rebuild_effects=)`, `new_vm(rebuild_effects=)` or
+76: #: `nodus workflow sweep --rebuild-effects` -- wins over it.
+77: REBUILD_EFFECTS_ENV = "NODUS_REBUILD_EFFECTS"
+78: 
+79: 
+80: def rebuild_mode(vm) -> str | None:
+81:     """The mode in force if `vm` is rebuilding a program, else None.
+82: 
+83:     Read from the root VM: a stdlib wrapper such as `fs.write_file` runs its
+84:     builtin on a per-call child VM, and the rebuild is the root's.
+85: 
+86:     **The environment variable is the door every resume path shares.** `sweep`
+87:     takes a mode, but it does not resume a run that is waiting on an event, and
+88:     `nodus workflow resume`, `deliver`, `resume_workflow()` and `nodus serve`
+89:     take none. When the default became "refuse", a run stored by 5.x with a
+90:     top-level effect would have had no way through on those paths. So the
+91:     override lives here, where all of them already ask, rather than as a flag
+92:     on each. An unknown value falls back to the default, which refuses.
+93:     """
+94:     import os
+95: 
+96:     from nodus.vm.vm_chain import root_vm
+97: 
+98:     root = root_vm(vm)
+99:     if not getattr(root, "_suppress_flow_execution", False):
+100:         return None
+101:     mode = (getattr(root, "rebuild_effects", None) or os.environ.get(REBUILD_EFFECTS_ENV)
+102:             or DEFAULT_REBUILD_EFFECTS)
+103:     return mode if mode in REBUILD_EFFECT_MODES else DEFAULT_REBUILD_EFFECTS
+104: 
+105: 
+106: def handle_rebuild_effect(vm, name: str, kind: str) -> None:
+107:     """Apply the rebuild mode to a top-level effect `name` (a builtin or a host function).
+108: 
+109:     The one place the decision is made. A no-op outside a rebuild, or when the
+110:     call is not an effect -- the callers ask `is_rebuild_effect` (builtins) or
+
+## src/nodus/vm/pycompile.py:1-95
+1: """Compile eligible Nodus functions to Python functions (#173, phase 1).
+2: 
+3: Design: `docs/design/throughput/01-compile-to-python.md`. On by default: since
+4: 5.19.0 for `nodus run` and `NodusRuntime`, and after it for `nodus serve`,
+5: `nodus test` and the shared runner, except under a profiler or coverage; `--no-compile`,
+6: `compile_functions=False` or `NODUS_COMPILE_FUNCTIONS=0` turn it off, and
+7: `NODUS_COMPILE_FUNCTIONS=1` turns it on for every VM. `NODUS_COMPILE_FUNCTIONS=always`
+8: compiles every eligible function on its first call, which is what the
+9: differential CI job runs the suite under. `environment_setting` and
+10: `enabled_for` are the one place the precedence is decided.
+11: 
+12: A compiled function must be indistinguishable from the interpreter except in
+13: speed. So it uses the interpreter's own machinery wherever the interpreter
+14: decides something:
+15: - `VM.build_call_frame` makes the frames, so stack traces and `max_frames`
+16:   agree;
+17: - `VM.invoke_builtin` runs builtins, so the capability check has one copy;
+18: - `read_field`, `read_index`, `_nodus_eq`, `is_truthy` and the type-error
+19:   helpers do the semantics;
+20: - any operation without an inlined fast path calls the VM's handler on
+21:   `vm.stack`, so it is exact by construction.
+22: 
+23: Counting replays the interpreter's fast loop exactly (`_count`). Before anything
+24: that can raise, `vm.ip` is set to that instruction's address, so an error's
+25: location is the interpreter's.
+26: 
+27: **Eligibility is a closed set.** A function compiles only if:
+28: - every opcode is supported;
+29: - it has no cells or closures and no `try`;
+30: - every call is to a builtin in `COMPILABLE_BUILTINS` (one that never
+31:   suspends: five no-authority categories, plus every capability-bearing builtin
+32:   outside `MAY_SUSPEND_BUILTINS`) or to another eligible function in the same
+33:   chunk, with the right arity.
+34: 
+35: So compiled code never suspends, and never calls an interpreted function except
+36: past the depth cap (`call_interpreted`).
+37: """
+38: 
+39: from __future__ import annotations
+40: 
+41: import os
+42: import sys
+43: import threading
+44: from collections import OrderedDict
+45: from dataclasses import dataclass, field
+46: 
+47: from nodus.runtime.capability import BUILTIN_CAPABILITIES, MAY_SUSPEND_BUILTINS, NO_AUTHORITY_BUILTINS
+48: from nodus.runtime.channel import ChannelRecvRequest
+49: from nodus.runtime.coroutine import TEMPORARY_SUSPENSION_MESSAGE, SuspendedInTemporaryCoroutine
+50: from nodus.runtime.scheduler import CheckpointRequest, SleepRequest
+51: from nodus.vm.types import Record
+52: 
+53: #: The `NO_AUTHORITY_BUILTINS` categories whose builtins compiled code may call:
+54: #: synchronous, touching nothing, never suspending. Named by category so the
+55: #: classification in `capability.py` stays the one place a builtin is sorted.
+56: #: Deliberately not here: "in-process concurrency" (`sleep`, `recv`, `wait`,
+57: #: `run_loop`...), "orchestration of work that is itself governed"
+58: #: (`__workflow_checkpoint`, `workflow_wait`, `retry_call`, `run_workflow`...),
+59: #: and introspection, discovery, registry, tool and test-harness builtins.
+60: #: `tests/test_pycompile.py` pins this against the categories.
+61: COMPILABLE_BUILTIN_CATEGORIES = (
+62:     "pure computation",
+63:     "hashing of values already in hand",
+64:     "path strings, touching no filesystem",
+65:     "process-local clock and randomness",
+66:     "host-mediated console i/o",
+67: )
+68: #: Phase 2 adds every capability-bearing builtin that cannot suspend: the
+69: #: synchronous `http`, `subprocess`, file, environment, memory, tool, agent and
+70: #: `syscall` builtins. Compiled code calls them through `VM.invoke_builtin`, the
+71: #: same capability check, approval and rebuild-effect handling the interpreter
+72: #: uses, so a denial in compiled code is the same denial at the same location.
+73: COMPILABLE_BUILTINS = frozenset(
+74:     name for category in COMPILABLE_BUILTIN_CATEGORIES
+75:     for name in NO_AUTHORITY_BUILTINS[category]
+76: ) | (frozenset(BUILTIN_CAPABILITIES) - MAY_SUSPEND_BUILTINS)
+77: 
+78: #: Calls before a function without a loop is compiled. A function with a loop
+79: #: compiles on its first call: a function called once can hold a program's
+80: #: hottest loop (`tokenize`), and a call count never reaches it. Measured on the
+81: #: self-hosted frontend, 2026-11-21: threshold 0 ran in 1.24 s, and 8, 32, 128
+82: #: and 512 in 1.72-1.82 s, because the once-called loops stayed interpreted.
+83: #: Compiling costs about 1.8 ms per function.
+84: DEFAULT_THRESHOLD = 32
+85: #: Compiled activations allowed on the Python stack at once. Past it, calls go
+86: #: to the interpreter, whose own calls do not recurse in Python. Each compiled
+87: #: level costs about two Python frames; from a plain `run_source`, 450 survived
+88: #: 3,000-deep recursion and 500 hit Python's default limit of 1,000. So the cap
+89: #: is this, or a fifth of the current recursion limit if that is lower.
+90: DEFAULT_DEPTH_CAP = 200
+91: 
+92: ENV_VAR = "NODUS_COMPILE_FUNCTIONS"
+93: 
+94: JUMP_TARGET = {"JUMP": 1, "JUMP_IF_FALSE": 1, "JUMP_IF_TRUE": 1, "JUMP_IF_LOCAL_NE_CONST": 3,
+95:                "ITER_NEXT": 1}
+
+## src/nodus/runtime/module_loader.py:345-405
+345:             return True
+346:         try:
+347:             with open(source_path, "r", encoding="utf-8-sig") as handle:
+348:                 return handle.read() == source
+349:         except OSError:
+350:             return False
+351: 
+352:     def _cache_is_authoritative(self, source_path: str | None, source: str | None) -> bool:
+353:         """May the on-disk cache for ``source_path`` stand in for this module?
+354: 
+355:         Staleness *and* identity: an entry can be fresh with respect to the file
+356:         and still be the wrong program for this call. Both cache-consult sites
+357:         route through here because they used to compute this independently, which
+358:         is exactly how a fix lands on one path and not its sibling.
+359:         """
+360:         if source_path is None or not self._source_is_the_file(source_path, source):
+361:             return False
+362:         return self._can_skip_reprocessing(source_path)
+363: 
+364:     def _load_or_compile_module_bytecode(
+365:         self,
+366:         metadata: ModuleMetadata,
+367:         *,
+368:         source_path: str | None,
+369:         source: str | None = None,
+370:     ) -> ModuleBytecode:
+371:         can_reuse_cache = self._cache_is_authoritative(source_path, source)
+372:         if can_reuse_cache and source_path is not None:
+373:             cached = load_cached_bytecode(self.project_root, source_path, optimized=self.optimize)
+374:             if cached is not None:
+375:                 if not cached.module_metadata:
+376:                     cached.module_metadata = self._serialize_module_metadata(metadata)
+377:                     write_cached_bytecode(self.project_root, source_path, cached, optimized=self.optimize)
+378:                 return cached
+379:         bytecode, functions, code_locs = self._compile_module(metadata, optimize=self.optimize)
+380:         bytecode_unit = ModuleBytecode(
+381:             code=bytecode,
+382:             functions=functions,
+383:             constants=list(bytecode.get("constants", [])),
+384:             code_locs=code_locs,
+385:             symbol_table={
+386:                 "defs": sorted(metadata.module_info.defs),
+387:                 "exports": sorted(metadata.exports),
+388:                 "imports": sorted(metadata.import_names),
+389:             },
+390:             module_metadata=self._serialize_module_metadata(metadata),
+391:         )
+392:         # Writing is gated on the same question as reading. A cache entry is
+393:         # keyed by path + mtime, so storing the compile of a *different* source
+394:         # under that key poisons it for everyone who later reads the file --
+395:         # including `run_file`. Guarding only the read leaves that half live.
+396:         # Only optimized compiles are stored: they are what every ordinary run
+397:         # reads, and a `--no-opt` or debugged run must not displace them (#964).
+398:         if source_path is not None and self.optimize and self._source_is_the_file(source_path, source):
+399:             write_cached_bytecode(self.project_root, source_path, bytecode_unit)
+400:             self._record_dependency_graph(metadata, source_path)
+401:             self._recompiled_modules.add(os.path.abspath(source_path))
+402:         return bytecode_unit
+403: 
+404:     def _execute_module(
+405:         self,
+
+## src/nodus/runtime/module_loader.py:505-585
+505:         if metadata.parsed is None:
+506:             return set()
+507:         result = {stmt.name for stmt in metadata.parsed.ast if isinstance(stmt, ExternDecl)}
+508:         metadata.declared_externs = result
+509:         return result
+510: 
+511:     def _ensure_dependency_graph(self) -> DependencyGraph | None:
+512:         if self.project_root is None:
+513:             return None
+514:         if self._dependency_graph is None:
+515:             self._dependency_graph = DependencyGraph.load(self.project_root)
+516:         return self._dependency_graph
+517: 
+518:     def _record_dependency_graph(self, metadata: ModuleMetadata, source_path: str) -> None:
+519:         graph = self._ensure_dependency_graph()
+520:         if graph is None:
+521:             return
+522:         specs = [(spec.path, spec.resolved_path) for spec in metadata.import_specs]
+523:         specs += [(spec.path, spec.resolved_path) for spec in metadata.export_from_specs]
+524:         graph.update_module(
+525:             source_path,
+526:             [resolved for _raw, resolved in specs],
+527:             os.stat(source_path).st_mtime_ns,
+528:             import_specs=specs,
+529:         )
+530:         graph.save()
+531: 
+532:     def _can_skip_reprocessing(self, source_path: str) -> bool:
+533:         graph = self._ensure_dependency_graph()
+534:         if graph is None:
+535:             return False
+536:         return not self._is_module_stale(os.path.abspath(source_path), seen=set())
+537: 
+538:     def _is_module_stale(self, module_path: str, *, seen: set[str]) -> bool:
+539:         normalized = os.path.abspath(module_path)
+540:         if normalized in seen:
+541:             return False
+542:         if normalized in self._recompiled_modules:
+543:             return True
+544:         seen.add(normalized)
+545:         graph = self._ensure_dependency_graph()
+546:         if graph is None:
+547:             return True
+548:         node = graph.get(normalized)
+549:         if node is None or not os.path.isfile(normalized):
+550:             return True
+551:         current_mtime = os.stat(normalized).st_mtime_ns
+552:         if current_mtime != node.last_compiled_mtime:
+553:             return True
+554:         if not self._imports_resolve_as_recorded(normalized, node.import_specs):
+555:             return True
+556:         for dependency in node.imported_modules:
+557:             dep_path = os.path.abspath(dependency)
+558:             if dep_path in self._recompiled_modules:
+559:                 return True
+560:             if self._is_module_stale(dep_path, seen=seen.copy()):
+561:                 return True
+562:         return False
+563: 
+564:     def _imports_resolve_as_recorded(self, module_path: str, specs: list[tuple[str, str]] | None) -> bool:
+565:         """Does every import of ``module_path`` still resolve where it did (#1106)?
+566: 
+567:         The cache is keyed on the importing file's path and mtime, and staleness
+568:         followed the *resolved* files' mtimes. Neither changes when a module is
+569:         added at a path that resolves first -- `.nodus/modules/m/` and then a
+570:         project-local `m.nd`, or an installed package and then a local copy -- so
+571:         a cached run kept the old resolution until the importing file was
+572:         touched. Resolution is decided by `resolve_import_path`, and this asks it
+573:         again rather than restating its order.
+574:         """
+575:         if specs is None:
+576:             return False
+577:         base_dir = os.path.dirname(module_path)
+578:         for raw, resolved in specs:
+579:             try:
+580:                 now = resolve_import_path(raw, base_dir, self._import_state, None, module_path)
+581:             except Exception:
+582:                 return False
+583:             if os.path.abspath(now) != os.path.abspath(resolved):
+584:                 return False
+585:         return True
+
+## src/nodus/orchestration/workflow_lowering.py:300-365
+300: def _lower_flow_ast(flow, *, marker: str, execution_kind: str) -> MapLit:
+301:     state_init = _lower_state_init(flow)
+302:     state_names = [state.name for state in flow.states]
+303:     fold_cells = _fold_cells(flow)
+304:     barrier_cells = _barrier_cells(flow)
+305:     param_names = [param.name for param in getattr(flow, "params", []) or []]
+306:     tracked_cells = set(fold_cells) | barrier_cells
+307:     cell_usage: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
+308: 
+309:     def lower_steps(usage, inferred=None):
+310:         return [
+311:             _lower_step_ast(
+312:                 step, state_names, fold_cells,
+313:                 flow_name=flow.name, param_names=param_names,
+314:                 cell_usage=usage, tracked_cells=tracked_cells,
+315:                 extra_deps=(inferred or {}).get(step.name),
+316:             )
+317:             for step in flow.steps
+318:         ]
+319: 
+320:     # #578: a barrier adds edges, so `step.deps` must be final *before* the
+321:     # steps are lowered -- the lowered map carries `deps` as data and nothing
+322:     # downstream re-reads the AST. Which cells a body touches is only known by
+323:     # walking it, so a flow declaring a barrier is lowered twice: once to learn,
+324:     # once for real. The learning pass is this same function rather than a
+325:     # cheaper bespoke walk, because "what does this step body do with state
+326:     # cells" answered twice is the shape `--shapes` reports, and a second
+327:     # implementation would drift from the rewriter it is meant to mirror.
+328:     #
+329:     # Only barrier flows pay it. A `merge:`-only flow refuses after lowering and
+330:     # never mutates deps, so its single pass is unchanged.
+331:     inferred_edges: dict[str, list[str]] = {}
+332:     if barrier_cells:
+333:         inferred_edges = _apply_barriers(flow, _collect_usage(lower_steps), barrier_cells)
+334: 
+335:     items: list[tuple[object, object]] = [
+336:         (Str(marker), Str(execution_kind)),
+337:         (Str("name"), Str(flow.name)),
+338:         (Str("execution_kind"), Str(execution_kind)),
+339:         (Str("steps"), ListLit(lower_steps(cell_usage, inferred_edges))),
+340:     ]
+341:     _validate_fold_reads(flow, cell_usage, fold_cells, inferred_edges)
+342:     if inferred_edges:
+343:         # Recorded because an edge nobody wrote should still be visible to
+344:         # whoever asks why a step waited. `graph_topology` (#470) is the
+345:         # precedent for derived structure travelling in the flow map.
+346:         items.append((
+347:             Str("inferred_edges"),
+348:             MapLit([
+349:                 (Str(name), ListLit([Str(dep) for dep in deps]))
+350:                 for name, deps in sorted(inferred_edges.items())
+351:             ]),
+352:         ))
+353:     # #481: declared, so the runner can refuse an unknown or missing argument
+354:     # rather than leaving a step to read `nil`. Data on the flow map, like
+355:     # `state_keys` -- it has to survive to the runner, which never sees the AST.
+356:     if param_names:
+357:         items.append((Str("params"), ListLit([Str(name) for name in param_names])))
+358:     if state_init is not None:
+359:         items.append((Str("state_init"), state_init))
+360:     if state_names:
+361:         items.append((Str("state_keys"), ListLit([Str(name) for name in state_names])))
+362:         policies = _lower_state_policies(flow)
+363:         if policies is not None:
+364:             items.append((Str("state_policies"), policies))
+365:     return MapLit(items)
+
+## src/nodus/frontend/goal_validation.py:1-105
+1: """Parse-time validation for `goal NAME over WORKFLOW { ... }` (#409 Part A).
+2: 
+3: The point of putting a goal's stopping condition in the language rather than in a
+4: library is that the compiler can reject a goal whose waypoints do not exist. That
+5: check is **total**, not best-effort, because both halves are literals:
+6: 
+7: - `checkpoint "label"` is a statement requiring a string literal, so a workflow's
+8:   complete checkpoint set is knowable at parse time;
+9: - `reached("label")` likewise, so a goal's complete dependency set is too.
+10: 
+11: A Python planner can observe checkpoints at run time. It cannot reject a goal
+12: whose waypoints do not exist, having no parse tree to check them against — which
+13: is the concrete answer to "why is this in the language".
+14: """
+15: 
+16: from __future__ import annotations
+17: 
+18: import dataclasses
+19: 
+20: from nodus.runtime.diagnostics import LangSyntaxError
+21: 
+22: 
+23: def walk(node):
+24:     """Yield every AST node reachable from *node*.
+25: 
+26:     Generic over dataclass fields rather than a ``NodeVisitor`` subclass. The
+27:     visitor demands a ``visit_<ClassName>`` method per node type and raises when
+28:     one is missing; that is the right trade for a walker that must interpret
+29:     every node, and the wrong one here, where we are looking for two node types
+30:     anywhere in a tree and would otherwise have to extend the visitor every time
+31:     an unrelated node is added.
+32:     """
+33:     if isinstance(node, (list, tuple)):
+34:         for item in node:
+35:             yield from walk(item)
+36:         return
+37:     if not dataclasses.is_dataclass(node) or isinstance(node, type):
+38:         return
+39:     yield node
+40:     for field in dataclasses.fields(node):
+41:         yield from walk(getattr(node, field.name, None))
+42: 
+43: 
+44: def _literal(node) -> str | None:
+45:     value = getattr(node, "v", None)
+46:     return value if isinstance(value, str) else None
+47: 
+48: 
+49: def checkpoint_labels(flow_def) -> set[str]:
+50:     """Every `checkpoint "..."` label recorded anywhere in *flow_def*."""
+51:     labels: set[str] = set()
+52:     for node in walk(flow_def):
+53:         if type(node).__name__ == "CheckpointStmt":
+54:             label = _literal(node.label)
+55:             if label is not None:
+56:                 labels.add(label)
+57:     return labels
+58: 
+59: 
+60: def has_unconditional_checkpoint(flow_def) -> bool:
+61:     """Does any step record a checkpoint on every pass it runs?
+62: 
+63:     A `goal ... over ...` iterates by resuming from the last checkpoint its
+64:     workflow reached *this pass* (#500) -- so a workflow whose every
+65:     checkpoint is conditional records nothing on a pass that does not satisfy
+66:     the goal, and the pursuit halts after one iteration with its budget
+67:     untouched.
+68: 
+69:     "Unconditional" is deliberately conservative: a `CheckpointStmt` that is a
+70:     direct statement of an unguarded step's body. One nested in an `if`, a
+71:     loop, or a `match` arm may not run; a step with a `when` guard may not run
+72:     at all. The check refuses only the shape that provably cannot iterate
+73:     unless satisfied on the first pass -- it does not promise that an accepted
+74:     workflow's waypoint step is actually scheduled (an `on:` filter or an
+75:     upstream failure can still skip it; the runtime error remains the
+76:     backstop for that).
+77:     """
+78:     for step in getattr(flow_def, "steps", []) or []:
+79:         if getattr(step, "when", None) is not None:
+80:             continue
+81:         body = getattr(step, "body", None)
+82:         stmts = getattr(body, "stmts", None)
+83:         if stmts is None and isinstance(body, list):
+84:             stmts = body
+85:         for stmt in stmts or []:
+86:             if type(stmt).__name__ == "CheckpointStmt":
+87:                 return True
+88:     return False
+89: 
+90: 
+91: def reached_labels(node) -> list[tuple[str, object]]:
+92:     """Every `reached("...")` label in *node*, paired with its AST node."""
+93:     found: list[tuple[str, object]] = []
+94:     for item in walk(node):
+95:         if type(item).__name__ == "Reached":
+96:             label = _literal(item.label)
+97:             if label is not None:
+98:                 found.append((label, item))
+99:     return found
+100: 
+101: 
+102: def _fail(message: str, node) -> None:
+103:     tok = getattr(node, "_tok", None)
+104:     raise LangSyntaxError(
+105:         message,
+
+## src/nodus/runtime/scheduler.py:1-115
+1: """Coroutine scheduler and event loop for Nodus."""
+2: 
+3: from __future__ import annotations
+4: 
+5: import heapq
+6: import sys
+7: import time
+8: from collections import deque
+9: from typing import Any
+10: 
+11: from nodus.runtime.coroutine import Coroutine
+12: from nodus.runtime.diagnostics import LangRuntimeError, RuntimeLimitExceeded, format_error
+13: from nodus.runtime.runtime_stats import runtime_time_ms
+14: from nodus.runtime.time_source import HostTimeSource, TimeSource, _CallableTimeSource
+15: from nodus.runtime.runtime_events import RuntimeEvent
+16: 
+17: TASK_STEP_BUDGET = 1000
+18: SLEEP_KEY = "__sleep_ms"
+19: CHANNEL_WAIT_KEY = "__channel_wait"
+20: # #180 stage 4b: a durable coroutine suspended at `checkpoint "label"`.
+21: CHECKPOINT_KEY = "__durable_checkpoint"
+22: 
+23: 
+24: class SleepRequest:
+25:     def __init__(self, ms: float):
+26:         self.ms = ms
+27: 
+28: 
+29: class CheckpointRequest:
+30:     """Returned by the checkpoint builtin inside a durable coroutine (#180).
+31: 
+32:     It suspends the coroutine so that its continuation is on the coroutine,
+33:     not in the VM's registers, which is the only point stage 3 can capture.
+34:     """
+35: 
+36:     def __init__(self, label: str):
+37:         self.label = label
+38: 
+39: 
+40: #: `Scheduler.program_path` before a loader has run a program on it (#1021).
+41: NO_PROGRAM = object()
+42: 
+43: 
+44: class Scheduler:
+45:     def __init__(self, vm, *, trace: bool = False, trace_output=print, time_source: TimeSource | None = None):
+46:         self.vm = vm
+47:         # #1021: whose queue this is, so `run_loop()` can tell the program's own
+48:         # call from a library's (`VM.running_library_code`). Set by
+49:         # `ModuleLoader._execute_module`, the one place that knows whether it
+50:         # is running an import's top level or the entry file's.
+51:         self.program_path: object = NO_PROGRAM
+52:         self.running_import: bool = False
+53:         self.ready_queue: deque[Any] = deque()
+54:         self.queue = self.ready_queue
+55:         self.timers: list[tuple[float, int, Coroutine]] = []
+56:         self.sleeping_tasks: set[int] = set()
+57:         self.completed_tasks: list[object] = []
+58:         self._completed_ids: set[int] = set()
+59:         self.total_tasks_spawned = 0
+60:         self.total_resumes = 0
+61:         self.tasks: dict[int, object] = {}
+62:         self.current_task: object | None = None
+63:         self._next_id = 1
+64:         self.trace = trace
+65:         # #182: where "now" comes from *and* how idling waits, together. The
+66:         # two were split -- `clock_fn` was injectable and the idle path called
+67:         # `time.sleep` directly -- and a clock nothing can wait on is not a
+68:         # seam: installing a virtual one and calling `run_loop()` hangs, because
+69:         # the idle path waits for a `now` that never moves.
+70:         self.time_source: TimeSource = time_source or HostTimeSource()
+71:         # **Two clocks, on purpose, and this is the whole of the distinction.**
+72:         #
+73:         # `time_source` is the *scheduling* clock: when is the next timer due,
+74:         # and how do we get there. Virtualising it makes a run deterministic.
+75:         #
+76:         # `runtime_time_ms()` is still called directly for three wall-clock
+77:         # *facts* -- an event's timestamp, a coroutine's creation time, and its
+78:         # last resume. Those answer "when did this really happen", which a
+79:         # simulated clock would falsify: an event bus that reported virtual
+80:         # timestamps would make a trace unreadable against a log. None of the
+81:         # three is compared against anything; they are reported.
+82:         #
+83:         # The task timeout was a fourth, and did not fit that reasoning -- a
+84:         # task that virtually slept past its deadline did not time out, because
+85:         # the comparison read the host clock while the sleep advanced the
+86:         # virtual one (#778). It is on `time_source` now, stamped and compared
+87:         # through `mark_task_started` / `task_elapsed_ms` below so that no
+88:         # caller can supply the other clock.
+89:         self.trace_output = trace_output
+90:         self._counter = 0
+91:         self.task_ages: dict[int, int] = {}
+92:         self._io_channels: list = []
+93:         self._recv_channels: set = set()
+94:         # #402: channels with senders parked on a full queue, mirroring
+95:         # `_recv_channels`. Keeps the loop alive while a blocked send could
+96:         # still be woken, and feeds the deadlock diagnosis when it cannot.
+97:         self._send_channels: set = set()
+98:         self._run_loop_called: bool = False
+99:         self._spawned_without_loop: int = 0
+100:         self._coroutine_errors: list = []
+101:         # #1117: the subset of `_coroutine_errors` from coroutines the program
+102:         # spawned itself, not workflow steps. See `spawned_failures`.
+103:         self._program_failures: list = []
+104:         # #395/#157: coroutines parked in `wait`, keyed by the id of the task
+105:         # they are waiting on. Kept here rather than on the target so a task
+106:         # that is never resumed still has its waiters reachable for the deadlock
+107:         # report, and so `release_waiters` is one place rather than a branch in
+108:         # every completion path.
+109:         self._waiters: dict[int, list] = {}
+110: 
+111:     def _trace(self, message: str) -> None:
+112:         if self.trace:
+113:             self.trace_output(message)
+114: 
+115:     def _emit_event(self, event_type: str, coroutine=None, data: dict | None = None) -> None:
+
+## src/nodus/runtime/capability.py:1034-1090
+1034: def inherit_authority(child, parent) -> None:
+1035:     """Copy every authority-bearing attribute from *parent* to *child*.
+1036: 
+1037:     Use this at any site that derives a VM from another. Copying by list rather
+1038:     than by hand is the point: the failure mode is not getting one wrong, it is
+1039:     forgetting that a new one exists.
+1040:     """
+1041:     if parent is None or child is None:
+1042:         return
+1043:     for attribute in AUTHORITY_ATTRIBUTES:
+1044:         if hasattr(parent, attribute):
+1045:             setattr(child, attribute, getattr(parent, attribute))
+1046: 
+1047: 
+1048: # The third thing a derived VM inherits, and the third time it was forgotten
+1049: # (#873).
+1050: #
+1051: # `AUTHORITY_ATTRIBUTES` says what it may *do*; `HOST_STATE_ATTRIBUTES` says who
+1052: # it works *for*; this says *how much* it may consume. #868 fixed the first two
+1053: # at every derivation site and deliberately left this one, because a budget is a
+1054: # quantity rather than a setting and copying one needed its own decision.
+1055: #
+1056: # Measured on a resume child before this: **five** bounds lost. `max_steps` and
+1057: # `deadline` to `None`, `max_memory_bytes` to `None`, and `max_frames` from a
+1058: # host's tighter cap back to the 10,000 default. So a guest escaped every bound
+1059: # by parking and resuming -- not partially, and not bounded by the caller's own
+1060: # deadline firing afterwards, which is what I assumed until I ran it:
+1061: #
+1062: #     300 ms budget  -> 8 resumes, ~800 ms of work, PASSED
+1063: #     5,000 steps    -> ~270,000 instructions,      PASSED
+1064: #
+1065: # The parent's deadline is only consulted every 100 instructions, and a program
+1066: # doing eight `resume_workflow` calls never executes 100 more, so it is never
+1067: # re-checked. Nothing self-limits.
+1068: #
+1069: # **Two kinds of bound, and only one is consumable.** A ceiling is a property of
+1070: # the run -- an absolute instant, a stack depth, an RSS figure -- and copies
+1071: # straight across. `max_steps` is a *counter* measured against
+1072: # `instructions_executed`, so the child gets what is left and its usage is
+1073: # charged back to the parent when the call returns; otherwise every resume hands
+1074: # out a fresh full budget.
+1075: #
+1076: # `task_step_budget` is deliberately absent. It is the scheduler's per-slice
+1077: # fairness allowance (`scheduler.py` sets and clears it around a coroutine
+1078: # resume), not a host bound, and a VM starting fresh work is not inside a slice.
+1079: RUN_BOUND_ATTRIBUTES: tuple[str, ...] = (
+1080:     "deadline",
+1081:     "max_frames",
+1082:     "max_memory_bytes",
+1083: )
+1084: 
+1085: #: The one bound that is spent rather than merely set. Named separately because
+1086: #: it needs the remainder and the charge-back, and a reader has to be able to see
+1087: #: which of the two kinds each bound is.
+1088: CONSUMABLE_BOUND_ATTRIBUTE = "max_steps"
+1089: 
+1090: 
+
+## src/nodus/runtime/durable.py:369-416
+369: def on_checkpoint(scheduler, coroutine, label: str) -> None:
+370:     """The coroutine suspended at `checkpoint label`. Persist it, then let it go on.
+371: 
+372:     The write completes before this returns, and the scheduler requeues the
+373:     coroutine only after that: no work after a checkpoint starts until the
+374:     checkpoint is in the store. A refusal is delivered into the coroutine at the
+375:     checkpoint, as an error it can catch.
+376:     """
+377:     from nodus.runtime.continuation import ContinuationRefused, capture_continuation
+378:     from nodus.runtime.diagnostics import LangRuntimeError
+379: 
+380:     binding = coroutine.durable
+381:     if not _renew(scheduler, coroutine, binding):
+382:         return
+383:     try:
+384:         data = capture_continuation(coroutine)
+385:     except ContinuationRefused as exc:
+386:         hint = ""
+387:         if exc.report is not None and any(
+388:                 "user-defined iterator" in o.detail for o in exc.report.obstacles):
+389:             hint = ("\nA checkpoint inside a `for` over a list is fine; one over a "
+390:                     "user-defined iterator is not. Iterate a list of its items instead.")
+391:         path, line, col = _checkpoint_loc(coroutine)
+392:         coroutine.pending_wait_error = LangRuntimeError(
+393:             "runtime", f"checkpoint {label!r} cannot be made durable:\n{exc}{hint}",
+394:             line=line, col=col, path=path)
+395:         return
+396:     # D6: where this coroutine's clock stood, on both clocks, so a resume in a
+397:     # process whose clock started later can continue its timeline.
+398:     from nodus.vm.vm_chain import root_vm
+399:     owner = getattr(coroutine, "owner_vm", None) or scheduler.vm
+400:     guest_ms = (root_vm(owner).scheduler.time_source.now_ms()
+401:                 + float(coroutine.clock_offset_ms or 0.0))
+402: 
+403:     def _record_checkpoint(rec):
+404:         metadata = dict(rec.metadata)
+405:         metadata["continuation"] = data
+406:         metadata["clock"] = {"guest_ms": guest_ms, "wall_ms": time.time() * 1000.0}
+407:         metadata["checkpoints_reached"] = int(metadata.get("checkpoints_reached") or 0) + 1
+408:         rec.metadata = metadata
+409:         rec.current_checkpoint = label
+410: 
+411:     # Under the claim, atomically (#912): a cancel or a takeover landing after
+412:     # the renewal above is seen here instead of being overwritten.
+413:     if binding.store.update_claimed_run(binding.run_id, binding.token, _record_checkpoint) is None:
+414:         _stop(scheduler, coroutine, binding)
+415: 
+416: 
+
+## src/nodus/vm/vm.py:1-80
+1: """Stack VM runtime for Nodus."""
+2: 
+3: import os
+4: import secrets
+5: import sys
+6: try:
+7:     from nodus_retry.effect import InMemoryEffectStore
+8: except ImportError:
+9:     import threading as _threading
+10:     from typing import Optional as _Optional
+11: 
+12:     class InMemoryEffectStore:  # type: ignore[no-redef]
+13:         """Minimal fallback used when nodus-retry is not installed."""
+14: 
+15:         def __init__(self) -> None:
+16:             self._records: dict = {}
+17:             self._lock = _threading.Lock()
+18: 
+19:         def resolve(self, action_id: str) -> tuple[bool, _Optional[dict]]:
+20:             with self._lock:
+21:                 rec = self._records.get(action_id)
+22:             if rec is not None and rec.get("status") == "success":
+23:                 return True, rec.get("result")
+24:             return False, None
+25: 
+26:         def pending(self, action_id: str, input_hash: str) -> None:
+27:             with self._lock:
+28:                 if action_id not in self._records:
+29:                     self._records[action_id] = {"status": "pending", "input_hash": input_hash}
+30: 
+31:         def complete(self, action_id: str, status: str, result: _Optional[dict]) -> None:
+32:             with self._lock:
+33:                 if action_id in self._records:
+34:                     self._records[action_id].update({"status": status, "result": result})
+35: 
+36:         def __len__(self) -> int:
+37:             with self._lock:
+38:                 return len(self._records)
+39: 
+40: import threading
+41: import time
+42: from typing import Any, Callable, cast
+43: 
+44: from nodus.runtime.coroutine import (
+45:     DEFERRED_NONE,
+46:     TEMPORARY_SUSPENSION_MESSAGE,
+47:     Coroutine,
+48:     SuspendedInTemporaryCoroutine,
+49: )
+50: from nodus.runtime.channel import Channel, ChannelRecvRequest
+51: from nodus.orchestration.task_graph import TaskNode, TaskGraph, WorkflowRebuildError, run_task_graph, plan_graph, resume_graph, load_graph_state, step_name_metadata
+52: from nodus.builtins.nodus_builtins import BUILTIN_CALL_PREFIX, BuiltinInfo
+53: from nodus.support.config import MAX_STACK_DEPTH
+54: from nodus.support.run_output import in_this_run
+55: from nodus.builtins import BuiltinRegistry
+56: from nodus.compiler.compiler import FunctionInfo, normalize_bytecode
+57: from nodus.runtime.diagnostics import LangRuntimeError, RuntimeLimitExceeded, HostFunctionError
+58: from nodus.services.agent_runtime import (
+59:     available_agents,
+60:     call_agent,
+61:     describe_agent,
+62:     _effective_timeout_ms,  # #596: read the step budget before suspending
+63: )
+64: from nodus.services.memory_runtime import GLOBAL_MEMORY_STORE, MemoryStore, delete_value, get_value, has_value, list_keys, put_value
+65: from nodus.runtime.memory import limit_exceeded_message, rss_bytes
+66: from nodus.runtime.runtime_stats import runtime_time_ms, scheduler_stats, task_snapshot
+67: from nodus.runtime.runtime_events import RuntimeEventBus
+68: from nodus.runtime.capability import ALLOW, ASK, BUILTIN_CAPABILITIES, DEFAULT_FLOOR, ApprovalChannel, CapabilityPolicy, CapabilityRequest, charge_run_bounds, derive_child_vm, emit_denied
+69: from nodus.vm.runtime_values import is_json_safe, payload_keys
+70: from nodus.runtime.scheduler import Scheduler, SleepRequest, SLEEP_KEY, CHANNEL_WAIT_KEY, CHECKPOINT_KEY, CheckpointRequest
+71: from nodus.runtime.durable import CHECKPOINT_NOT_DURABLE
+72: from nodus.runtime.rebuild_effects import handle_rebuild_effect, is_rebuild_effect
+73: from nodus.runtime.profiler import Profiler
+74: from nodus.runtime.module import LiveBinding, ModuleFunction, NodusModule
+75: from nodus.services.tool_runtime import available_tools, call_tool, describe_tool
+76: from nodus.orchestration.workflow_lowering import find_goal_value, find_workflow_value, graph_topology, is_goal_pursuit_value, is_goal_value, is_workflow_value, workflow_to_graph
+77: from nodus.orchestration.workflow_state import (
+78:     EXECUTION_KIND_GOAL,
+79:     WAIT_TIMEOUT_POLICIES,
+80:     checkpoints_public,
+
+## src/nodus/frontend/parser.py:1008-1055
+1008:         body_comments = self.take_pending_comments()
+1009:         self.eat("}")
+1010:         if label == "workflow":
+1011:             self.workflow_depth -= 1
+1012:         else:
+1013:             self.goal_depth -= 1
+1014:         if not steps:
+1015:             self.error(f"{label} must contain at least one step", start)
+1016:         names = [step.name for step in steps]
+1017:         seen = set()
+1018:         for step_name in names:
+1019:             if step_name in seen:
+1020:                 self.error(f"Duplicate step name in {label}: {step_name}", start)
+1021:             seen.add(step_name)
+1022:         name_set = set(names)
+1023:         for step in steps:
+1024:             for dep in step.deps:
+1025:                 if dep not in name_set:
+1026:                     self.error(f"Unknown {label} dependency: {dep}", step._tok if step._tok is not None else start)
+1027:         # #481: a parameter and a step sharing a name would make `mode` mean one
+1028:         # thing at the top of a step body and another after `after mode`. Refuse
+1029:         # rather than pick.
+1030:         for param in params:
+1031:             if param.name in name_set:
+1032:                 self.error(
+1033:                     f"{label} '{name}' has a parameter and a step both named "
+1034:                     f"'{param.name}'",
+1035:                     start,
+1036:                 )
+1037:             if any(state.name == param.name for state in states):
+1038:                 self.error(
+1039:                     f"{label} '{name}' has a parameter and a state cell both "
+1040:                     f"named '{param.name}'",
+1041:                     start,
+1042:                 )
+1043:         flow = self.mark(def_type(name, states, steps, params=params), start)
+1044:         if flow_header_comments:
+1045:             setattr(flow, "_header_comments", flow_header_comments)
+1046:         if body_comments:
+1047:             setattr(flow, "_body_comments", body_comments)
+1048:         return flow
+1049: 
+1050:     def flow_state_decl(self, label: str):
+1051:         start = self.eat("ID")
+1052:         if self.workflow_depth <= 0 and self.goal_depth <= 0:
+1053:             self.error(f"state declarations are only valid inside {label}s", start)
+1054:         name = self.eat("ID").val
+1055:         self.eat("=")
+
+## src/nodus/orchestration/task_graph.py:1-95
+1: """Task graph runtime support."""
+2: 
+3: from __future__ import annotations
+4: 
+5: from nodus.support.run_output import in_this_run
+6: from nodus.orchestration.workflow_state import (
+7:     EXECUTION_KIND_GOAL,
+8:     GRAPH_EXECUTION_KINDS,
+9:     WAIT_TIMEOUT_POLICIES,
+10: )
+11: 
+12: from dataclasses import dataclass, field
+13: from typing import Any, cast
+14: import copy
+15: import dataclasses
+16: import hashlib
+17: import json
+18: import os
+19: import threading
+20: import uuid
+21: 
+22: from nodus.runtime.runtime_stats import runtime_time_ms, store_time_ms
+23: from nodus.runtime.state_paths import InvalidStateId, graph_root, safe_state_id
+24: from nodus.runtime.coroutine import Coroutine
+25: from nodus.runtime.module import adopt_coroutine
+26: from nodus.runtime.diagnostics import RuntimeLimitExceeded
+27: from nodus.orchestration.workflow_state import (
+28:     TrackedState,
+29:     is_fold_policy,
+30:     checkpoints_public,
+31:     clone_state,
+32:     concurrent_write_conflicts,
+33: )
+34: 
+35: 
+36: class WorkflowRebuildError(Exception):
+37:     """Rebuilding a persisted run's graph from its source failed.
+38: 
+39:     Distinct from "this graph_id is not known" (#399). Resume used to answer both
+40:     with ``Unknown graph``, because the rebuild swallowed every exception and
+41:     returned ``None`` — so a run that ``nodus workflow runs`` listed as waiting,
+42:     whose state file was on disk, reported that it did not exist. The real cause
+43:     was discarded, which is why the defect survived across releases.
+44: 
+45:     ``reason`` is the short, user-facing explanation; ``cause`` is the underlying
+46:     exception when the failure came from re-executing the module.
+47:     """
+48: 
+49:     def __init__(self, reason: str, *, cause: BaseException | None = None) -> None:
+50:         super().__init__(reason)
+51:         self.reason = reason
+52:         self.cause = cause
+53: 
+54:     def describe(self) -> str:
+55:         if self.cause is None:
+56:             return self.reason
+57:         return f"{self.reason}: {type(self.cause).__name__}: {self.cause}"
+58: 
+59: 
+60: # The dependency outcomes a step may declare it accepts, via `with { on: [...] }`.
+61: # Deliberately the same names `statuses` reports, so what a run tells you and what
+62: # a step can ask for are one vocabulary rather than two that drift.
+63: #
+64: # Only the two a dependency can actually *reach while the run is going*. The other
+65: # reported statuses are conclusions drawn once the run winds down: `upstream_failed`
+66: # and `cancelled` are computed by walking the finished graph, so a step waiting on
+67: # one would never become ready and the option would be a knob that silently never
+68: # fires -- "declared but not enforced", which this codebase has five other instances
+69: # of.
+70: #
+71: # `skipped` is admissible because a guard decides it *while the run is going*, which
+72: # is what separates it from the two above. `omitted` is not: it is the transitive
+73: # closure of `skipped`, drawn at the end, so it belongs with `upstream_failed`.
+74: #
+75: # This comment used to say `skipped` was absent "until a conditional-edge design
+76: # exists (#471)", one line above a tuple that contains it -- written before step
+77: # guards landed and not revisited when they did. `TASK_STATUSES` below now names the
+78: # reported vocabulary, and `tests/test_status_vocabulary.py` holds the guide to both
+79: # tuples, because the same staleness reached the CHANGELOG and the README.
+80: #: Most instances one mapped node may expand to (#480).
+81: #:
+82: #: Charged to the **producer** -- checked the moment its list arrives, and
+83: #: reported against the step that produced it, not against the scheduler after
+84: #: the fact. A fan-out is bounded by what upstream returned, so that is where
+85: #: the bound belongs and where an author can act on it.
+86: MAX_MAPPED_INSTANCES = 1024
+87: 
+88: 
+89: JOIN_ON_STATES = ("completed", "failed", "skipped")
+90: 
+91: # Every value `task_statuses()` can report. Named here rather than left implicit in
+92: # that function's if-chain so the guide can be pinned to it.
+93: TASK_STATUSES = (
+94:     "completed",
+95:     "failed",
+
+## src/nodus/vm/vm.py:3620-3698
+3620:                 self.runtime_error("call", f"{fn_name} expected {expected_text} args, got {arg_count}")
+3621:         elif arg_count != expected:
+3622:             self.runtime_error("call", f"{fn_name} expected {expected} args, got {arg_count}")
+3623: 
+3624:     def invoke_builtin(self, fn_name: str, args: list):
+3625:         """Run a builtin on `args`, after its capability check, and return what
+3626:         it returned, suspend requests included.
+3627: 
+3628:         Shared by `call_builtin` (the `CALL` opcode) and compiled functions
+3629:         (#173), so the capability chokepoint below has one copy.
+3630:         """
+3631:         builtin = self.builtins[fn_name]
+3632:         # #405: the builtin dispatch site is one of the two chokepoints a guest
+3633:         # cannot route around. Only capability-bearing builtins consult the
+3634:         # policy — `len` and `push` carry no authority, and making the hottest
+3635:         # path in the interpreter pay a policy lookup for them would cost real
+3636:         # time for nothing. See BUILTIN_CAPABILITIES.
+3637:         _cap = BUILTIN_CAPABILITIES.get(fn_name)
+3638:         if _cap is not None:
+3639:             self.check_capability(_cap, fn_name, "builtin", args)
+3640:             # #917: re-run by a rebuild? Reported, refused or allowed in one place.
+3641:             if is_rebuild_effect(fn_name):
+3642:                 handle_rebuild_effect(self, fn_name, "builtin")
+3643:         profiler = self.profiler
+3644:         if profiler is not None and profiler.enabled:
+3645:             profiler.enter_function(fn_name)
+3646:             try:
+3647:                 return builtin.fn(*args)
+3648:             finally:
+3649:                 profiler.exit_function(fn_name)
+3650:         return builtin.fn(*args)
+3651: 
+3652:     def finish_builtin_value(self, result):
+3653:         """What a builtin's ordinary (non-suspending) result becomes on the stack."""
+3654:         if isinstance(result, Record) and result.kind == "error":
+3655:             return self._augment_stdlib_err(result)
+3656:         return result
+3657: 
+3658:     def call_builtin(self, fn_name: str, arg_count: int):
+3659:         self.check_builtin_arity(fn_name, arg_count)
+3660:         stack = self.stack
+3661:         if arg_count > len(stack):
+3662:             self.stack_underflow()
+3663:         if arg_count:
+3664:             args = stack[-arg_count:]
+3665:             del stack[-arg_count:]
+3666:         else:
+3667:             args = []
+3668:         result = self.invoke_builtin(fn_name, args)
+3669:         if isinstance(result, SleepRequest):
+3670:             self.stack.append(None)
+3671:             if self.outside_coroutine():
+3672:                 self.runtime_error(
+3673:                     "runtime",
+3674:                     "sleep(ms) outside coroutine — "
+3675:                     "wrap your code in spawn(coroutine(fn() { ... })) and call run_loop()",
+3676:                 )
+3677:             assert self.current_coroutine is not None
+3678:             self.current_coroutine.state = "suspended"
+3679:             self.save_current_coroutine_state(self.ip + 1)
+3680:             return ("yield", {SLEEP_KEY: result.ms})
+3681:         if isinstance(result, ChannelRecvRequest):
+3682:             return ("yield", {CHANNEL_WAIT_KEY: True})
+3683:         if isinstance(result, CheckpointRequest):
+3684:             # Suspend exactly as a sleep does: the checkpoint's own value (nil)
+3685:             # is pushed, and the state is saved past the call, so a resume --
+3686:             # in this process or, from the store, in another -- continues at
+3687:             # the statement after the checkpoint.
+3688:             self.stack.append(None)
+3689:             assert self.current_coroutine is not None
+3690:             self.current_coroutine.state = "suspended"
+3691:             self.save_current_coroutine_state(self.ip + 1)
+3692:             return ("yield", {CHECKPOINT_KEY: result.label})
+3693:         self.stack.append(self.finish_builtin_value(result))
+3694:         return None
+3695: 
+3696:     def build_call_frame(self, fn_name: str, fn, arg_count: int) -> Frame:
+3697:         """The frame a named `CALL` pushes for a user function, checked against
+3698:         `max_frames`. Shared by the interpreter and compiled functions (#173),
+
+## src/nodus/runtime/continuation.py:155-215
+155:         self._index: dict[int, int] = {}
+156:         self._keep: list = []  # ids are only unique while the object is alive
+157: 
+158:     def encode(self, value):
+159:         from nodus.vm.types import Record
+160: 
+161:         if value is None or isinstance(value, (bool, int, float, str)):
+162:             return value
+163:         if isinstance(value, bytes):
+164:             return {"bytes": base64.b64encode(value).decode("ascii")}
+165:         from nodus.vm.vm import Iterator
+166:         if isinstance(value, Iterator) and value.list_state is not None:
+167:             # #911: written inline, not as a heap entry -- an iterator lives in
+168:             # one operand-stack slot and nothing else refers to it. Its list
+169:             # goes through the heap, so a list a local also holds stays one list.
+170:             return {"iter": {"list": self.encode(value.list_state.values),
+171:                              "index": value.list_state.index,
+172:                              "exhausted": value.exhausted}}
+173:         if not isinstance(value, (list, dict, Record)):
+174:             # The stage-2 check has already refused every such value; reaching
+175:             # here means the two disagree, which must not pass silently.
+176:             raise ContinuationRefused(
+177:                 f"cannot write down a {type(value).__name__}; the durability "
+178:                 "check should have refused it")
+179:         marker = id(value)
+180:         if marker in self._index:
+181:             return {"ref": self._index[marker]}
+182:         slot = len(self.entries)
+183:         self._index[marker] = slot
+184:         self._keep.append(value)
+185:         entry: dict = {}
+186:         self.entries.append(entry)
+187:         if isinstance(value, list):
+188:             entry["list"] = [self.encode(item) for item in value]
+189:         elif isinstance(value, dict):
+190:             entry["map"] = [[self.encode(k), self.encode(v)] for k, v in value.items()]
+191:         else:
+192:             entry["record"] = value.kind
+193:             entry["fields"] = {name: self.encode(v) for name, v in value.fields.items()}
+194:         return {"ref": slot}
+195: 
+196: 
+197: # --------------------------------------------------------------------------
+198: # restore
+199: 
+200: 
+201: def restore_continuation(vm, data: dict):
+202:     """A new, suspended, unscheduled coroutine rebuilt from `data` against `vm`.
+203: 
+204:     `vm` must be running the program the data was captured from. The caller
+205:     schedules the result (`vm.scheduler.spawn(co)`).
+206:     """
+207:     from nodus.runtime.coroutine import DEFERRED_NONE, Coroutine
+208:     from nodus.vm.types import Closure, Frame
+209: 
+210:     if not isinstance(data, dict) or data.get("format") not in READABLE_FORMATS:
+211:         raise ContinuationRefused(
+212:             f"not a continuation in format {FORMAT!r}: {data.get('format') if isinstance(data, dict) else type(data).__name__!r}")
+213: 
+214:     ctx = vm._capture_module_ctx()
+215:     code, functions = _ctx_code(ctx), _ctx_functions(ctx)

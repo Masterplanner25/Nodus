@@ -1,0 +1,539 @@
+{
+  "commit": "6bcedc61b1f5b2afee54c45205fc6b6adfc0e61c",
+  "files": 1243,
+  "by_subsystem": {
+    ".claude": {
+      "files": 25,
+      "bytes": 208738,
+      "physical_lines": 4105,
+      "nonblank_lines": 3280
+    },
+    ".gitattributes": {
+      "files": 1,
+      "bytes": 390,
+      "physical_lines": 6,
+      "nonblank_lines": 6
+    },
+    ".github": {
+      "files": 1,
+      "bytes": 11721,
+      "physical_lines": 273,
+      "nonblank_lines": 233
+    },
+    ".gitignore": {
+      "files": 1,
+      "bytes": 2188,
+      "physical_lines": 81,
+      "nonblank_lines": 69
+    },
+    ".nodusgate-allow": {
+      "files": 1,
+      "bytes": 8367,
+      "physical_lines": 162,
+      "nonblank_lines": 131
+    },
+    "AGENTS.md": {
+      "files": 1,
+      "bytes": 967,
+      "physical_lines": 19,
+      "nonblank_lines": 15
+    },
+    "AUTHORS": {
+      "files": 1,
+      "bytes": 50,
+      "physical_lines": 1,
+      "nonblank_lines": 1
+    },
+    "CHANGELOG.md": {
+      "files": 1,
+      "bytes": 697891,
+      "physical_lines": 11392,
+      "nonblank_lines": 9444
+    },
+    "CLAUDE.md": {
+      "files": 1,
+      "bytes": 46061,
+      "physical_lines": 813,
+      "nonblank_lines": 638
+    },
+    "CODE_OF_CONDUCT.md": {
+      "files": 1,
+      "bytes": 1658,
+      "physical_lines": 74,
+      "nonblank_lines": 38
+    },
+    "CONTRIBUTING.md": {
+      "files": 1,
+      "bytes": 7306,
+      "physical_lines": 337,
+      "nonblank_lines": 212
+    },
+    "LICENSE": {
+      "files": 1,
+      "bytes": 1093,
+      "physical_lines": 21,
+      "nonblank_lines": 17
+    },
+    "README.md": {
+      "files": 1,
+      "bytes": 17714,
+      "physical_lines": 302,
+      "nonblank_lines": 232
+    },
+    "SECURITY.md": {
+      "files": 1,
+      "bytes": 1380,
+      "physical_lines": 72,
+      "nonblank_lines": 38
+    },
+    "cli.py": {
+      "files": 1,
+      "bytes": 360,
+      "physical_lines": 17,
+      "nonblank_lines": 11
+    },
+    "demos": {
+      "files": 8,
+      "bytes": 25018,
+      "physical_lines": 728,
+      "nonblank_lines": 561
+    },
+    "docs": {
+      "files": 342,
+      "bytes": 4216966,
+      "physical_lines": 93079,
+      "nonblank_lines": 71135
+    },
+    "examples": {
+      "files": 38,
+      "bytes": 259336,
+      "physical_lines": 7463,
+      "nonblank_lines": 6974
+    },
+    "llms-full.txt": {
+      "files": 1,
+      "bytes": 25330,
+      "physical_lines": 560,
+      "nonblank_lines": 450
+    },
+    "llms.txt": {
+      "files": 1,
+      "bytes": 14363,
+      "physical_lines": 142,
+      "nonblank_lines": 111
+    },
+    "nodus.bat": {
+      "files": 1,
+      "bytes": 37,
+      "physical_lines": 2,
+      "nonblank_lines": 2
+    },
+    "nodus.py": {
+      "files": 1,
+      "bytes": 574,
+      "physical_lines": 24,
+      "nonblank_lines": 17
+    },
+    "package_manager.py": {
+      "files": 1,
+      "bytes": 2223,
+      "physical_lines": 79,
+      "nonblank_lines": 60
+    },
+    "packages": {
+      "files": 86,
+      "bytes": 208386,
+      "physical_lines": 5973,
+      "nonblank_lines": 5022
+    },
+    "pyproject.toml": {
+      "files": 1,
+      "bytes": 3399,
+      "physical_lines": 115,
+      "nonblank_lines": 104
+    },
+    "requirements.txt": {
+      "files": 1,
+      "bytes": 147,
+      "physical_lines": 9,
+      "nonblank_lines": 9
+    },
+    "sitecustomize.py": {
+      "files": 1,
+      "bytes": 270,
+      "physical_lines": 11,
+      "nonblank_lines": 9
+    },
+    "skills": {
+      "files": 10,
+      "bytes": 85306,
+      "physical_lines": 2756,
+      "nonblank_lines": 2120
+    },
+    "src/nodus": {
+      "files": 179,
+      "bytes": 2361711,
+      "physical_lines": 55938,
+      "nonblank_lines": 49448
+    },
+    "src/nodus_lang_schema": {
+      "files": 7,
+      "bytes": 24035,
+      "physical_lines": 692,
+      "nonblank_lines": 582
+    },
+    "src/nodus_lang_workflow": {
+      "files": 5,
+      "bytes": 182484,
+      "physical_lines": 4143,
+      "nonblank_lines": 3730
+    },
+    "task_graph.py": {
+      "files": 1,
+      "bytes": 368,
+      "physical_lines": 13,
+      "nonblank_lines": 9
+    },
+    "tests": {
+      "files": 483,
+      "bytes": 3952205,
+      "physical_lines": 98118,
+      "nonblank_lines": 82035
+    },
+    "tools": {
+      "files": 37,
+      "bytes": 357417,
+      "physical_lines": 8303,
+      "nonblank_lines": 7210
+    }
+  },
+  "by_extension": {
+    ".md": {
+      "files": 403,
+      "bytes": 5325241,
+      "physical_lines": 112862,
+      "nonblank_lines": 87162
+    },
+    ".json": {
+      "files": 19,
+      "bytes": 64231,
+      "physical_lines": 1614,
+      "nonblank_lines": 1614
+    },
+    "": {
+      "files": 6,
+      "bytes": 13539,
+      "physical_lines": 301,
+      "nonblank_lines": 252
+    },
+    ".yml": {
+      "files": 1,
+      "bytes": 11721,
+      "physical_lines": 273,
+      "nonblank_lines": 233
+    },
+    ".py": {
+      "files": 695,
+      "bytes": 6877775,
+      "physical_lines": 167374,
+      "nonblank_lines": 142727
+    },
+    ".nd": {
+      "files": 101,
+      "bytes": 303048,
+      "physical_lines": 10011,
+      "nonblank_lines": 9299
+    },
+    ".txt": {
+      "files": 4,
+      "bytes": 54203,
+      "physical_lines": 853,
+      "nonblank_lines": 681
+    },
+    ".bat": {
+      "files": 1,
+      "bytes": 37,
+      "physical_lines": 2,
+      "nonblank_lines": 2
+    },
+    ".toml": {
+      "files": 11,
+      "bytes": 10960,
+      "physical_lines": 395,
+      "nonblank_lines": 337
+    },
+    ".skill": {
+      "files": 1,
+      "bytes": 64524,
+      "physical_lines": 2134,
+      "nonblank_lines": 1642
+    },
+    ".yaml": {
+      "files": 1,
+      "bytes": 180,
+      "physical_lines": 4,
+      "nonblank_lines": 4
+    }
+  },
+  "by_test": {
+    "False": {
+      "files": 749,
+      "bytes": 8699412,
+      "physical_lines": 195768,
+      "nonblank_lines": 160272
+    },
+    "True": {
+      "files": 494,
+      "bytes": 4026047,
+      "physical_lines": 100055,
+      "nonblank_lines": 83681
+    }
+  },
+  "binary": [],
+  "generated": [
+    "tests/test_llms_txt_shipped.py",
+    "tools/issue_states.json"
+  ],
+  "largest": [
+    {
+      "path": "CHANGELOG.md",
+      "extension": ".md",
+      "subsystem": "CHANGELOG.md",
+      "bytes": 697891,
+      "physical_lines": 11392,
+      "nonblank_lines": 9444,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "a9b2a100fbc00e5f259352f830a3344308f424106c5d682d2a8ec7fff9988f8a"
+    },
+    {
+      "path": "src/nodus/vm/vm.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 287410,
+      "physical_lines": 5845,
+      "nonblank_lines": 5311,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "acb6e08571a01265d5c9997a51bedbb5260cb359d5835834ca94362656174802"
+    },
+    {
+      "path": "tests/eval/release_claims_probe.py",
+      "extension": ".py",
+      "subsystem": "tests",
+      "bytes": 257164,
+      "physical_lines": 5892,
+      "nonblank_lines": 5016,
+      "test": true,
+      "generated": false,
+      "binary": false,
+      "sha256": "e3160b45768e4172f3f2013c2e1d2e167166e16538da80caf9906c17c2b98ea6"
+    },
+    {
+      "path": "src/nodus/orchestration/task_graph.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 135075,
+      "physical_lines": 2882,
+      "nonblank_lines": 2658,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "5541580b91980868c7b427ade8a6038e599b330d8599d2f2eae856a624ec130e"
+    },
+    {
+      "path": "src/nodus/cli/cli.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 130298,
+      "physical_lines": 3089,
+      "nonblank_lines": 2743,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "e34ff6d12c42d6ac2760a95e653682f9a0ecb12e3a85b12d985dc33e44ae5caa"
+    },
+    {
+      "path": "docs/governance/TECH_DEBT.md",
+      "extension": ".md",
+      "subsystem": "docs",
+      "bytes": 107967,
+      "physical_lines": 1689,
+      "nonblank_lines": 1340,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "3f902f9ccd16b0098ef6e34d9ad9cdbda7bc7d7b35d60fe5a7c2f3d832643274"
+    },
+    {
+      "path": "src/nodus_lang_workflow/store.py",
+      "extension": ".py",
+      "subsystem": "src/nodus_lang_workflow",
+      "bytes": 85790,
+      "physical_lines": 2048,
+      "nonblank_lines": 1811,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "da1a0fab0d6f62bea0399b6d71fa13e6e156a78c4dd42be1d1a8fcadf7e9e231"
+    },
+    {
+      "path": "src/nodus/services/server.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 83621,
+      "physical_lines": 1950,
+      "nonblank_lines": 1769,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "ab53dbe5caf0e6e0b645132c3c2bf859fd21cb21157530d50596801f7bc93276"
+    },
+    {
+      "path": "src/nodus/runtime/embedding.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 80472,
+      "physical_lines": 1630,
+      "nonblank_lines": 1482,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "aa364ebae8158cd9fe6146cdc9ee64ddad0dcc44faecc04f4c16f1677d977d33"
+    },
+    {
+      "path": "examples/selfhost/compiler.nd",
+      "extension": ".nd",
+      "subsystem": "examples",
+      "bytes": 78589,
+      "physical_lines": 2344,
+      "nonblank_lines": 2225,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "70d6447bcecd6d7abab2d59199799212e4679d5826bed3f697c557a75387dc3e"
+    },
+    {
+      "path": "src/nodus_lang_workflow/runner.py",
+      "extension": ".py",
+      "subsystem": "src/nodus_lang_workflow",
+      "bytes": 77328,
+      "physical_lines": 1666,
+      "nonblank_lines": 1529,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "f9286e74384b42ca9dc3b274a48cb2288c2865ab8c28bf77f78da74c63697111"
+    },
+    {
+      "path": "src/nodus/orchestration/workflow_lowering.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 75331,
+      "physical_lines": 1638,
+      "nonblank_lines": 1470,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "14b15c0fcc82fd0fe9a56864af5b0695c0bd1996eb4f0dd6e51f92d7b66383b8"
+    },
+    {
+      "path": "src/nodus/frontend/parser.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 74656,
+      "physical_lines": 1827,
+      "nonblank_lines": 1672,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "c8e3b0135cabaa619f234ed4e7fa539ff3d84b0393fa76eeb4861841a202af5a"
+    },
+    {
+      "path": "docs/guide/workflows-and-tasks.md",
+      "extension": ".md",
+      "subsystem": "docs",
+      "bytes": 71859,
+      "physical_lines": 1852,
+      "nonblank_lines": 1481,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "1e321b197c38d15613120fcedf4839afb4304427790145aea311f132fb861c90"
+    },
+    {
+      "path": "tests/test_opcode_semantics_core.py",
+      "extension": ".py",
+      "subsystem": "tests",
+      "bytes": 70442,
+      "physical_lines": 1851,
+      "nonblank_lines": 1535,
+      "test": true,
+      "generated": false,
+      "binary": false,
+      "sha256": "e0b7b96dccb8c4bc20791e0724f6822b607277204d19b279fe8ddba6ba0d5f59"
+    },
+    {
+      "path": "src/nodus/compiler/compiler.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 67149,
+      "physical_lines": 1527,
+      "nonblank_lines": 1389,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "c764b53fa88cf61f035807489ac90c35ecbeb87e5ac46b3f8a961a6fb16b25a6"
+    },
+    {
+      "path": "skills/nodus.skill",
+      "extension": ".skill",
+      "subsystem": "skills",
+      "bytes": 64524,
+      "physical_lines": 2134,
+      "nonblank_lines": 1642,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "219f9e3d593eccb77ee499325ce5a0af4dcfac814b5fd2f86885c3e52367fb29"
+    },
+    {
+      "path": "src/nodus/tooling/runner.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 63911,
+      "physical_lines": 1734,
+      "nonblank_lines": 1599,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "d4fc293d01e6021e80e6c499e39a8a945355d4e7debf44cc2bc87afc5da6ecf7"
+    },
+    {
+      "path": "src/nodus/runtime/module_loader.py",
+      "extension": ".py",
+      "subsystem": "src/nodus",
+      "bytes": 63481,
+      "physical_lines": 1435,
+      "nonblank_lines": 1323,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "9d05346a3fff2ed063fa84bc69a91760f9a6b6c975321f476be14916fe492933"
+    },
+    {
+      "path": "docs/history/plans/V4_0_PLAN.md",
+      "extension": ".md",
+      "subsystem": "docs",
+      "bytes": 62461,
+      "physical_lines": 1565,
+      "nonblank_lines": 1206,
+      "test": false,
+      "generated": false,
+      "binary": false,
+      "sha256": "e36051f26247bd3034b759e700691655e346e8529f9922b770f27ddf4167a4b8"
+    }
+  ]
+}

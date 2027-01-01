@@ -52,6 +52,34 @@ factually wrong in five places, every one of them a negative finding of the form
 unverified negative finding costs either work you did not need or a doc
 correction that makes the docs worse.
 
+### Codex repository audit, 2026-12-30
+
+An audit of 6.7.0, kept as delivered. Start with the executive summary. The ledger
+says which findings have been checked.
+
+| Report | Title |
+|---|---|
+| [ARCHITECTURAL_RISK_REGISTER.md](<Codex audit/ARCHITECTURAL_RISK_REGISTER.md>) | Architectural risk register |
+| [AUDIT_COVERAGE.md](<Codex audit/AUDIT_COVERAGE.md>) | Audit coverage and limitations |
+| [AUDIT_SCOPE.md](<Codex audit/AUDIT_SCOPE.md>) | Nodus audit |
+| [CLAIMS_VS_IMPLEMENTATION.md](<Codex audit/CLAIMS_VS_IMPLEMENTATION.md>) | Claims versus implementation |
+| [COMPILER_ARCHITECTURE.md](<Codex audit/COMPILER_ARCHITECTURE.md>) | Compiler architecture |
+| [DEVELOPMENT_HISTORY.md](<Codex audit/DEVELOPMENT_HISTORY.md>) | Development history |
+| [EMPIRICAL_VALIDATION_REPORT.md](<Codex audit/EMPIRICAL_VALIDATION_REPORT.md>) | Empirical validation report |
+| [EVIDENCE_LEDGER.md](<Codex audit/EVIDENCE_LEDGER.md>) | Evidence ledger |
+| [EXECUTIVE_SUMMARY.md](<Codex audit/EXECUTIVE_SUMMARY.md>) | Executive summary |
+| [FINAL_ARCHITECTURAL_ASSESSMENT.md](<Codex audit/FINAL_ARCHITECTURAL_ASSESSMENT.md>) | Final architectural assessment |
+| [INCREMENTAL_VERIFICATION_AUDIT.md](<Codex audit/INCREMENTAL_VERIFICATION_AUDIT.md>) | Incremental compilation and verification reuse |
+| [LANGUAGE_IDENTITY_AND_DESIGN.md](<Codex audit/LANGUAGE_IDENTITY_AND_DESIGN.md>) | Language identity and design |
+| [RELEASE_AND_MATURITY_ASSESSMENT.md](<Codex audit/RELEASE_AND_MATURITY_ASSESSMENT.md>) | Release engineering and operational maturity |
+| [REPOSITORY_INVENTORY.md](<Codex audit/REPOSITORY_INVENTORY.md>) | Repository inventory |
+| [RUNTIME_ARCHITECTURE.md](<Codex audit/RUNTIME_ARCHITECTURE.md>) | Runtime and execution architecture |
+| [SELF_HOSTING_AND_BOOTSTRAP_AUDIT.md](<Codex audit/SELF_HOSTING_AND_BOOTSTRAP_AUDIT.md>) | Self-hosting and bootstrap audit |
+| [STANDARD_LIBRARY_AND_ECOSYSTEM.md](<Codex audit/STANDARD_LIBRARY_AND_ECOSYSTEM.md>) | Standard library and ecosystem |
+| [TECHNICAL_DEBT_REGISTER.md](<Codex audit/TECHNICAL_DEBT_REGISTER.md>) | Technical debt register |
+| [TESTING_AND_FORMAL_VERIFICATION.md](<Codex audit/TESTING_AND_FORMAL_VERIFICATION.md>) | Testing and verification infrastructure |
+| [TOOLING_AND_AGENT_INTEGRATION.md](<Codex audit/TOOLING_AND_AGENT_INTEGRATION.md>) | Tooling, developer experience and agent integration |
+
 ## Bootstrap readiness
 
 Two audits track the bootstrap milestone independently:
