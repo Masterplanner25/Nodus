@@ -97,16 +97,19 @@ class _TempCwd(unittest.TestCase):
         self.cwd = self._tmp.name
 
 
+def _store(backend: str, root: str):
+    """Each backend takes its own location: a path is the SQLite file (#1209)."""
+    if backend == "local":
+        return create_workflow_store(backend=backend, root=root)
+    return create_workflow_store(backend=backend, path=os.path.join(root, "runs.sqlite3"))
+
+
 class TheStoreWillNotReleaseUnasked(unittest.TestCase):
     """Both backends, because a store is a host-implementable surface and the
     two concrete implementations of this method are byte-identical copies."""
 
     def _waiting_schedule(self, backend: str, root: str):
-        store = create_workflow_store(
-            backend=backend,
-            root=root,
-            path=os.path.join(root, "runs.sqlite3"),
-        )
+        store = _store(backend, root)
         store.create_run(
             run_id="r1", graph_id="r1", workflow_name="w", execution_kind="workflow"
         )
@@ -146,11 +149,7 @@ class TheStoreWillNotReleaseUnasked(unittest.TestCase):
         dead-letter into a run that hangs forever."""
         for backend in ("local", "sqlite"):
             with self.subTest(backend=backend), TemporaryDirectory() as root:
-                store = create_workflow_store(
-                    backend=backend,
-                    root=root,
-                    path=os.path.join(root, "runs.sqlite3"),
-                )
+                store = _store(backend, root)
                 store.create_run(
                     run_id="r1", graph_id="r1", workflow_name="w",
                     execution_kind="workflow",

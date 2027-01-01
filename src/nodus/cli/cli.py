@@ -77,7 +77,7 @@ from nodus.cli.commands import (
 from nodus.cli.flags import CliUsageError, UnexpectedArgumentsError, parse_flags
 from nodus.support.staging import StagedFlipWarning
 from nodus_lang_workflow.runner import AutoSweepWarning, get_default_workflow_runner
-from nodus_lang_workflow.store import StrandedRunsError, StrandedRunsWarning
+from nodus_lang_workflow.store import StrandedRunsError, StrandedRunsWarning, WorkflowStoreConfigError
 from nodus_lang_workflow.store import TERMINAL_RUN_STATUSES
 from nodus.support.console import stdout_print, write_stdout
 
@@ -1313,7 +1313,11 @@ def _workflow_migrate_store(
         to_name = to_backend.strip().lower()
         from_name = from_backend or ("local" if to_name == "sqlite" else "sqlite")
 
-        def _build(name: str, path: str | None):
+        def _build(name: str, path: str | None = None):
+            # The environment's path is the SQLite file, and one end of every
+            # migration is the JSON store, which takes none (#1209).
+            if path is None and name != "local":
+                path = workflow_store_path_from_env()
             # The unchosen default resolves its path beside the JSON store; an
             # explicit backend keeps the meaning it had in 5.x.
             unchosen = name == DEFAULT_WORKFLOW_STORE_BACKEND and env_backend is None
@@ -1325,8 +1329,8 @@ def _workflow_migrate_store(
             )
 
         try:
-            source = _build(from_name, workflow_store_path_from_env())
-            target = _build(to_name, store_path or workflow_store_path_from_env())
+            source = _build(from_name.strip().lower())
+            target = _build(to_name, store_path or None)
         except ValueError as exc:
             _print_stderr(str(exc))
             return 1
@@ -1696,8 +1700,13 @@ class _ServerUnreachable(Exception):
     """A server-client command could not get an answer; the message says why."""
 
 
-def _server_call(method: str, path: str, server: tuple[str, int, str | None], payload=None) -> dict:
+def _server_call(
+    method: str, path: str, server: tuple[str, int, str | None], payload=None, *, session: str | None = None
+) -> dict:
     """One request to a running server, as its JSON answer.
+
+    `session` names the session the request is for; without it the server uses
+    the memory it shares between requests that name none.
 
     Raises `_ServerUnreachable` with a one-line reason instead of a traceback
     when there is no server, it refuses the token, or it answers with no JSON.
@@ -1705,6 +1714,13 @@ def _server_call(method: str, path: str, server: tuple[str, int, str | None], pa
     host, port, token = server
     headers = {}
     body = None
+    if session is not None:
+        # In the body of a request that has one, in the URL of one that does
+        # not: where `nodus serve` reads it (#1210).
+        if payload is not None:
+            payload = {**payload, "session": session}
+        else:
+            path += ("&" if "?" in path else "?") + "session=" + urllib.parse.quote(session, safe="")
     if payload is not None:
         headers["Content-Type"] = "application/json"
         body = json.dumps(payload)
@@ -1736,14 +1752,16 @@ def _server_call(method: str, path: str, server: tuple[str, int, str | None], pa
         raise _ServerUnreachable(f"the server at {host}:{port} answered HTTP {resp.status} with no JSON body") from None
 
 
-def _server_command(method: str, path: str, server, payload=None, *, whole: bool = False) -> int:
+def _server_command(
+    method: str, path: str, server, payload=None, *, session: str | None = None, whole: bool = False
+) -> int:
     """Run one server-client command: print the answer, exit by its `ok`.
 
     `whole` prints the full result record (tool-call, agent-call); otherwise
     just its `result`, as the memory commands always have.
     """
     try:
-        answer = _server_call(method, path, server, payload)
+        answer = _server_call(method, path, server, payload, session=session)
     except _ServerUnreachable as exc:
         _print_stderr(f"Error: {exc}")
         return 1
@@ -1786,7 +1804,13 @@ def _run_server_client(command: str, cmd_args: list) -> int:
     positional, flags = _parse_flags(cmd_args, *flags_for(command))
     usage, needs_name, needs_json = _SERVER_CLIENT_USAGE[command]
     if (needs_name and not positional) or (needs_json and "--json" not in flags):
-        _print_stderr(f"Usage: {usage} [--host HOST] [--port PORT] [--auth-token TOKEN]")
+        _print_stderr(f"Usage: {usage} [--session ID] [--host HOST] [--port PORT] [--auth-token TOKEN]")
+        return 1
+    session = str(flags["--session"]) if "--session" in flags else None
+    if session == "":
+        # The server reads an empty id as none, so `--session "$UNSET"` would
+        # quietly use the shared memory instead.
+        _print_stderr("Error: --session needs a session id.")
         return 1
     host, port = _resolve_server_host_port(flags)
     if host is None or port is None:
@@ -1795,49 +1819,49 @@ def _run_server_client(command: str, cmd_args: list) -> int:
     name = positional[0] if positional else ""
     payload = str(flags.get("--json", ""))
     if command == "tool-call":
-        return _tool_call(name, payload, server)
+        return _tool_call(name, payload, server, session)
     if command == "agent-call":
-        return _agent_call(name, payload, server)
+        return _agent_call(name, payload, server, session)
     if command == "memory-get":
-        return _memory_get(name, server)
+        return _memory_get(name, server, session)
     if command == "memory-put":
-        return _memory_put(name, payload, server)
+        return _memory_put(name, payload, server, session)
     if command == "memory-delete":
-        return _memory_delete(name, server)
-    return _memory_keys(server)
+        return _memory_delete(name, server, session)
+    return _memory_keys(server, session)
 
 
-def _tool_call(name: str, args_json: str, server) -> int:
+def _tool_call(name: str, args_json: str, server, session: str | None) -> int:
     args, ok = _json_arg(args_json, "payload")
     if not ok:
         return 1
-    return _server_command("POST", "/tool/call", server, {"name": name, "args": args}, whole=True)
+    return _server_command("POST", "/tool/call", server, {"name": name, "args": args}, session=session, whole=True)
 
 
-def _agent_call(name: str, payload_json: str, server) -> int:
+def _agent_call(name: str, payload_json: str, server, session: str | None) -> int:
     payload, ok = _json_arg(payload_json, "payload")
     if not ok:
         return 1
-    return _server_command("POST", "/agent/call", server, {"name": name, "payload": payload}, whole=True)
+    return _server_command("POST", "/agent/call", server, {"name": name, "payload": payload}, session=session, whole=True)
 
 
-def _memory_get(key: str, server) -> int:
-    return _server_command("GET", "/memory?key=" + urllib.parse.quote(key, safe=""), server)
+def _memory_get(key: str, server, session: str | None) -> int:
+    return _server_command("GET", "/memory?key=" + urllib.parse.quote(key, safe=""), server, session=session)
 
 
-def _memory_put(key: str, value_json: str, server) -> int:
+def _memory_put(key: str, value_json: str, server, session: str | None) -> int:
     value, ok = _json_arg(value_json, "value")
     if not ok:
         return 1
-    return _server_command("POST", "/memory", server, {"key": key, "value": value})
+    return _server_command("POST", "/memory", server, {"key": key, "value": value}, session=session)
 
 
-def _memory_delete(key: str, server) -> int:
-    return _server_command("DELETE", "/memory/" + urllib.parse.quote(key, safe=""), server)
+def _memory_delete(key: str, server, session: str | None) -> int:
+    return _server_command("DELETE", "/memory/" + urllib.parse.quote(key, safe=""), server, session=session)
 
 
-def _memory_keys(server) -> int:
-    return _server_command("GET", "/memory", server)
+def _memory_keys(server, session: str | None) -> int:
+    return _server_command("GET", "/memory", server, session=session)
 
 
 def _format_file(path: str, *, check_only: bool = False, keep_trailing: bool = False) -> int:
@@ -2159,9 +2183,10 @@ def main(argv: list[str] | None = None) -> int:
         _print_stderr(f"Error: {message}" + ("" if message.endswith(("?", ".")) else "."))
         _print_stderr(f"Run '{label} --help' to see what it takes.")
         return 1
-    except StrandedRunsError as exc:
+    except (StrandedRunsError, WorkflowStoreConfigError) as exc:
         # #797: any command that opens the default workflow store refuses while
-        # the JSON store holds runs SQLite lacks. One boundary here, rather than
+        # the JSON store holds runs SQLite lacks. #1209: or when the store's
+        # settings contradict each other or name no backend. One boundary here, rather than
         # a guard at each of the commands that build the runner.
         _print_stderr(f"Error: {exc}")
         return 1

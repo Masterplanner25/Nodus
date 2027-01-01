@@ -169,7 +169,7 @@ demo takes the workflow-shaped path above, this gap does not apply.
 ### 3. Event stream filtering by run_id
 
 `GET /runtime/events` returns the events of the service's current VM and
-takes no query parameters (`services/api.py`, `services/server.py`). A
+takes no query parameters (`services/server.py`). A
 polling client sees every event from every run.
 
 **Build estimate:** half a day. Add a `run_id` query param that filters the

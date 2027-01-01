@@ -3,7 +3,7 @@
 `NodusRuntime` is documented as *the* embedding entry point, but
 `tooling/runner.py` builds `VM` instances directly and never goes through it —
 seven constructions, zero references. The CLI (`nodus run`), the HTTP service
-(`services/api.py`, `services/server.py`) and the `nodus_execute` tool all take
+(`services/server.py`) and the `nodus_execute` tool all take
 that second path.
 
 Some of the divergence is **decided**. Deny-by-default protects *work you did not

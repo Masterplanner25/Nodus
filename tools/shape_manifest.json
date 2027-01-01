@@ -98,11 +98,6 @@
       "why": "runtime/sessions.py:75 and runtime/snapshots.py:91 -- unrelated resources with a conventional method name and no arguments. Same name, different subjects; nothing shared to keep in step.",
       "sites": 2
     },
-    "A:resume_graph(payload)": {
-      "verdict": "tracked",
-      "why": "services/api.py:73 vs services/server.py:608, 11% similar. This is the file pair that produced #584 (two _graph_metadata copies that had drifted); a second duplicated entry point across the same two service layers is worth watching.",
-      "sites": 2
-    },
     "B:src/nodus/runtime/capability.py|src/nodus/runtime/capability.py|missing=subprocess_shell_quote": {
       "verdict": "intentional",
       "why": "GATED_BUILTINS vs BUILTIN_CAPABILITIES. They differ by exactly this one entry by design -- subprocess_shell_quote is string manipulation that runs nothing -- and tests/test_downstream_contracts.py pins the relationship. Documented in CLAUDE.md. This is the entry that proves the detector finds real pairs."

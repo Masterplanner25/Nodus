@@ -1077,7 +1077,8 @@ Workers are considered dead if they stop heartbeating for longer than the heartb
 - Goal CLI: `nodus goal-run script.nd [--goal <name>]`, `nodus goal-plan script.nd [--goal <name>]`, `nodus goal-resume <graph_id> [--checkpoint <label>]`
 - Agent/tool/memory CLI, clients of a running `nodus serve` (`--host`, `--port`,
   `--auth-token`, as for `nodus snapshot`; #1141). Each acts on the server's store
-  and registries, which last as long as the server does:
+  and registries, which last as long as the server does. With `--session <id>` it acts
+  in that session instead of the server's shared memory (#1210):
 - `nodus tool-call <tool> --json <payload>`
 - `nodus agent-call <agent> --json <payload>`
 - `nodus memory-get <key>`

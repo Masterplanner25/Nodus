@@ -1,7 +1,7 @@
 """Resolving which graph a request is talking about (#584).
 
-`services/api.py` and `services/server.py` each grew a `_graph_metadata` that
-answered the same question, and they had drifted: `server.py` scanned the VM's
+`services/api.py` (removed since, #1211) and `services/server.py` each grew a
+`_graph_metadata` that answered the same question, and they had drifted: `server.py` scanned the VM's
 own `graph_persist`/`graph_resume` events, `api.py` did not, and so `api.py`
 leaned on a `latest_graph_state()` fallback that read the process-global
 `.nodus/graphs/` and returned the lexicographically largest uuid4 id.
