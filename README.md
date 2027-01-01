@@ -27,11 +27,11 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.7.0 is a security release. When several programs ran at once in one process,
-one could be given another's output, and on `nodus serve` a client could read or change the
-memory of a session it did not name. If you run `nodus serve`, or `NodusRuntime` on more
-than one thread, upgrade. A workflow step can also `sleep` under `nodus serve`, and
-`nodus check` accepts a variable that starts as `nil`. Read
+**Recent:** 6.7.1 fixes runs that failed because of Nodus's own bytecode cache. Starting
+several at once in a project that had not been run before could fail some of them with
+`PermissionError` or `FileNotFoundError`, most often on Windows, and a project whose
+`.nodus/` folder cannot be written now runs too. 6.7.0 was a security release: if you run
+`nodus serve`, or `NodusRuntime` on more than one thread, do not stay below it. Read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
