@@ -1,0 +1,35 @@
+{
+  "records": [
+    {
+      "phase": "crash",
+      "command": [
+        "C:\\Users\\shawn\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+        "-I",
+        "-S",
+        "-B",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\durable_probe.py",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable",
+        "crash"
+      ],
+      "exit": 23,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "phase": "resume",
+      "command": [
+        "C:\\Users\\shawn\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+        "-I",
+        "-S",
+        "-B",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\durable_probe.py",
+        "C:\\dev\\Coding Language\\docs\\audits\\Codex audit\\artifacts\\disposable",
+        "resume"
+      ],
+      "exit": 0,
+      "stdout": "{\"ok\": true, \"stage\": \"execute\", \"filename\": \"<memory>\", \"stdout\": \"\", \"stderr\": \"\", \"result\": null, \"errors\": [], \"diagnostics\": [], \"error\": null}\r\n",
+      "stderr": ""
+    }
+  ],
+  "effects": "before\nbetween\nbetween\nafter\n"
+}

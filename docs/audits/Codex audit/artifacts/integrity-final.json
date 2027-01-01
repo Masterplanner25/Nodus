@@ -1,0 +1,89 @@
+{
+  "target_commit": "6bcedc61b1f5b2afee54c45205fc6b6adfc0e61c",
+  "current_commit": "6bcedc61b1f5b2afee54c45205fc6b6adfc0e61c",
+  "tracked_files_checked": 1243,
+  "changed_tracked_files": [],
+  "source_links": 78,
+  "invalid_source_links": [],
+  "reports": {
+    "EXECUTIVE_SUMMARY": {
+      "exists": true,
+      "words": 441
+    },
+    "REPOSITORY_INVENTORY": {
+      "exists": true,
+      "words": 534
+    },
+    "LANGUAGE_IDENTITY_AND_DESIGN": {
+      "exists": true,
+      "words": 592
+    },
+    "COMPILER_ARCHITECTURE": {
+      "exists": true,
+      "words": 657
+    },
+    "SELF_HOSTING_AND_BOOTSTRAP_AUDIT": {
+      "exists": true,
+      "words": 472
+    },
+    "INCREMENTAL_VERIFICATION_AUDIT": {
+      "exists": true,
+      "words": 579
+    },
+    "TESTING_AND_FORMAL_VERIFICATION": {
+      "exists": true,
+      "words": 651
+    },
+    "RUNTIME_ARCHITECTURE": {
+      "exists": true,
+      "words": 720
+    },
+    "STANDARD_LIBRARY_AND_ECOSYSTEM": {
+      "exists": true,
+      "words": 638
+    },
+    "TOOLING_AND_AGENT_INTEGRATION": {
+      "exists": true,
+      "words": 542
+    },
+    "DEVELOPMENT_HISTORY": {
+      "exists": true,
+      "words": 566
+    },
+    "TECHNICAL_DEBT_REGISTER": {
+      "exists": true,
+      "words": 1369
+    },
+    "ARCHITECTURAL_RISK_REGISTER": {
+      "exists": true,
+      "words": 477
+    },
+    "RELEASE_AND_MATURITY_ASSESSMENT": {
+      "exists": true,
+      "words": 476
+    },
+    "EMPIRICAL_VALIDATION_REPORT": {
+      "exists": true,
+      "words": 775
+    },
+    "CLAIMS_VS_IMPLEMENTATION": {
+      "exists": true,
+      "words": 587
+    },
+    "EVIDENCE_LEDGER": {
+      "exists": true,
+      "words": 2537
+    },
+    "AUDIT_COVERAGE": {
+      "exists": true,
+      "words": 550
+    },
+    "FINAL_ARCHITECTURAL_ASSESSMENT": {
+      "exists": true,
+      "words": 793
+    }
+  },
+  "total_report_words": 13956,
+  "status_after": "?? \"docs/audits/Codex audit/\"\n",
+  "scope": "Original tracked working-tree bytes and HEAD. Authorized untracked audit output is allowed; Git metadata and pre-existing ignored state are not independently hashed."
+}

@@ -577,6 +577,26 @@ measure of success is that this stops being true.
 
 ---
 
+## Audit 04: Codex repository audit, 2026-12-30
+
+| | |
+|---|---|
+| **Source** | [`docs/audits/Codex audit/`](<../audits/Codex audit/EXECUTIVE_SUMMARY.md>), kept as delivered. Its copy of the 6.7.0 source (`artifacts/disposable/`) is not committed |
+| **Type** | Read-only inspection with bounded experiments |
+| **Audited at** | commit `6bcedc6`, v6.7.0 |
+| **Verified at** | commit `6bcedc6`, 2026-12-31, **two findings only** |
+
+Its debt register has sixteen entries. Most describe limits it calls intentional or
+structural. The two below were checked; **the other fourteen have no verdict yet**, so
+treat them as claims.
+
+| Finding | Verdict | What settled it |
+|---|---|---|
+| **TD09**: cache writers share one temp file per entry, and `deps.json` is written in place | **Confirmed, and worse than stated** | It offered this as a risk it could not reproduce consistently. Measured on Windows with no cache yet, 12 of 36 `nodus run` processes and 41 of 60 threaded runs failed. #1205, #1206; fixed in PR #1208 |
+| **TD16**: `durable.py` says clock continuity and sweeps are not present | **Confirmed** | The docstring predated the code. Corrected in PR #1208 |
+
+---
+
 ## How to add an audit
 
 1. Record source, audited commit, and verification commit.
