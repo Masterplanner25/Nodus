@@ -542,6 +542,14 @@ have refused (#908).
   list is fine (§4.1).
 - **A frame running inside an imported module's function** cannot be saved. A
   checkpoint reached through a call into another module is refused.
+- **Editing the program ends its saved runs' resume under it.** A checkpoint names a
+  position in the compiled program, so after an edit that changes the compiled code,
+  `durable_spawn` with the same key fails with `cannot be resumed: this VM is running a
+  different program`. Restore the old program to finish the run, or sweep it (§6), which
+  uses the source stored with it. A nodus-lang upgrade that compiles the program
+  differently has the same effect, on a sweep too. Finish or cancel runs before either.
+- **An edited import is not noticed.** Only the program's own file is checked. The run
+  carries on with the import as it is on disk now.
 - **A cancel takes effect at the next checkpoint or claim renewal**, not
   instantly (§6.1).
 - **A failed run is not retried under its key.** Start it again with a new key.
