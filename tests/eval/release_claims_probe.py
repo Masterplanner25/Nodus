@@ -5528,6 +5528,135 @@ def probe_no_stale_6_6_1_current(repo: Path):
     return "no document still calls 6.6.1 the current release"
 
 
+@probe("6.7.1: runs started together on a cold project all succeed (#1205)")
+def probe_671_cold_cache():
+    import tempfile
+    import threading
+
+    from nodus import NodusRuntime
+
+    workers, rounds, failures = 6, 6, []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        for n in range(rounds):
+            root = Path(td) / f"p{n}"
+            _project_671(root)
+            gate = threading.Barrier(workers)
+
+            def work(root=root, gate=gate):
+                gate.wait(30)
+                rt = NodusRuntime(timeout_ms=None, project_root=str(root))
+                result = rt.run_file(str(root / "main.nd"))
+                rt.shutdown()
+                if not result["ok"] or result["stdout"].strip() != "4":
+                    failures.append(result.get("error") or result["stdout"])
+
+            threads = [threading.Thread(target=work) for _ in range(workers)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(120)
+    assert not failures, f"{len(failures)} of {workers * rounds} failed, first: {failures[0]}"
+    return f"{workers * rounds} runs, {workers} at a time"
+
+
+def _project_671(root: Path) -> None:
+    root.mkdir(parents=True)
+    (root / "nodus.toml").write_text('[package]\nname = "p"\nversion = "0.1.0"\n', encoding="utf-8")
+    for i in range(12):
+        (root / f"m{i}.nd").write_text(f"export fn f(x) {{ return x + {i}i }}\n", encoding="utf-8")
+    imports = "".join(f'import "./m{i}.nd" as m{i}\n' for i in range(12))
+    (root / "main.nd").write_text(imports + "print(m3.f(1i))\n", encoding="utf-8")
+
+
+@probe("6.7.1: a project whose .nodus/ cannot be written runs (#1205)")
+def probe_671_unwritable_cache():
+    import tempfile
+
+    from nodus import NodusRuntime
+
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        root = Path(td) / "p"
+        _project_671(root)
+        (root / ".nodus").write_text("", encoding="utf-8")  # a file where the directory goes
+        for _ in range(2):
+            rt = NodusRuntime(timeout_ms=None, project_root=str(root))
+            result = rt.run_file(str(root / "main.nd"))
+            rt.shutdown()
+            assert result["ok"], result["error"]
+            assert result["stdout"].strip() == "4", result["stdout"]
+    return "ran twice with a plain file in the way"
+
+
+@probe("6.7.1: a payload resume and a replay find their own service's run (#1207)")
+def probe_671_own_runner():
+    import tempfile
+
+    from nodus.orchestration.task_graph import set_default_dispatcher
+    from nodus.services.server import RuntimeService
+    from nodus_lang_workflow.runner import reset_default_workflow_runner
+
+    code = ('workflow w {\n'
+            '    step ask { return workflow_wait("approved") }\n'
+            '    step done after ask { return "finished" }\n'
+            '}\n')
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        os.chdir(td)
+        try:
+            for action in ("workflow_resume", "workflow_replay"):
+                services = []
+                try:
+                    for name in ("a", "b"):
+                        services.append(RuntimeService(
+                            workflow_store_backend="sqlite",
+                            workflow_store_path=str(Path(td) / f"{action}-{name}.sqlite3")))
+                        if name == "a":
+                            started = services[0].workflow_run({"code": code, "filename": "w.nd"})
+                            assert started["ok"], started
+                    reply = getattr(services[0], action)({
+                        "graph_id": started["graph_id"], "event_type": "approved",
+                        "resume_payload": {"by": "ops"}})
+                    assert reply["ok"], (action, reply.get("error"))
+                finally:
+                    for service in services:
+                        service.close()
+                    set_default_dispatcher(None)
+                    reset_default_workflow_runner()
+        finally:
+            os.chdir(here)
+    return "the first service's run, after a second one started"
+
+
+@probe("README names the 6.7.1 fix")
+def probe_readme_names_671_surface(repo: Path):
+    text = _release_prose(repo, "6.7.1")
+    missing = [n for n in ("6.7.1", "bytecode cache") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.7.1 fix appears in the README"
+
+
+@probe("no stale '6.7.0 is current' claim survives")
+def probe_no_stale_6_7_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.7\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.7\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.7.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.7.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -5876,6 +6005,11 @@ def main() -> int:
     probe_670_check_nil()
     probe_readme_names_670_surface(args.repo)
     probe_no_stale_6_6_1_current(args.repo)
+    probe_671_cold_cache()
+    probe_671_unwritable_cache()
+    probe_671_own_runner()
+    probe_readme_names_671_surface(args.repo)
+    probe_no_stale_6_7_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:
