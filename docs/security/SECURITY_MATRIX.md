@@ -171,7 +171,7 @@ readable but not writable"*.
 | `std:subprocess` permitted by default | ✅ allowed | ⛔ **denied** | ⛔ **denied** | `test_subprocess_sandbox.py`, `test_serve_denies_by_default.py` |
 | `subprocess_run` and the other builtins, **called directly** | ✅ allowed | ⛔ **denied** | ⛔ **denied since 6.1.0** (#1070) | `test_gated_builtins_follow_the_flag.py` |
 | Grant | n/a | `allow_subprocess=True` | `--allow-subprocess` | `test_capability_policy.py`, `test_embedding.py` |
-| Narrow to named executables | n/a | `allowed_commands=[…]` | `--allowed-commands` | `test_sandbox_allowlists.py` |
+| Narrow to named executables, for every builtin that starts one | n/a | `allowed_commands=[…]` | `--allowed-commands` | `test_sandbox_allowlists.py`, `test_authority_matrix.py` |
 | stdout/stderr captured, not raw | ✅ | ✅ | ✅ | `test_subprocess_sandbox.py` |
 | Subprocess inherits the filesystem jail | ❌ | ❌ | ❌ | none |
 
@@ -196,7 +196,7 @@ is the available mitigation; confining the child requires an OS-level boundary.
 | `std:http` permitted by default | ✅ allowed | ⛔ **denied** | ⛔ **denied** | `test_documented_defaults_agree.py`, `test_runtime_capabilities.py`, `test_serve_denies_by_default.py` |
 | `http_get` and the other builtins, **called directly** | ✅ allowed | ⛔ **denied** | ⛔ **denied since 6.1.0** (#1070) | `test_gated_builtins_follow_the_flag.py` |
 | Grant | n/a | `allow_network=True` | `--allow-network` | `test_sandbox_allowlists.py` |
-| Host allowlist | n/a | `allowed_hosts=[…]` | `--allowed-hosts` | `test_sandbox_allowlists.py` |
+| Host allowlist, redirects included | n/a | `allowed_hosts=[…]` | `--allowed-hosts` | `test_sandbox_allowlists.py`, `test_authority_matrix.py` |
 | TLS certificate verification | ✅ (httpx default) | ✅ | ✅ | none |
 
 A previous revision recorded *"No URL-level network restriction exists"* as an
@@ -280,6 +280,7 @@ none (the shape #473 and #478 were filed for).
 
 | Behaviour | CLI | EMB | SRV | MOD | Test file |
 |----------|:---:|:---:|:---:|:---:|-----------|
+| A `filename` sent by a guest or a client does not move the import root | n/a | ✅ | ✅ | ✅ | `test_authority_matrix.py` |
 | Relative `../` traversal blocked | ✅ | ✅ | ✅ | ✅ | `test_path_traversal.py` |
 | Absolute import path blocked | ✅ | ✅ | ✅ | ✅ | `test_path_traversal.py` |
 | Import of a non-`.nd` file blocked | ✅ | ✅ | ✅ | ✅ | none |
@@ -403,6 +404,7 @@ parametrise with `subTest`, so they check more cases than they count.
 | `tests/test_capability_policy.py` | 29 | policy at both host chokepoints (#405) |
 | `tests/test_capability_coverage.py` | 20 | every builtin classified as carrying authority or not (#473) |
 | `tests/test_downstream_contracts.py` | 20 | `GATED_BUILTINS`, the denial contract, `register_function` |
+| `tests/test_authority_matrix.py` | 23 | every authority-bearing builtin against every limit, both routes to host code, and every line that reaches outside |
 | `tests/test_sandbox_allowlists.py` | 17 | `allowed_commands` (#161), `allowed_hosts` (#162) |
 | `tests/test_path_scope.py` | 16 | the read/write split, and that every fs builtin declares which it is |
 | `tests/test_env_sandbox.py` | 15 | `allow_env` across builtins and `std:env` |

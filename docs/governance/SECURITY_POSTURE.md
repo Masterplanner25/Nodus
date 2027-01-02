@@ -309,10 +309,15 @@ The Nodus sandbox is not a full security sandbox. It does not protect against:
   binary and its arguments are unrestricted — only `stdout`/`stderr` redirect paths and
   `cwd` are validated against `allowed_paths`, so a script can run `subprocess_run(["cat",
   "/etc/passwd"])` regardless of `allowed_paths`. `allowed_commands=[...]` narrows the
-  grant to the listed binaries (basename match); the arguments stay unrestricted.
+  grant to the listed programs; the arguments stay unrestricted. A bare name means the
+  program the host's `PATH` finds under it, and a path must be that same file or be
+  listed itself. Do not list a program stored where the guest can write, and do not
+  combine the list with `allow_env=True`, which lets a guest change the host's `PATH`.
+  Through 6.8.0 (GHSA-wrxh-g24r-p8xc) `subprocess_spawn` ignored the list.
 - **Network access** — `std:http` (v4.0+) allows arbitrary outbound HTTP. Denied unless
   `allow_network=True`. When enabled with no `allowed_hosts`, scripts can reach any
-  reachable host; `allowed_hosts=[...]` narrows it by hostname (port not considered).
+  reachable host; `allowed_hosts=[...]` narrows it by hostname (port not considered),
+  redirects included since GHSA-wrxh-g24r-p8xc.
 - **Environment variable access** — `std:env` (v4.0+) exposes full read/write/delete
   access to `os.environ`. Denied unless `allow_env=True`. When enabled,
   a script can read any process-level environment variable including credentials

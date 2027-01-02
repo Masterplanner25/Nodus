@@ -33,6 +33,7 @@ import time
 from dataclasses import dataclass
 
 from nodus.orchestration.workflow_state import EXECUTION_KIND_COROUTINE
+from nodus.runtime.import_root import import_root
 
 _CALLED_AS = "durable_spawn(key, fn, args)"
 
@@ -126,6 +127,7 @@ def durable_spawn(vm, key, fn, args) -> str:
             "args": encoded_args,
             "program_source": getattr(vm, "source_code", None),
             "source_path": getattr(vm, "source_path", None),
+            "import_root": import_root(vm),
         }
         try:
             record = store.create_run(run_id=run_id, graph_id=run_id,
@@ -288,7 +290,8 @@ def resume_durable_run(vm, store, record) -> dict:
                 "error": "the run stored no program source, so it cannot be rebuilt here"}
     try:
         vm.reexecute_source_for_resume(source, record.metadata.get("source_path"),
-                                       what=f"durable coroutine {info['key']!r}")
+                                       what=f"durable coroutine {info['key']!r}",
+                                       project_root=record.metadata.get("import_root"))
         _launch(vm, store, store.get_run(run_id), claim)
     except WorkflowRebuildError as err:
         store.release_claim(run_id, claim.token)

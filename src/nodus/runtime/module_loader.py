@@ -44,6 +44,8 @@ from nodus.frontend.ast.ast_nodes import (
 )
 from nodus.runtime.diagnostics import LangRuntimeError, LangSyntaxError
 from nodus.runtime.bytecode_cache import load_cached_bytecode, write_cached_bytecode
+from nodus.runtime.import_root import choose_root, record_import_root
+from nodus.runtime.import_root import import_limits as limits_of
 from nodus.runtime.dependency_graph import DependencyGraph
 from nodus.runtime.module import LiveBinding, ModuleBytecode, NodusModule
 from nodus.tooling.project import NODUS_DIRNAME, MODULES_DIRNAME, find_project_root
@@ -118,8 +120,11 @@ class ModuleLoader:
         import_trace_fn=None,
         statement_filter=None,
         optimize: bool | None = None,
+        import_limits: tuple[str, ...] | None = None,
     ) -> None:
         self.project_root = project_root
+        #: Folders the import root may not be outside of; `None` asks the VM.
+        self._import_limits = import_limits
         #: #964: whether compiled modules go through `optimize_bytecode`. None
         #: means decide from context; see `optimize`.
         self._optimize = optimize
@@ -744,8 +749,12 @@ class ModuleLoader:
         self._metadata_stack.append(module_id)
         try:
             if "project_root" not in self._import_state or self._import_state["project_root"] is None:
+                limits = self._import_limits or limits_of(self._vm)
+                if limits:
+                    self._import_state["project_root"] = choose_root(base_dir, limits)
                 ensure_project_root(self._import_state, base_dir, source_path)
                 self.project_root = self._import_state.get("project_root")
+            record_import_root(self._vm, self._import_state["project_root"])
             self._ensure_dependency_graph()
 
             if source_path is not None and self._cache_is_authoritative(source_path, source):

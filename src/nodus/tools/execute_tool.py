@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from nodus.result import Result
+from nodus.runtime.import_root import import_root, label_dir
 from nodus.tooling.runner import run_source
 
 
@@ -46,5 +47,6 @@ def nodus_execute(code: str, filename: str = "<memory>", *, parent_vm=None) -> d
         return _input_error("code must be a string", filename)
     if filename is not None and not isinstance(filename, str):
         return _input_error("filename must be a string", filename)
-    result, _vm = run_source(code, filename=filename, parent_vm=parent_vm)
+    base_dir = None if parent_vm is None else label_dir(filename, import_root(parent_vm))
+    result, _vm = run_source(code, filename=filename, parent_vm=parent_vm, base_dir=base_dir)
     return result

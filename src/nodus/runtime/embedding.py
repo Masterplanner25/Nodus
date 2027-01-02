@@ -362,13 +362,16 @@ class NodusRuntime:
             Allowlist of subprocess binary names (or full paths) the script may
             invoke.  ``None`` (default) means no restriction.  When set, shell
             mode (``subprocess_shell``) is also blocked.  Example:
-            ``allowed_commands=["git", "ls"]``.  Basename matching is used, so
-            ``"git"`` matches ``/usr/bin/git``.
+            ``allowed_commands=["git", "ls"]``.  A name means the program the
+            host's ``PATH`` finds under it, so ``"git"`` matches ``/usr/bin/git``
+            when that is the one, and not a file the script made and called
+            ``git``.  An entry that is a path means exactly that file.
         allowed_hosts:
             Allowlist of hostnames the script may contact via HTTP builtins.
             ``None`` (default) means no restriction.  Example:
             ``allowed_hosts=["api.example.com"]``.  Port is not considered —
-            only the hostname portion of the URL is checked.
+            only the hostname portion of the URL is checked, and the URL of
+            every redirect is checked too.
         allow_env:
             If ``False``, all ``env_*`` builtins (``env_get``, ``env_set``,
             ``env_unset``, ``env_has``, ``env_list``, ``env_list_keys``) raise
@@ -1555,12 +1558,16 @@ class NodusRuntime:
         # A host function declares its capability via `register_function(...,
         # requires=...)`; one that declares none is permitted, which keeps this
         # additive.
-        if self.capability_policy is not None:
-            vm.check_capability(
-                self._host_capabilities.get(name) if name else None,
-                name or "<host function>",
-                "host_function", host_args,
-            )
+        #
+        # Asked with or without a policy. The floor is consulted inside this
+        # call, so skipping it when there was no policy skipped the floor too,
+        # and a function declared `requires="fs.write"` was handed a path inside
+        # the runtime's own state.
+        vm.check_capability(
+            self._host_capabilities.get(name) if name else None,
+            name or "<host function>",
+            "host_function", host_args,
+        )
         # #493: the argument contract, checked at the same chokepoint as the
         # capability — the one place a guest cannot route around. Enforced on the
         # converted host values, because those are what the callable actually

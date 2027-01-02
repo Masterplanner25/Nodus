@@ -6,6 +6,7 @@ from typing import Any
 
 from nodus.builtins.nodus_builtins import BUILTIN_CALL_PREFIX
 from nodus.runtime.diagnostics import LangSyntaxError
+from nodus.runtime.import_root import import_root
 from nodus.frontend.ast.ast_nodes import (
     builtin_call,
     pattern_names,
@@ -1033,6 +1034,7 @@ def workflow_to_graph(vm, workflow_value, *, init_state: bool = False, task_ids_
         "step_to_task": step_to_task,
         "task_to_step": {task_id: step for step, task_id in step_to_task.items()},
         "workflow_source_path": getattr(vm, "source_path", None),
+        "workflow_import_root": import_root(vm),
         "workflow_source_code": getattr(vm, "source_code", None) if _persist_source else None,
         # #470: the shape the run was planned against, as data. A resume rebuilds
         # the graph by re-executing source; if the rebuilt shape differs, applying

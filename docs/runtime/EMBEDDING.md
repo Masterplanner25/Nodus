@@ -154,10 +154,11 @@ host grants it:
 > deliberately unaffected: it builds a `VM` directly and never constructs a
 > `NodusRuntime`, because what deny-by-default protects is work you did not fully author.
 > Migration note: [`v5.0-deny-by-default.md`](../migration/v5.0-deny-by-default.md).
-- `allowed_commands` (list[str] | None, default `None`): allowlist of executables for
-  `subprocess_run`. `None` means any command (subject to `allow_subprocess`).
+- `allowed_commands` (list[str] | None, default `None`): allowlist of programs for
+  every `subprocess_*` builtin. A name means the one on the host's `PATH`; a path means
+  that file. `None` means any command (subject to `allow_subprocess`).
 - `allowed_hosts` (list[str] | None, default `None`): allowlist of hosts for network
-  builtins. `None` means any host (subject to `allow_network`).
+  builtins, redirects included. `None` means any host (subject to `allow_network`).
 
 - `capability_policy` (`CapabilityPolicy` | None, default `None`): consulted before
   every governed builtin and every host function declared with `requires=`. `None`

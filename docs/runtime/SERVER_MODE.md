@@ -197,7 +197,7 @@ Also served, and checked against a running server:
 | `POST /workflow/deliver` | delivers an event (`event_type`, optional `correlation_key`) to waiting runs |
 | `POST /workflow/replay` | replays a stored run by `graph_id`, as `nodus workflow replay` does |
 
-Payloads are JSON and typically accept `code`, `filename`, and optional `session` id. See `server.py` for exact request/response shapes.
+Payloads are JSON and typically accept `code`, `filename`, and optional `session` id. `filename` is a label and says where relative imports start; it cannot move imports outside the server's project or its `--allow-paths` folders. See `server.py` for exact request/response shapes.
 
 **`/workflow/run` and `/goal/run` run the flow the program defines — once.**
 The program is executed first; if it already started a flow itself

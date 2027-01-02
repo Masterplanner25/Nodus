@@ -2511,7 +2511,8 @@ class VM:
             },
         )
 
-    def reexecute_source_for_resume(self, source_code: str, source_path, *, what: str) -> None:
+    def reexecute_source_for_resume(self, source_code: str, source_path, *, what: str,
+                                    project_root: object = None) -> None:
         """Re-run a persisted program on this VM only to re-bind its definitions.
 
         The one rebuild of a program from its stored source, shared by a
@@ -2541,8 +2542,13 @@ class VM:
             # Host-injected (non-import) globals are NOT reconstructable from
             # source; reset_program preserves self.host_globals, and the embedder
             # must re-supply them on the rehydrating runtime.
+            # The root the run was loaded with. Worked out again from the
+            # program's folder it can be a wider one, and then `import "lib"`
+            # is another file. A run stored before this was recorded, or whose
+            # project has moved, still has it worked out.
+            recorded = project_root if isinstance(project_root, str) and os.path.isdir(project_root) else None
             _loader = _ModuleLoader(
-                project_root=None,
+                project_root=recorded,
                 vm=self,
                 host_globals=getattr(self, "host_globals", None),
             )
@@ -2643,7 +2649,8 @@ class VM:
             self._last_resume_source_drift = self._warn_on_source_drift(
                 flow_name, source_path, source_code, graph_id
             )
-        self.reexecute_source_for_resume(source_code, source_path, what=flow_name)
+        self.reexecute_source_for_resume(source_code, source_path, what=flow_name,
+                                         project_root=metadata.get("workflow_import_root"))
         workflow = find_goal_value(self.globals, flow_name) if execution_kind == EXECUTION_KIND_GOAL else find_workflow_value(self.globals, flow_name)
         if workflow is None:
             kind_word = "goal" if execution_kind == EXECUTION_KIND_GOAL else "workflow"

@@ -16,7 +16,9 @@ except ImportError:
     _httpx = None  # type: ignore[assignment]
     _HTTPX_AVAILABLE = False
 
+from nodus.runtime.capability import BUILTIN_CAPABILITIES, NETWORK
 from nodus.runtime.channel import Channel
+from nodus.runtime.diagnostics import LangRuntimeError
 from nodus.runtime.runtime_events import RuntimeEvent
 from nodus.runtime.runtime_stats import runtime_time_ms
 from nodus.vm.types import BuiltinMethod, Record
@@ -428,7 +430,8 @@ def _get_or_create_client(vm) -> _httpx.Client:
         with _client_create_lock:
             client = getattr(root, "_http_client", None)
             if not client:
-                client = _httpx.Client(follow_redirects=True, max_redirects=10, verify=ssl_context)
+                client = _httpx.Client(follow_redirects=True, max_redirects=10, verify=ssl_context,
+                                       event_hooks={"request": [_before_each_request]})
                 root._http_client = client
     if root is not vm:
         vm._http_client = client  # cache on sub-VM for next call
@@ -449,6 +452,45 @@ def _check_allowed_host(url: str, vm) -> None:
         vm.runtime_error("sandbox", f"HTTP request blocked: host {hostname!r} not in allowed_hosts")
 
 
+#: Where `_send` leaves the check for `_before_each_request` to find. httpx
+#: copies a request's extensions to the request that follows a redirect.
+_CHECK_KEY = "nodus_check_hop"
+
+
+def _before_each_request(request) -> None:
+    check = request.extensions.get(_CHECK_KEY)
+    if check is not None:
+        check(request)
+
+
+def _check_hops(vm):
+    """A check for every request after the first: each redirect is a new one.
+
+    The first was checked before it was made. The ones a redirect leads to were
+    not, so an allowed host could send a guest's request to any other, and a
+    policy that decides on the address saw only the one it was not going to.
+    """
+    last: list[str | None] = [None]
+
+    def check_hop(request) -> None:
+        url = str(request.url)
+        previous, last[0] = last[0], url
+        if previous is None or previous == url:
+            return
+        _check_allowed_host(url, vm)
+        verb = request.method.lower()
+        target = "http_options_verb" if verb == "options" else f"http_{verb}"
+        vm.check_capability(NETWORK, target if target in BUILTIN_CAPABILITIES else "http_request",
+                            "builtin", (url,))
+
+    return check_hop
+
+
+def _send(send, method: str, url: str, kwargs: dict, vm):
+    """Make a request with *send* (`client.request` or `client.stream`), checking each hop."""
+    return send(method, url, extensions={_CHECK_KEY: _check_hops(vm)}, **kwargs)
+
+
 def _do_sync_request(method: str, url: str, options, vm) -> Record:
     if not isinstance(url, str):
         return _make_http_err(vm, f"URL must be a string, got {vm.builtin_type(url)}",
@@ -463,7 +505,7 @@ def _do_sync_request(method: str, url: str, options, vm) -> Record:
         return kwargs
     client = _get_or_create_client(vm)
     try:
-        resp = client.request(method, url, **kwargs)
+        resp = _send(client.request, method, url, kwargs, vm)
         return _make_response_record(resp, method, vm)
     except _httpx.TooManyRedirects as exc:
         return _make_http_err(vm, f"Too many redirects: {exc}",
@@ -492,13 +534,14 @@ def _do_stream_request(method: str, url: str, options, vm) -> Record:
     closed = [False]
     resp_holder = [None]
     err_holder = [None]
+    refused: list[LangRuntimeError | None] = [None]
     ready = threading.Event()
 
     client = _get_or_create_client(vm)
 
     def _worker():
         try:
-            with client.stream(method, url, **kwargs) as resp:
+            with _send(client.stream, method, url, kwargs, vm) as resp:
                 resp_holder[0] = resp
                 ready.set()
                 ct = resp.headers.get("content-type", "")
@@ -518,6 +561,9 @@ def _do_stream_request(method: str, url: str, options, vm) -> Record:
                         vm, f"Stream read error: {exc}",
                         status=resp.status_code, url=url, method=method, category="network",
                     ))
+        except LangRuntimeError as err:  # a refused redirect; raised again below
+            refused[0] = err
+            ready.set()
         except _httpx.TooManyRedirects as exc:
             err_holder[0] = _make_http_err(vm, f"Too many redirects: {exc}",
                                            url=url, method=method, category="redirect_error")
@@ -536,6 +582,8 @@ def _do_stream_request(method: str, url: str, options, vm) -> Record:
     t = threading.Thread(target=_worker, daemon=True)
     t.start()
     ready.wait(timeout=30.0)
+    if refused[0] is not None:
+        raise refused[0]
 
     if err_holder[0] is not None:
         return err_holder[0]
@@ -573,13 +621,14 @@ def _do_sse_request(method: str, url: str, options, vm) -> Record:
     closed = [False]
     resp_holder = [None]
     err_holder = [None]
+    refused: list[LangRuntimeError | None] = [None]
     ready = threading.Event()
 
     client = _get_or_create_client(vm)
 
     def _worker():
         try:
-            with client.stream(method, url, **kwargs) as resp:
+            with _send(client.stream, method, url, kwargs, vm) as resp:
                 resp_holder[0] = resp
                 ready.set()
                 buf = ""
@@ -600,6 +649,9 @@ def _do_sse_request(method: str, url: str, options, vm) -> Record:
                         vm, f"SSE stream error: {exc}",
                         status=resp.status_code, url=url, method=method, category="network",
                     ))
+        except LangRuntimeError as err:  # a refused redirect; raised again below
+            refused[0] = err
+            ready.set()
         except _httpx.TooManyRedirects as exc:
             err_holder[0] = _make_http_err(vm, f"Too many redirects: {exc}",
                                            url=url, method=method, category="redirect_error")
@@ -618,6 +670,8 @@ def _do_sse_request(method: str, url: str, options, vm) -> Record:
     t = threading.Thread(target=_worker, daemon=True)
     t.start()
     ready.wait(timeout=30.0)
+    if refused[0] is not None:
+        raise refused[0]
 
     if err_holder[0] is not None:
         return err_holder[0]
@@ -670,7 +724,12 @@ def _do_async_request(method: str, url: str, options, vm) -> object:
     result_ch: Channel = Channel()
 
     def _worker() -> None:
-        result = _do_sync_request(method, url, options, vm)
+        try:
+            result = _do_sync_request(method, url, options, vm)
+        except LangRuntimeError as err:
+            # A refused redirect. Raised on this thread it reached nobody, and
+            # the coroutine waited for a result that never came.
+            result = vm.make_err(err.kind, str(err))
         result_ch.queue.append(result)
         result_ch.closed = True
 
