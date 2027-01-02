@@ -81,6 +81,12 @@ says which findings have been checked.
 | [TESTING_AND_FORMAL_VERIFICATION.md](<Codex audit/TESTING_AND_FORMAL_VERIFICATION.md>) | Testing and verification infrastructure |
 | [TOOLING_AND_AGENT_INTEGRATION.md](<Codex audit/TOOLING_AND_AGENT_INTEGRATION.md>) | Tooling, developer experience and agent integration |
 
+## Capability jail audit
+
+| Report | What it answers |
+|---|---|
+| [NODUS_CAPABILITY_JAIL_AUDIT.md](NODUS_CAPABILITY_JAIL_AUDIT.md) | What a Nodus program can do alone, what needs a grant, and how that is enforced (6.8.0, 2027-01-01) |
+
 ## Bootstrap readiness
 
 Two audits track the bootstrap milestone independently:
