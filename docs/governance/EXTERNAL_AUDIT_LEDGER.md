@@ -584,12 +584,11 @@ measure of success is that this stops being true.
 | **Source** | [`docs/audits/Codex audit/`](<../audits/Codex audit/EXECUTIVE_SUMMARY.md>), kept as delivered. Its copy of the 6.7.0 source (`artifacts/disposable/`) is not committed |
 | **Type** | Read-only inspection with bounded experiments |
 | **Audited at** | commit `6bcedc6`, v6.7.0 |
-| **Verified at** | commit `6bcedc6`, 2026-12-31 (TD09, TD16); commit `550ac4a`, 2027-01-01 (the rest, except TD07) |
+| **Verified at** | commit `6bcedc6`, 2026-12-31 (TD09, TD16); commit `550ac4a`, 2027-01-01 (the rest) |
 
 Its debt register has sixteen entries. Most describe limits it calls intentional or
 structural, and for most that is right: the question was whether the limit is real,
-whether the docs say so, and whether a defect sits next to it. **TD07 has no verdict
-recorded yet.**
+whether the docs say so, and whether a defect sits next to it.
 
 | Finding | Verdict | What settled it |
 |---|---|---|
@@ -600,6 +599,7 @@ recorded yet.**
 | **TD04**: a crash repeats the work after the last checkpoint | **True, and the stated contract** | At-least-once between checkpoints, in `durable.py` and the durable guide. `tests/test_durable_spawn.py` kills a real process to pin it |
 | **TD05**: `@exactly_once` is narrower than its name | **True, and documented** | Two `nodus run`s of one program each ran the body. `ai-primitives.md` states the single-run scope and how to widen it. One correction: the "compiler scope warning" it cites is a source comment, not something a user sees |
 | **TD06**: a continuation covers a subset of live state | **True; the guide was missing a case** | The refusals are listed in the durable guide §8. That editing the program ends a saved run's ability to resume under it was not. Added |
+| **TD07**: the floor recognises state by path | **Confirmed, and a security defect** | Another spelling of `.nodus/`, a moved store and a subprocess redirect each got past it, and a forged cache entry ran a host command on the next `nodus run`. GHSA-jcm2-32jj-vqcq; fixed in 6.8.0 (PR #1227) |
 | **TD08**: a rebuild can see changed context | **Confirmed, and a defect** | An import edited while a run was parked changed the run's result with no `source_drift` and no warning. #1217 |
 | **TD10**: compiler edits within one version keep old bytecode | **Confirmed**, for source checkouts only | A patched compiler had no effect until `nodus cache clear`. #1218 |
 | **TD11**: green self-host parity can hide skipped inputs | **Possible by design, not happening** | The harness exits 0 on unsupported files, but prints the counts. CI on 2027-01-01: 94 identical, 1 refused with the same error, 0 unsupported, 6 refused by the module loader before either compiler, 0 disagreements |
