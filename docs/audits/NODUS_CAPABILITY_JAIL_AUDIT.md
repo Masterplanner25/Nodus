@@ -26,8 +26,9 @@ boundary checks in section 23.
 and PyPy were not run. Companion packages, the DAP server, the LSP and the REPL were not audited. The checks ran on an
 existing virtual environment with the clone first on `PYTHONPATH`; the loaded path was confirmed.
 
-**Findings held back.** Some implementation findings were reported privately to the maintainer and are not described
-here, because fixes and advisories come first. This report describes how each control is designed and what was checked.
+**Findings fixed since.** The audit found four limits that a second path did not go through: `allowed_commands`,
+`allowed_hosts`, the import root, and the runtime-state floor for host functions. They were reported privately, fixed in
+6.9.0 and published as [GHSA-wrxh-g24r-p8xc](https://github.com/Masterplanner25/Nodus/security/advisories/GHSA-wrxh-g24r-p8xc). The rest of this report describes 6.8.0 and does not repeat them.
 **Do not read any part of it as a claim that every path through every control was verified.**
 
 ## 2. Executive summary
@@ -721,8 +722,8 @@ limits and the choice of grants. Nothing in this audit suggests moving those inw
 
 | # | Finding | Class | In Nodus or host? | Changes the language? |
 |---|---|---|---|---|
-| G1 | Findings reported privately (section 1) | Missing enforcement | Nodus | No |
-| G2 | Narrowing checks depend on each author adding them | Missing verification | Nodus: a test that drives every builtin of a capability through each limit | No |
+| G1 | **Fixed in 6.9.0:** four limits had a path that skipped them (section 1) | Missing enforcement | Nodus | No |
+| G2 | **Done in 6.9.0** (`tests/test_authority_matrix.py`): narrowing checks depended on each author adding them | Missing verification | Nodus: a test that drives every builtin of a capability through each limit | No |
 | G3 | A policy cannot see operations on handles, and the docstring says there are two routes | Documentation gap | Nodus | No |
 | G4 | Permissions can widen on resume with no signal | Documentation gap; optional warning | Both | No |
 | G5 | Resuming a confined run from the CLI uses CLI defaults | Documentation gap | Both | No |
@@ -739,7 +740,8 @@ limits and the choice of grants. Nothing in this audit suggests moving those inw
 | G16 | OS-level isolation | Outside scope | Host | – |
 | G17 | `runtime_capabilities()` reports file access as allowed when `allowed_paths=[]` refuses it all | Documentation gap, or extend the report | Nodus | No |
 
-**G2 is the one I would do first.** It is a test, not a feature, and it targets the cause of most past advisories.
+**G2 was the one to do first,** and it is done. It is a test, not a feature, and it targets the cause of most past
+advisories.
 
 Per-step permissions are a plausible future feature. I do not recommend them now: a host can already separate
 workflows by runtime, and I found no reported need.
