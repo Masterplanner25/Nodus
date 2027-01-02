@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2027-01-01, against 6.7.1. Releases append to this file; it
+**Last reviewed:** 2027-01-01, against 6.8.0. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -28,6 +28,11 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 
 ## Read these before upgrading
 
+- **Running code you did not write, in `NodusRuntime` or `nodus serve`: do not stay below
+  6.8.0.** Before it, a confined program could write into Nodus's own state and have code
+  run outside the sandbox later (GHSA-jcm2-32jj-vqcq). If such code has already run in a project,
+  run `nodus cache clear` there, and do not resume runs that were waiting at the time
+  unless you can check them.
 - **Running `nodus serve`, or `NodusRuntime` on more than one thread: do not stay below
   6.7.0.** Before it, programs running at once could receive each other's output, and a
   client of the server could reach another's session memory (GHSA-v7q6-mggc-hf2m).
@@ -77,6 +82,10 @@ Newest first. "Intended" means the old behaviour was the defect.
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.8.0 | a program can no longer write to a SQLite workflow store or snapshot directory kept outside `.nodus/`, to `.nodus/` through a link, or to a directory spelled like it in another case (`.NODUS`), on any platform (GHSA-jcm2-32jj-vqcq) | intended: a forged run record or cache entry ran outside the sandbox. Give guest files a directory of their own. Reading is unchanged |
+| 6.8.0 | a subprocess `stdout` or `stderr` redirect to a file is shown to `capability_policy` as `fs.write`, so a policy that denies `fs.write` refuses it (GHSA-jcm2-32jj-vqcq) | intended: it was a file write no policy saw. Allow `fs.write` for the redirect's path, or capture the output and let the host write it |
+| 6.8.0 | the `local` workflow store with a store path (`--workflow-store-path`, `NODUS_WORKFLOW_STORE_PATH`, `workflow_store_path=`, or `create_workflow_store(path=...)`, with or without `root=`) is refused (#1209) | intended: the path was ignored, so two services given different paths shared one store. Remove the path, and move the local store with `NODUS_WORKFLOW_STORE_ROOT` or `root=` |
+| 6.8.0 | `import nodus.services.api` fails: the module is removed (#1211) | intended: it ran every request against whatever program ran last. Use `nodus serve`, or `nodus.services.server` |
 | 6.7.0 | `nodus serve`: `/memory`, `/tool/call`, `/agent/call`, `/runtime` and `/runtime/events` no longer reach a session's memory or events unless the request names the session. A resume, replay or event delivery that does not name one no longer runs in it either. There is no error: they use the server's shared memory (GHSA-v7q6-mggc-hf2m) | intended: they used whatever ran last, so any client reached any session. Add `"session": "<id>"` to the JSON body, or `?session=<id>` to the URL |
 | 6.7.0 | what a thread started by a tool handler or host function prints is no longer in `result["stdout"]`: it goes to the process's own stdout (GHSA-v7q6-mggc-hf2m) | intended: it could land in another run's result. Return the text instead, or print it on the handler's own thread |
 | 6.7.0 | `nodus serve` with no worker registered: steps that do not depend on each other overlap, where each used to finish before the next began (#1199) | intended: it is how `nodus run` runs them. A step that relied on another going first should say so with `after` |

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.8.0] - 2027-01-01
+
 ### Changed
 
 - **#1211: `nodus.services.api` is removed.** It was an internal FastAPI app that ran
