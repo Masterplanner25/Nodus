@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from nodus.result import Result
+from nodus.runtime.import_root import import_root, label_dir
 from nodus.tooling.runner import check_source
 
 
@@ -31,9 +32,17 @@ def _input_error(message: str, filename: str | None) -> dict:
     ).to_dict()
 
 
-def nodus_check(code: str, filename: str = "<memory>") -> dict:
+def nodus_check(code: str, filename: str = "<memory>", *, parent_vm=None) -> dict:
+    """*parent_vm* is the calling program's VM, whose import root this keeps to.
+
+    The filename is the guest's. Without the root, it chose the folder that
+    imports were read from.
+    """
     if not isinstance(code, str):
         return _input_error("code must be a string", filename)
     if filename is not None and not isinstance(filename, str):
         return _input_error("filename must be a string", filename)
-    return check_source(code, filename=filename)
+    if parent_vm is None:
+        return check_source(code, filename=filename)
+    root = import_root(parent_vm)
+    return check_source(code, filename=filename, import_limits=(root,), base_dir=label_dir(filename, root))

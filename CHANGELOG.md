@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+### Fixes
+
+- **Security (GHSA-wrxh-g24r-p8xc): four limits on a confined program could be passed by another path.**
+  Each was a correct check that a second path did not go through.
+
+  - **`allowed_commands` was not read by `subprocess_spawn` or `subprocess_spawn_shell`**, which
+    started any program. It also compared only the last part of a path, so a program's own file
+    named like an allowed one ran. An entry now means the program the host's `PATH` finds under
+    that name, or the exact file when the entry is a path.
+  - **A program or a client could choose the folder its imports were confined to**, by sending a
+    `filename` outside the project: through the `nodus_execute`, `nodus_check` and `nodus_dis`
+    tools, and through every `nodus serve` route that takes `filename`. It could load any readable
+    `.nd` file, and the run left a `.nodus/` folder there. Imports now stay inside the calling
+    program's import root, or the server's project and its `--allow-paths` folders. A resumed run
+    imports from the root it started with.
+  - **`allowed_hosts` checked only the first address**, and redirects are followed. Every redirect
+    is checked now, and a `capability_policy` is asked about each one.
+  - **The runtime-state floor was not asked about host functions when no policy was set.**
+
+  Four consequences. A program given by path must be the one on the host's `PATH`, or be listed
+  by its full path. With `allowed_commands` set, `LD_*` and `DYLD_*` cannot be passed in `env`.
+  A policy can be asked more than once for one request. And a refused command or redirect inside a
+  coroutine returns an error with kind `sandbox`, where the coroutine used to wait forever.
+
+### Tooling
+
+- **`tests/test_authority_matrix.py` checks every function that carries authority against every
+  limit**, starting from `BUILTIN_CAPABILITIES` rather than from the paths someone remembered, and
+  scans guest-reachable code for a process, file, request or module loader with no check in front.
+
 ## [6.8.0] - 2027-01-01
 
 ### Changed

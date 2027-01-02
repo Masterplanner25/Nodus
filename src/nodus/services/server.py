@@ -44,6 +44,7 @@ from nodus.tooling.runner import (
     tool_call_result,
 )
 from nodus.result import Result, normalize_filename
+from nodus.runtime.import_root import limit_imports, working_root
 from nodus.runtime.capability import SANDBOX_DEFAULT, resolve_allowed_paths
 from nodus.runtime.errors import NodusRuntimeError
 from nodus.runtime.diagnostics import LangRuntimeError
@@ -626,6 +627,16 @@ class RuntimeService:
             ).to_dict()
         return min(int(requested), self.timeout_ms)
 
+    def _import_limits(self) -> tuple[str, ...] | None:
+        """Where submitted code may import from, whatever `filename` it sends.
+
+        The server's own project, and any folder the operator named. `None`
+        only when the service was built with no path restriction at all.
+        """
+        if self.allowed_paths is None:
+            return None
+        return (working_root(), *self.allowed_paths)
+
     def _apply_runtime_policies(self, vm: VM | None) -> None:
         """The one place a VM this service will run code in gets its bounds.
 
@@ -644,6 +655,7 @@ class RuntimeService:
         # these directly skipped `normcase(realpath(...))` and produced roots
         # that could never match a compared path on Windows.
         vm.set_path_policy(self.allowed_paths, self.writable_paths)
+        limit_imports(vm, self._import_limits())
         # #754: the three capability switches, which used to fall through to the
         # VM's permissive defaults with no flag able to reach them.
         vm.allow_subprocess = self.allow_subprocess
@@ -718,7 +730,7 @@ class RuntimeService:
     def check(self, payload: dict):
         code = payload.get("code", "")
         filename = payload.get("filename")
-        return check_source(code, filename)
+        return check_source(code, filename, import_limits=self._import_limits())
 
     def ast(self, payload: dict):
         code = payload.get("code", "")
@@ -728,7 +740,7 @@ class RuntimeService:
     def dis(self, payload: dict):
         code = payload.get("code", "")
         filename = payload.get("filename")
-        return disassemble_source(code, filename)
+        return disassemble_source(code, filename, import_limits=self._import_limits())
 
     def disassemble(self, payload: dict):
         return self.dis(payload)

@@ -11,6 +11,7 @@ from nodus.frontend.ast.ast_serializer import ast_to_dict
 from nodus.compiler.compiler import format_bytecode, build_disassembly
 from nodus.runtime.diagnostics import LangRuntimeError, LangSyntaxError
 from nodus.runtime.errors import coerce_error, legacy_error_dict, NodusRuntimeError
+from nodus.runtime.import_root import import_root, limit_imports
 from nodus.runtime.module_loader import ModuleLoader
 from nodus.tooling.debugger import Debugger, DebuggerQuit
 from nodus.frontend.parser import Parser
@@ -273,6 +274,7 @@ def run_source(
     stream_output: bool = False,
     compile_functions: bool = True,
     parent_vm: VM | None = None,
+    base_dir: str | None = None,
 ):
     from nodus.support.run_output import current_stream
     _import_stderr = current_stream("stderr")
@@ -345,6 +347,8 @@ def run_source(
         from nodus.runtime.capability import derive_child_vm
 
         derive_child_vm(vm, parent_vm)
+        # And its import root. The filename is the guest's, so it must not decide it.
+        limit_imports(vm, (import_root(parent_vm),))
     loader = ModuleLoader(
         project_root=project_root,
         vm=vm,
@@ -354,8 +358,8 @@ def run_source(
     try:
         if dump_bytecode:
             module_name = os.path.abspath(filename) if filename else "<memory>"
-            base_dir = os.path.dirname(module_name) if filename else os.getcwd()
-            raw_code, raw_functions, raw_locs = loader.compile_only(code, module_name=module_name, base_dir=base_dir)
+            dump_dir = base_dir or (os.path.dirname(module_name) if filename else os.getcwd())
+            raw_code, raw_functions, raw_locs = loader.compile_only(code, module_name=module_name, base_dir=dump_dir)
             disassembly = format_bytecode(raw_code, raw_locs, raw_functions)
             disassembly_lines = disassembly.splitlines()
     except Exception as err:
@@ -385,7 +389,8 @@ def run_source(
             try:
                 vm.source_code = code
                 module_name = os.path.abspath(filename) if filename is not None else "<memory>"
-                base_dir = os.path.dirname(module_name) if filename is not None else os.getcwd()
+                if base_dir is None:
+                    base_dir = os.path.dirname(module_name) if filename is not None else os.getcwd()
                 loader.load_module_from_source(code, module_name=module_name, base_dir=base_dir, auto_run_main=True)
             except Exception as err:
                 stage = _compile_stage(err)
@@ -592,6 +597,8 @@ def check_source(
     *,
     import_state: dict | None = None,
     project_root: str | None = None,
+    import_limits: tuple[str, ...] | None = None,
+    base_dir: str | None = None,
 ):
     from nodus.tooling.analyzer import analyze_program
     from nodus.runtime.module_loader import set_module_on_tree
@@ -608,8 +615,9 @@ def check_source(
         module_id = os.path.abspath(filename) if filename else "<memory>"
         set_module_on_tree(ast, module_id)
         analyze_program(ast)
-        base_dir = os.path.dirname(os.path.abspath(filename)) if filename else os.getcwd()
-        loader = ModuleLoader(project_root=project_root or project_root_val)
+        if base_dir is None:
+            base_dir = os.path.dirname(os.path.abspath(filename)) if filename else os.getcwd()
+        loader = ModuleLoader(project_root=project_root or project_root_val, import_limits=import_limits)
         # Build metadata for root module and all dependencies (validates imports)
         metadata = loader._build_metadata(module_id, base_dir=base_dir, source=code, source_path=filename or None)
         # Build module_defs_index from all resolved metadata to enable private-symbol checks
@@ -753,14 +761,16 @@ def disassemble_source(
     *,
     import_state: dict | None = None,
     project_root: str | None = None,
+    import_limits: tuple[str, ...] | None = None,
+    base_dir: str | None = None,
 ):
     project_root_val = import_state.get("project_root") if import_state else None
     try:
-        loader = ModuleLoader(project_root=project_root or project_root_val)
+        loader = ModuleLoader(project_root=project_root or project_root_val, import_limits=import_limits)
         bytecode, functions, code_locs = loader.compile_only(
             code,
             module_name=filename or "<memory>",
-            base_dir=os.path.dirname(os.path.abspath(filename)) if filename else os.getcwd(),
+            base_dir=base_dir or (os.path.dirname(os.path.abspath(filename)) if filename else os.getcwd()),
         )
         disassembly, dis_lines, dis_struct = build_disassembly(bytecode, code_locs, functions)
         extras = {

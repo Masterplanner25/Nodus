@@ -1035,8 +1035,8 @@ above, with their defaults (full reference: [EMBEDDING.md](../runtime/EMBEDDING.
 |---|---|---|
 | `project_root` | `None` | Root for resolving non-relative imports |
 | `allow_input` | `False` | Let `input()` read stdin |
-| `allowed_commands` | `None` | Allowlist of subprocess binaries (basename match); setting it also blocks shell mode |
-| `allowed_hosts` | `None` | Allowlist of hostnames for HTTP builtins |
+| `allowed_commands` | `None` | Allowlist of subprocess programs: a name means the one on the host's `PATH`, a path means that file. Setting it also blocks shell mode |
+| `allowed_hosts` | `None` | Allowlist of hostnames for HTTP builtins, redirects included |
 | `approval_channel` | `None` | Answers a `capability_policy`'s `ask`; with none, `ask` denies |
 | `agent_timeout_ms` | `None` | Bounds the wait on a host agent handler ([agent-host-boundary.md §8](agent-host-boundary.md#8-bounding-a-handler)) |
 | `agent_registry` | `None` (process-wide) | A per-runtime agent registry |

@@ -10,6 +10,7 @@ import time as _time
 
 from nodus.runtime.capability import FS_WRITE
 from nodus.runtime.channel import Channel, ChannelRecvRequest
+from nodus.runtime.diagnostics import LangRuntimeError
 from nodus.runtime.runtime_events import RuntimeEvent
 from nodus.runtime.runtime_stats import runtime_time_ms
 from nodus.vm.types import BuiltinMethod, Record
@@ -130,21 +131,95 @@ def _open_redirect(path_str):
     return open(path_str, "wb")
 
 
-def _do_run(argv_or_cmd, opts, vm, is_shell=False):
-    """Execute subprocess synchronously, return result or err Record."""
-    _cmd_display = argv_or_cmd if isinstance(argv_or_cmd, str) else (argv_or_cmd[0] if argv_or_cmd else "")
-    allowed_commands = getattr(vm, "allowed_commands", None)
-    if allowed_commands is not None:
+def _has_folder(program: str) -> bool:
+    """Whether *program* says where it is, rather than only what it is called."""
+    return os.path.basename(program) != program or bool(os.path.splitdrive(program)[0])
+
+
+def _on_host_path(name: str) -> str | None:
+    """The file the host's own `PATH` names *name*, or None.
+
+    Not `shutil.which`, which looks in the working directory first on Windows.
+    That is where a guest can write, and so is a relative `PATH` entry.
+    """
+    names = [name]
+    if os.name == "nt" and not os.path.splitext(name)[1]:
+        names = [name + ".exe"]  # what CreateProcess adds
+    for folder in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        folder = folder.strip('"')
+        if not os.path.isabs(folder):
+            continue
+        for candidate in names:
+            path = os.path.join(folder, candidate)
+            if os.path.isfile(path) and os.access(path, os.X_OK):
+                return path
+    return None
+
+
+def _same_file(first: str, second: str) -> bool:
+    return os.path.normcase(os.path.realpath(first)) == os.path.normcase(os.path.realpath(second))
+
+
+#: Variables that load a library of the setter's choice into any program.
+_LOADER_VARIABLES = ("LD_", "DYLD_")
+
+
+def _authorize_program(vm, argv_or_cmd, opts, is_shell, kind) -> tuple[str | None, str | None]:
+    """The one place a guest's request to start a program is decided.
+
+    Every function that starts one calls this first. `allowed_commands` used to
+    be read by `_do_run` alone, so `subprocess_spawn` started anything.
+
+    Returns `(executable, problem)`. With an allowlist, `executable` is the file
+    to start, chosen here: an entry names a program the *host* means, so a bare
+    name is looked up on the host's `PATH`, and a path must be that same file or
+    be listed itself. Comparing the last part of the path let a guest run its
+    own file by calling it `git`. `problem` is set when there is no such program.
+    """
+    allowed = getattr(vm, "allowed_commands", None)
+    executable = problem = None
+    if allowed is not None:
         if is_shell:
             vm.runtime_error("sandbox", "subprocess shell mode is not permitted when allowed_commands is set")
-        binary = argv_or_cmd[0] if isinstance(argv_or_cmd, list) and argv_or_cmd else str(argv_or_cmd)
-        binary_name = os.path.basename(binary)
-        if binary_name not in allowed_commands and binary not in allowed_commands:
-            vm.runtime_error("sandbox", f"subprocess command not in allowed_commands: {binary_name!r}")
+        program = argv_or_cmd[0] if argv_or_cmd else ""
+        if not isinstance(program, str):
+            program = ""
+        name = os.path.basename(program)
+        if not _has_folder(program):
+            if program not in allowed:
+                vm.runtime_error("sandbox", f"subprocess command not in allowed_commands: {name!r}")
+            executable = _on_host_path(program)
+            if executable is None:
+                problem = f"failed to start process: {program!r} is not on the host's PATH"
+        else:
+            executable = os.path.abspath(program)
+            listed = any(_has_folder(entry) and _same_file(entry, executable) for entry in allowed)
+            if not listed:
+                meant = _on_host_path(name) if name in allowed else None
+                if meant is None or not _same_file(meant, executable):
+                    hint = (f" ({name!r} is allowed, but {program!r} is not the one on the host's PATH; "
+                            "list its full path to allow it)" if name in allowed else "")
+                    vm.runtime_error("sandbox", f"subprocess command not in allowed_commands: {name!r}{hint}")
+        for variable in _to_str_dict(opts.get("env")):
+            if variable.upper().startswith(_LOADER_VARIABLES):
+                vm.runtime_error(
+                    "sandbox",
+                    f"subprocess environment variable {variable!r} is not permitted when "
+                    "allowed_commands is set: it loads code into the allowed program")
+    display = argv_or_cmd if isinstance(argv_or_cmd, str) else (argv_or_cmd[0] if argv_or_cmd else "")
     vm.event_bus.emit(RuntimeEvent(
         "capability_use", runtime_time_ms(),
-        data={"kind": "subprocess_run", "cmd": _cmd_display, "shell": is_shell},
+        data={"kind": kind, "cmd": display, "shell": is_shell},
     ))
+    return executable, problem
+
+
+def _do_run(argv_or_cmd, opts, vm, is_shell=False):
+    """Execute subprocess synchronously, return result or err Record."""
+    executable, problem = _authorize_program(vm, argv_or_cmd, opts, is_shell, "subprocess_run")
+    if problem is not None:
+        return _make_subprocess_err(vm, problem, category="spawn_error", command=argv_or_cmd,
+                                    stdout_bytes=b"", stderr_bytes=b"", duration_ms=0)
     default_out = opts.get("output", "capture")
     stdout_mode = opts.get("stdout")
     stderr_mode = opts.get("stderr")
@@ -168,6 +243,8 @@ def _do_run(argv_or_cmd, opts, vm, is_shell=False):
         popen_kw["cwd"] = cwd
     if is_shell and opts.get("shell_exe"):
         popen_kw["executable"] = opts["shell_exe"]
+    elif executable is not None:
+        popen_kw["executable"] = executable
     if process_group:
         if sys.platform == "win32":
             popen_kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -327,6 +404,10 @@ if sys.platform != "win32":
 
 def _do_spawn(argv_or_cmd, opts, vm, is_shell=False):
     """Start subprocess and return a process handle Record."""
+    executable, problem = _authorize_program(vm, argv_or_cmd, opts, is_shell, "subprocess_spawn")
+    if problem is not None:
+        return _make_subprocess_err(vm, problem, category="spawn_error", command=argv_or_cmd,
+                                    stdout_bytes=b"", stderr_bytes=b"", duration_ms=0)
     encoding = opts.get("output_encoding", "utf-8")
     chunk_mode = opts.get("chunk_mode", "lines")
     process_group = opts.get("process_group", True)
@@ -347,6 +428,8 @@ def _do_spawn(argv_or_cmd, opts, vm, is_shell=False):
         popen_kw["cwd"] = cwd
     if is_shell and opts.get("shell_exe"):
         popen_kw["executable"] = opts["shell_exe"]
+    elif executable is not None:
+        popen_kw["executable"] = executable
     if process_group:
         if sys.platform == "win32":
             popen_kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
@@ -574,7 +657,12 @@ def _do_async_run(argv_or_cmd, opts, vm, is_shell=False):
     result_ch: Channel = Channel()
 
     def _worker() -> None:
-        result = _do_run(argv_or_cmd, opts, vm, is_shell=is_shell)
+        try:
+            result = _do_run(argv_or_cmd, opts, vm, is_shell=is_shell)
+        except LangRuntimeError as err:
+            # A refusal. Raised on this thread it reached nobody, and the
+            # coroutine waited for a result that never came.
+            result = vm.make_err(err.kind, str(err))
         result_ch.queue.append(result)
         result_ch.closed = True
 

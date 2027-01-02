@@ -220,6 +220,14 @@
     "D:src/nodus/runtime/module.py::_COROUTINE_OWNERS": {
       "verdict": "intentional",
       "why": "#988: a weak set of VMs that own a coroutine, so they are never returned to a pool. Membership is a fact about one VM, stored out of line for the same PyPy attribute-budget reason as _POOLS (#702); weak, so it holds nothing alive. Every owner_vm assignment site calls mark_coroutine_owner, held by tests/test_module_call_vm_pool.py."
+    },
+    "D:src/nodus/runtime/import_root.py::_LIMITS": {
+      "verdict": "intentional",
+      "why": "The folders one VM's imports are confined to. Process-wide map, but the key is the VM, so no VM reads another's limit; weak, so an entry dies with its VM. Stored out of line for the PyPy attribute budget (#702), as _POOLS is."
+    },
+    "D:src/nodus/runtime/import_root.py::_ROOTS": {
+      "verdict": "intentional",
+      "why": "The import root one VM's program was loaded with, read when code runs on that program's behalf and recorded with a run so a resume uses the same one. Keyed by VM and weak, for the same reasons as _LIMITS."
     }
   }
 }
