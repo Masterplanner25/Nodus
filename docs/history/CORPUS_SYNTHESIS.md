@@ -319,6 +319,15 @@ interface."* It is the missing type behind #492 and the natural interface for th
    at their own workflow. Run a workflow N times, diff outcomes, score against
    expectations. It is also what makes #494's non-determinism *measurable* rather than
    theoretical.
+
+   > **Follow-up, 2027-01-01: on hold, not declined.** No package was built, and no earlier
+   > decision was found under this or another name. An example comes first (#1234): run a
+   > workflow many times, compare the results and score them. Before that is built, check how
+   > much of the same ground the property-based workflow tests (#1221) cover. Those test the
+   > runtime with generated workflows; this would score a user's own workflow. The closest
+   > existing design is A.I.N.D.Y.'s Resolution Check, which does this for AI search answers.
+   > It becomes a package once the example has been used on a real project.
+
 2. **`nodus-budget`** — #488. `grep` over `nodus-governance` and `nodus-observability`
    finds nothing about spend; governance covers *authority*, observability covers
    *telemetry*. MetaGPT's `CostManager` / `NoMoneyException` is the reference. The shape
