@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [6.9.0] - 2027-01-01
+
 ### Fixes
 
 - **Security (GHSA-wrxh-g24r-p8xc): four limits on a confined program could be passed by another path.**

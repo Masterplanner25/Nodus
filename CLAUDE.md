@@ -733,7 +733,7 @@ which loads when you work under that directory. Three rules apply from anywhere:
 
 ## SemVer policy
 
-The current published version is **v6.8.0** (live on PyPI, published 2027-01-01).
+The current published version is **v6.9.0** (live on PyPI, published 2027-01-01).
 Two files must stay in sync — `src/nodus/support/version.py` and `pyproject.toml`.
 If they disagree, fix that before anything else.
 

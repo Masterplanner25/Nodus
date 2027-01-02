@@ -5785,6 +5785,159 @@ def probe_no_stale_6_7_1_current(repo: Path):
     return "no document still calls 6.7.1 the current release"
 
 
+@probe("6.9.0: allowed_commands limits every way to start a program (GHSA-wrxh)")
+def probe_690_allowed_commands():
+    import json
+    import shutil
+    import tempfile
+
+    from nodus import NodusRuntime
+
+    def run(source, *allowed):
+        return NodusRuntime(timeout_ms=30_000, allow_subprocess=True,
+                            allowed_commands=list(allowed)).run_source(source)
+
+    argv = json.dumps([sys.executable, "-c", "print(1)"])
+    for call in (f"subprocess_run({argv})", f"subprocess_spawn({argv})",
+                 'subprocess_spawn_shell("echo hi")'):
+        result = run(call, "only-this")
+        assert not result["ok"], f"{call} started a program"
+        assert "allowed_commands" in result["error"]["message"], result["error"]
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        os.chdir(td)
+        try:
+            name = "git.exe" if os.name == "nt" else "git"
+            source = r"C:\Windows\System32\whoami.exe" if os.name == "nt" else shutil.which("id")
+            shutil.copy(source, name)
+            for call in ("subprocess_run", "subprocess_spawn"):
+                assert not run(f'{call}(["./{name}"])', "git", name)["ok"], f"{call} ran the guest's file"
+        finally:
+            os.chdir(here)
+    result = run(f"let r = subprocess_spawn({argv})\nprint(r.wait())", sys.executable)
+    assert result["ok"] and result["stdout"].strip() == "0", result
+    return "unlisted, shell and same-named programs refused; a listed one runs"
+
+
+@probe("6.9.0: a guest's filename does not move its import root (GHSA-wrxh)")
+def probe_690_import_root():
+    import json
+    import tempfile
+
+    from nodus import NodusRuntime
+    from nodus.services.server import RuntimeService
+
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        for folder in ("root", "outside"):
+            os.makedirs(os.path.join(td, folder))
+            with open(os.path.join(td, folder, "helper.nd"), "w", encoding="utf-8") as fh:
+                fh.write('export fn hi() { return "' + folder + '" }\n')
+        os.chdir(os.path.join(td, "root"))
+        try:
+            open("nodus.toml", "w").close()
+            code = 'import "./helper.nd" as h\nprint(h.hi())'
+            for filename, reached in (("../outside/t.nd", False), ("t.nd", True)):
+                for tool in ("nodus_execute", "nodus_check", "nodus_dis"):
+                    args = json.dumps({"code": code, "filename": filename})
+                    result = NodusRuntime(timeout_ms=30_000).run_source(
+                        f'print(tool_call("{tool}", {args})["ok"])')
+                    assert result["stdout"].strip() == str(reached).lower(), (tool, filename, result)
+                service = RuntimeService(timeout_ms=30_000)
+                try:
+                    result = service.execute({"code": code, "filename": filename})
+                finally:
+                    service.close()
+                assert result["ok"] is reached, (filename, result)
+            assert os.listdir("../outside") == ["helper.nd"], os.listdir("../outside")
+        finally:
+            os.chdir(here)
+    return "three tools and the server refused outside, working inside"
+
+
+@probe("6.9.0: a redirect is checked against allowed_hosts (GHSA-wrxh)")
+def probe_690_redirect_hosts():
+    import http.server
+    import threading
+
+    from nodus import NodusRuntime
+
+    reached = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            if self.path == "/away":
+                self.send_response(302)
+                self.send_header("Location", f"http://localhost:{self.server.server_port}/end")
+            else:
+                reached.append(self.headers["Host"])
+                self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        source = f'let r = http_get("http://127.0.0.1:{server.server_port}/away")\nprint(r.status)'
+        result = NodusRuntime(timeout_ms=30_000, allow_network=True,
+                              allowed_hosts=["127.0.0.1"]).run_source(source)
+        assert not result["ok"] and "allowed_hosts" in result["error"]["message"], result
+        assert reached == [], reached
+        result = NodusRuntime(timeout_ms=30_000, allow_network=True,
+                              allowed_hosts=["127.0.0.1", "localhost"]).run_source(source)
+        assert result["stdout"].strip() == "200", result
+    finally:
+        server.shutdown()
+        server.server_close()
+    return "refused to an unlisted host, followed to a listed one"
+
+
+@probe("6.9.0: a host function is refused runtime state without a policy (GHSA-wrxh)")
+def probe_690_host_function_floor():
+    from nodus import NodusRuntime
+
+    called = []
+    runtime = NodusRuntime(timeout_ms=30_000)
+    runtime.register_function("save", called.append, arity=1, requires="fs.write")
+    assert not runtime.run_source('save(".nodus/x")')["ok"]
+    assert called == [], called
+    assert runtime.run_source('save("x")')["ok"] and called == ["x"], called
+    return "state refused, an ordinary path passed on"
+
+
+@probe("README names the 6.9.0 fix")
+def probe_readme_names_690_surface(repo: Path):
+    text = _release_prose(repo, "6.9.0")
+    missing = [n for n in ("6.9.0", "security release", "allowed_commands") if n not in text]
+    assert not missing, f"README does not mention: {', '.join(missing)}"
+    return "the 6.9.0 fix appears in the README"
+
+
+@probe("no stale '6.8.0 is current' claim survives")
+def probe_no_stale_6_8_0_current(repo: Path):
+    import re
+
+    pattern = re.compile(
+        r"6\.8\.0[^.\n]{0,60}(current|latest|live on PyPI)"
+        r"|(current|latest)[^.\n]{0,40}6\.8\.0"
+    )
+    offenders = []
+    for name in ("README.md", "llms.txt", "llms-full.txt", "CLAUDE.md",
+                 "skills/nodus.skill", "skills/project-CLAUDE.md",
+                 "skills/project-AGENTS.md"):
+        path = repo / name
+        if not path.is_file():
+            continue
+        for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if pattern.search(line):
+                offenders.append(f"{name}:{i}")
+    assert not offenders, f"still calls 6.8.0 current: {', '.join(offenders)}"
+    return "no document still calls 6.8.0 the current release"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -6145,6 +6298,12 @@ def main() -> int:
     probe_680_no_services_api()
     probe_readme_names_680_surface(args.repo)
     probe_no_stale_6_7_1_current(args.repo)
+    probe_690_allowed_commands()
+    probe_690_import_root()
+    probe_690_redirect_hosts()
+    probe_690_host_function_floor()
+    probe_readme_names_690_surface(args.repo)
+    probe_no_stale_6_8_0_current(args.repo)
 
     failed =[r for r in RESULTS if not r[0]]
     for ok, name, detail in RESULTS:
