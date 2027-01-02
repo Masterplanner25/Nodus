@@ -1,6 +1,6 @@
 # What can stop working when you upgrade (5.0.1 onward)
 
-**Last reviewed:** 2027-01-01, against 6.8.0. Releases append to this file; it
+**Last reviewed:** 2027-01-01, against 6.9.0. Releases append to this file; it
 is the record maintainers write a release's rows into, so it is current with the
 latest release, not a snapshot.
 
@@ -29,7 +29,9 @@ before it was enforced: 6.0.1 and 6.0.2 each have one row.
 ## Read these before upgrading
 
 - **Running code you did not write, in `NodusRuntime` or `nodus serve`: do not stay below
-  6.8.0.** Before it, a confined program could write into Nodus's own state and have code
+  6.9.0.** Before it, a confined program could start commands that `allowed_commands` did
+  not list, follow a redirect to a host that `allowed_hosts` did not, and load Nodus files
+  from outside the project (GHSA-wrxh-g24r-p8xc). Before 6.8.0, a confined program could write into Nodus's own state and have code
   run outside the sandbox later (GHSA-jcm2-32jj-vqcq). If such code has already run in a project,
   run `nodus cache clear` there, and do not resume runs that were waiting at the time
   unless you can check them.
@@ -82,6 +84,12 @@ Newest first. "Intended" means the old behaviour was the defect.
 
 | Release | What stopped working | Restore / fix |
 |---|---|---|
+| 6.9.0 | `allowed_commands` applies to `subprocess_spawn` and `subprocess_spawn_shell`, so a command it does not list is refused there, and every shell command is (GHSA-wrxh-g24r-p8xc) | intended: both ignored the list. Add the command, or start it from a host function |
+| 6.9.0 | with `allowed_commands` set, a bare name in the list allows only the program the host's `PATH` finds under that name. A program given by path must be that same file or be listed by its full path; one found only in the working directory, or through a `PATH` the program passes in `env`, no longer runs (GHSA-wrxh-g24r-p8xc) | intended: any file with an allowed name ran, one the program wrote included. List the full path |
+| 6.9.0 | with `allowed_commands` set, `LD_*` and `DYLD_*` are refused in a subprocess's `env` (GHSA-wrxh-g24r-p8xc) | intended: they load other code into the allowed program. Set them in the host's own environment |
+| 6.9.0 | a `filename` outside the project no longer lets submitted code import from that folder: in `tool_call` to `nodus_execute`, `nodus_check` and `nodus_dis`, and in every `nodus serve` route that takes one (GHSA-wrxh-g24r-p8xc) | intended: the code or the client chose the folder it was confined to. Start the server in the project, or name the folder with `--allow-paths` |
+| 6.9.0 | with `allowed_hosts` set, a redirect to a host it does not list is refused. A `capability_policy` is also asked about each redirect, so it can be asked more than once for one request (GHSA-wrxh-g24r-p8xc) | intended: only the first address was checked. Add the host the redirect leads to |
+| 6.9.0 | a host function registered with `requires="fs.write"` is refused a path inside Nodus's own state when no `capability_policy` is set, as it already was with one (GHSA-wrxh-g24r-p8xc) | intended: the rule was skipped without a policy. Give guest files a directory of their own |
 | 6.8.0 | a program can no longer write to a SQLite workflow store or snapshot directory kept outside `.nodus/`, to `.nodus/` through a link, or to a directory spelled like it in another case (`.NODUS`), on any platform (GHSA-jcm2-32jj-vqcq) | intended: a forged run record or cache entry ran outside the sandbox. Give guest files a directory of their own. Reading is unchanged |
 | 6.8.0 | a subprocess `stdout` or `stderr` redirect to a file is shown to `capability_policy` as `fs.write`, so a policy that denies `fs.write` refuses it (GHSA-jcm2-32jj-vqcq) | intended: it was a file write no policy saw. Allow `fs.write` for the redirect's path, or capture the output and let the host write it |
 | 6.8.0 | the `local` workflow store with a store path (`--workflow-store-path`, `NODUS_WORKFLOW_STORE_PATH`, `workflow_store_path=`, or `create_workflow_store(path=...)`, with or without `root=`) is refused (#1209) | intended: the path was ignored, so two services given different paths shared one store. Remove the path, and move the local store with `NODUS_WORKFLOW_STORE_ROOT` or `root=` |

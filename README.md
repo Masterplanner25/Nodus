@@ -27,11 +27,11 @@ Editor and CI integrations ship separately: the
 (syntax, LSP, debugger), the [Jupyter kernel](https://pypi.org/project/nodus-jupyter/),
 and the [`nodus-run` GitHub Action](https://github.com/Masterplanner25/nodus-run-action).
 
-**Recent:** 6.8.0 is a security release. A program confined by `NodusRuntime` or
-`nodus serve` could write into Nodus's own `.nodus/` folder, or over a workflow store kept
-elsewhere, and have code run outside its sandbox later. Windows was affected with default
-settings; other systems were affected with a moved store, a link into the folder, or
-subprocess access. If you run code you did not write, upgrade. Read
+**Recent:** 6.9.0 is a security release. Code confined by `NodusRuntime` or `nodus serve`
+could get past four of its limits by a second route: `allowed_commands` through
+`subprocess_spawn`, `allowed_hosts` through a redirect, the import root through a
+`filename` it supplied, and the protection of Nodus's own state through a host function.
+If you run code you did not write, upgrade. Read
 [what can stop working](https://github.com/Masterplanner25/Nodus/blob/main/docs/migration/what-can-stop-working.md).
 Every release is in the
 [changelog](https://github.com/Masterplanner25/Nodus/blob/main/CHANGELOG.md), and what each release from 5.0.0 to 6.0.2 was
