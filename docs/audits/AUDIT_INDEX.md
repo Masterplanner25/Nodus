@@ -64,6 +64,7 @@ says which findings have been checked.
 | [AUDIT_SCOPE.md](<Codex audit/AUDIT_SCOPE.md>) | Nodus audit |
 | [CLAIMS_VS_IMPLEMENTATION.md](<Codex audit/CLAIMS_VS_IMPLEMENTATION.md>) | Claims versus implementation |
 | [COMPILER_ARCHITECTURE.md](<Codex audit/COMPILER_ARCHITECTURE.md>) | Compiler architecture |
+| [Comprehensive Architectural and Engineering Audit.md](<Codex audit/Comprehensive Architectural and Engineering Audit.md>) | The prompt that produced this audit |
 | [DEVELOPMENT_HISTORY.md](<Codex audit/DEVELOPMENT_HISTORY.md>) | Development history |
 | [EMPIRICAL_VALIDATION_REPORT.md](<Codex audit/EMPIRICAL_VALIDATION_REPORT.md>) | Empirical validation report |
 | [EVIDENCE_LEDGER.md](<Codex audit/EVIDENCE_LEDGER.md>) | Evidence ledger |
